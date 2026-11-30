@@ -1,5 +1,5 @@
 /**
- * @typedef {"None"|"Draft"|"Pending"|"Approved"|"Rejected"|"Withdrawn"|"PartialApprove"} RequestStatusV2
+ * @typedef {"None"|"Draft"|"Pending"|"Approved"|"Rejected"|"Withdrawn"|"ApprovedWithAdjustments"} RequestStatusV2
  */
 
 /**
@@ -108,7 +108,7 @@ export const RequestStatusV2 = {
     Approved: "Approved",
     Rejected: "Rejected",
     Withdrawn: "Withdrawn",
-    PartialApprove: "PartialApprove",
+    ApprovedWithAdjustments: "ApprovedWithAdjustments",
 };
 
 export const ApproveRequestDto = undefined;
