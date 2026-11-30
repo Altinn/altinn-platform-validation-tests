@@ -1,8 +1,8 @@
 {
-    "name": "maskinporten-keys",
+    "name": "browser-scripts",
     "version": "1.0.0",
     "private": true,
-    "description": "Adds Maskinporten keys through Sjølvbetjening with Playwright",
+    "description": "Playwright scripts that set up what the tests need, such as Maskinporten clients and keys",
     "scripts": {
         "create-client": "playwright test create-client",
         "add-key": "playwright test add-key",

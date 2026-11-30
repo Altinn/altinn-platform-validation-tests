@@ -1,0 +1,8 @@
+# Private keys written by the scripts.
+keys/
+test-results/
+playwright-report/
+# Real logins and client IDs, see config.example.ts.
+config.ts
+# Metadata with the same values, pushed to the cluster by hand.
+clients.json
