@@ -13,7 +13,7 @@ test("creates a Maskinporten client with a generated key", async ({ page }) => {
         name: "Altinn Platform Validation Test Client",
         description: "Maskinporten clients for testing purposes for the Altinn eco system",
         tokenLifetimeSeconds: 120,
-        scopes: [""],
+        scopes: [],
     });
 
     const keys = new ClientKeysPom(page);
