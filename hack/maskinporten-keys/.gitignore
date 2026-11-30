@@ -1,0 +1,4 @@
+# Private keys written by the scripts.
+keys/
+test-results/
+playwright-report/

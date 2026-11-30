@@ -1,0 +1,16 @@
+{
+    "name": "maskinporten-keys",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Adds Maskinporten keys through Sjølvbetjening with Playwright",
+    "scripts": {
+        "create-client": "playwright test create-client",
+        "add-key": "playwright test add-key",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.63.0",
+        "@types/node": "24.13.5",
+        "typescript": "6.0.3"
+    }
+}
