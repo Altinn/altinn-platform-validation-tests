@@ -185,7 +185,7 @@ export default function (data) {
             }
 
             passed = check(seconds, {
-                [`Delegation check reflects delegable=${delegable} within ${TIMEOUT_SECONDS} s (${direction})`]: (s) => s !== null,
+                "Delegation check reflects the change in time": (s) => s !== null,
             });
 
             if (!passed) {

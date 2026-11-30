@@ -53,12 +53,12 @@ export function ConnectionsGetResourceRights(
     let body = expectedStatus === 200 ? [] : null;
 
     const succeed = check(res, {
-        [`ConnectionsGetResourceRights - status code is ${expectedStatus}`]: (r) =>
+        "ConnectionsGetResourceRights - status code is as expected": (r) =>
             r.status === expectedStatus,
     });
 
     if (!succeed) {
-        console.log(res.status);
+        console.log(`expected status ${expectedStatus}, got ${res.status}`);
         console.log(res.body);
         return body;
     }

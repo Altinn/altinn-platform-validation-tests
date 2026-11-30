@@ -55,10 +55,10 @@ function CheckDelegationCheckRefused(resourceCheck, reasonCode, operation) {
     const rights = resourceCheck?.rights ?? [];
 
     const success = check(rights, {
-        [`CheckDelegationCheckRefused - the resource has rights to check (${reasonCode})`]: (r) => r.length > 0,
-        [`CheckDelegationCheckRefused - no right is delegable (${reasonCode})`]: (r) =>
+        "CheckDelegationCheckRefused - the resource has rights to check": (r) => r.length > 0,
+        "CheckDelegationCheckRefused - no right is delegable": (r) =>
             r.every((right) => right?.result === false),
-        [`CheckDelegationCheckRefused - every right gives the reason (${reasonCode})`]: (r) =>
+        "CheckDelegationCheckRefused - every right gives the expected reason": (r) =>
             r.every((right) => (right?.reasonCodes ?? []).includes(reasonCode)),
     });
 
@@ -97,16 +97,16 @@ function problemCodes(body) {
  *
  * @param {import("../../../clients/common/problem-details.types.js").AltinnProblemDetails|null} problem The problem details the building block returned.
  * @param {string} code The expected error code. See ProblemCode.
- * @param {string} operation Name of the operation, used in the check name and logs.
+ * @param {string} operation Name of the operation, used in the logs.
  * @returns {boolean} True if the refusal carries that code.
  */
 function CheckProblemCode(problem, code, operation) {
     const success = check(problem, {
-        [`CheckProblemCode - ${operation} answers ${code}`]: (p) => problemCodes(p).includes(code),
+        "CheckProblemCode - the refusal carries the expected error code": (p) => problemCodes(p).includes(code),
     });
 
     if (!success) {
-        console.error(`CheckProblemCode - ${operation} answered ${JSON.stringify(problem)}`);
+        console.error(`CheckProblemCode - ${operation} was expected to answer ${code}, answered ${JSON.stringify(problem)}`);
     }
 
     return success;
@@ -151,17 +151,17 @@ function CheckDelegationCheckGranted(resourceCheck, operation) {
  *
  * @param {{id?: string, status?: string}|null} request The created request.
  * @param {string} status The status the request should have.
- * @param {string} operation Name of the operation, used in the check name and logs.
+ * @param {string} operation Name of the operation, used in the logs.
  * @returns {boolean} True if the request was created as expected.
  */
 function CheckRequestCreated(request, status, operation) {
     const success = check(request, {
-        [`CheckRequestCreated - ${operation} returns a request`]: (r) => Boolean(r?.id),
-        [`CheckRequestCreated - ${operation} request is ${status}`]: (r) => r?.status === status,
+        "CheckRequestCreated - a request is returned": (r) => Boolean(r?.id),
+        "CheckRequestCreated - the request has the expected status": (r) => r?.status === status,
     });
 
     if (!success) {
-        console.error(`CheckRequestCreated - ${operation} returned: ${JSON.stringify(request)}`);
+        console.error(`CheckRequestCreated - ${operation} was expected to return a ${status} request, returned: ${JSON.stringify(request)}`);
     }
 
     return success;
@@ -180,8 +180,8 @@ function CheckRequestCreated(request, status, operation) {
  */
 function CheckNoRightRefusedFor(resourceCheck, reasonCode, operation) {
     const success = check(resourceCheck, {
-        [`CheckNoRightRefusedFor - the check answered (${reasonCode})`]: (r) => Array.isArray(r?.rights),
-        [`CheckNoRightRefusedFor - no right is refused for ${reasonCode}`]: (r) =>
+        "CheckNoRightRefusedFor - the check answered": (r) => Array.isArray(r?.rights),
+        "CheckNoRightRefusedFor - no right is refused for the reason": (r) =>
             (r?.rights ?? []).every((/** @type {*} */ right) => !(right?.reasonCodes ?? []).includes(reasonCode)),
     });
 
@@ -211,9 +211,9 @@ function CheckDelegationCheckActions(resourceCheck, allowedActions, reasonCode, 
     const isAllowed = (/** @type {*} */ right) => allowedActions.includes(right?.right?.action?.value);
 
     const success = check(rights, {
-        [`CheckDelegationCheckActions - every listed action is delegable (${allowedActions.join(",")})`]: (r) =>
+        "CheckDelegationCheckActions - every listed action is delegable": (r) =>
             allowedActions.every((action) => r.some((right) => right?.right?.action?.value === action && right?.result === true)),
-        [`CheckDelegationCheckActions - every other action is refused for ${reasonCode}`]: (r) =>
+        "CheckDelegationCheckActions - every other action is refused for the reason": (r) =>
             r.filter((right) => !isAllowed(right)).length > 0
             && r.filter((right) => !isAllowed(right)).every((right) => right?.result === false && (right?.reasonCodes ?? []).includes(reasonCode)),
     });

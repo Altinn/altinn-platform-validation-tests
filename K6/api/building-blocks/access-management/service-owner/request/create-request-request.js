@@ -56,12 +56,12 @@ export function RequestCreateResourceRequest(
     let body = null;
 
     const succeed = check(res, {
-        [`RequestCreateResourceRequest - status code is ${expectedStatus}`]: (r) =>
+        "RequestCreateResourceRequest - status code is as expected": (r) =>
             r.status === expectedStatus,
     });
 
     if (!succeed) {
-        console.log(res.status);
+        console.log(`expected status ${expectedStatus}, got ${res.status}`);
         console.log(res.body);
         return body;
     }
