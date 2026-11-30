@@ -10,10 +10,10 @@ test("creates a Maskinporten client with a generated key", async ({ page }) => {
     await new LoginPom(page).login(tenor.pid, tenor.orgnr);
 
     const clientId = await new NewMaskinportenClientPom(page).create({
-        name: "Nøkkelrotasjon",
-        description: "Øvingsklient for nøkkelrotasjon",
+        name: "Altinn Platform Validation Test Client",
+        description: "Maskinporten clients for testing purposes for the Altinn eco system",
         tokenLifetimeSeconds: 120,
-        scopes: ["altinn:authentication/systemregister.write", "altinn:authorization/authorize"],
+        scopes: [""],
     });
 
     const keys = new ClientKeysPom(page);
