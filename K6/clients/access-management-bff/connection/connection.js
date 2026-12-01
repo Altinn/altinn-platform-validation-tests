@@ -1,7 +1,7 @@
 import http from "k6/http";
 
 import { buildUrl, jsonBody, requestParams } from "../../common/request.js";
-import { ValidatePersonInput } from "../common/common.types.js";
+import { PersonInput, ValidatePersonInput } from "../common/common.types.js";
 import { CreateRightHolderQuery, DeleteReporteeConnectionQuery, GetRightHoldersQuery, GetSimplifiedConnectionsQuery } from "./connection.types.js";
 
 const TAGS = {
@@ -100,9 +100,9 @@ class ConnectionClient {
      * Adds a right holder to a reportee.
      *
      * @param {string} partyUuid Party UUID of the reportee.
-     * @param {ValidatePersonInput|null} [body] The person to add, when they are
+     * @param {PersonInput|null} [body] The person to add, when they are
      * identified by national identity number instead of party UUID. Prefer using
-     * {@link ValidatePersonInputBuilder}. Either this or the rightholderPartyUuid
+     * {@link PersonInputBuilder}. Either this or the rightholderPartyUuid
      * query parameter must be given, not both.
      * @param {CreateRightHolderQuery|null} [query] Optional query parameters.
      * Prefer using {@link CreateRightHolderQueryBuilder}.

@@ -1,6 +1,6 @@
 import { check } from "k6";
 
-import { ValidatePersonInput } from "../../../../clients/access-management-bff/common/common.types.js";
+import { PersonInput } from "../../../../clients/access-management-bff/common/common.types.js";
 import { CreateRightHolderQuery } from "../../../../clients/access-management-bff/connection/connection.types.js";
 import { ConnectionClient } from "../../../../clients/access-management-bff/connection/index.js";
 import { withRetries } from "../../common/retry.js";
@@ -11,9 +11,9 @@ import { withRetries } from "../../common/retry.js";
  * @param {ConnectionClient} connectionClient Client for the connection
  * endpoints.
  * @param {string} partyUuid Party UUID of the reportee.
- * @param {ValidatePersonInput|null} [body] The person to add, when they are
+ * @param {PersonInput|null} [body] The person to add, when they are
  * identified by national identity number. Use
- * {@link ValidatePersonInputBuilder}.
+ * {@link PersonInputBuilder}.
  * @param {CreateRightHolderQuery|null} [queryParams] Optional query
  * parameters. Use {@link CreateRightHolderQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
