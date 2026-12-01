@@ -4,7 +4,7 @@ import { ActivityLogArea, ActivityLogDirection, ActivityLogDto, ActivityLogDtoPa
 
 const TYPES = ["Assignment", "Delegation", "Request"];
 const SUBTYPES = ["Package", "Resource", "Instance"];
-const TRIGGERS = ["Created", "Updated", "Deleted"];
+const TRIGGERS = ["Created", "Updated", "RightsChanged", "Deleted"];
 
 /**
  * Checks that every entry belongs to the party on the side the direction asks
