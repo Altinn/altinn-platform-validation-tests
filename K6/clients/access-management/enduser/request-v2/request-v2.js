@@ -34,6 +34,9 @@ const TAGS = {
     WithdrawSentRequest: {
         action: "withdraw-sent-request-v2",
     },
+    UpdateSentResourceRequest: {
+        action: "update-sent-resource-request-v2",
+    },
     GetRequest: {
         action: "get-request-v2",
     },
@@ -147,7 +150,7 @@ class RequestV2Client {
      * @param {string} party Party UUID.
      * @param {string} id Request UUID.
      * @param {ApproveRequestDto|null} [body]
-     * The right keys to approve. Approving fewer than were requested gives PartialApprove.
+     * The right keys to approve. Approving other rights than were requested gives ApprovedWithAdjustments.
      * @param {{[key: string]: string}|null} [labels]
      * Optional k6 request tags.
      * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
@@ -199,6 +202,8 @@ class RequestV2Client {
 
     /**
      * Creates a resource request.
+     * Sending the same request again returns the pending request. If a pending request for the
+     * resource asks for other rights, the response is 409.
      *
      * @param {string} party Party UUID.
      * @param {string} to Party UUID.
@@ -334,6 +339,37 @@ class RequestV2Client {
                 action: TAGS.WithdrawSentRequest.action,
                 labels,
                 token: this.tokenGenerator.getToken(),
+            }),
+        );
+    }
+
+    /**
+     * Changes the rights a pending sent resource request asks for, replacing the ones it asked for before.
+     * Only the party that sent the request can change it. Sending the rights it already asks for leaves it unchanged.
+     *
+     * @param {string} party Party UUID of the sender.
+     * @param {string} id Request UUID.
+     * @param {RequestedRightKeysDto} body
+     * The right keys to ask for instead. At least one is required.
+     * @param {{[key: string]: string}|null} [labels]
+     * Optional k6 request tags.
+     * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
+     */
+    UpdateSentResourceRequest(
+        party,
+        id,
+        body,
+        labels = null,
+    ) {
+        return http.put(
+            buildUrl(`${this.FULL_PATH}/sent/resource`, { party, id }),
+            jsonBody(body),
+            requestParams({
+                endpoint: `${this.FULL_PATH}/sent/resource`,
+                action: TAGS.UpdateSentResourceRequest.action,
+                labels,
+                token: this.tokenGenerator.getToken(),
+                json: true,
             }),
         );
     }
