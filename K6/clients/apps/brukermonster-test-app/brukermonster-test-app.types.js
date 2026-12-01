@@ -29,7 +29,7 @@
  * @property {string|null} [name]
  * @property {string|null} [altinnTaskType]
  * @property {string|null} [ended]
- * @property {object} [validated]
+ * @property {import("../../storage/instances.types.js").ValidationStatus} [validated]
  * @property {string|null} [flowType]
  */
 

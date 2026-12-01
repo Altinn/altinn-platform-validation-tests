@@ -6,34 +6,6 @@ import { Instance } from "../../../../clients/storage/instances.types.js";
 import { withRetries } from "../../common/retry.js";
 
 /**
- * Parses the body of a response, as a check.
- *
- * @param {string} name The name of the building block, for the check.
- * @param {import("k6/http").RefinedResponse<"text">} res The response.
- * @returns {*} The parsed body, or null when it could not be parsed.
- */
-function parseBody(name, res) {
-    let body = null;
-
-    check(res, {
-        [`${name} - body is valid`]: (r) => {
-            try {
-                body = JSON.parse(r.body);
-
-                return true;
-            } catch (err) {
-                console.log("Unable to parse response body");
-                console.log(r.body);
-
-                return false;
-            }
-        },
-    });
-
-    return body;
-}
-
-/**
  * Create new instance.
  *
  * @param {BrukermonsterTestAppClient} client Client for the API.
@@ -54,6 +26,9 @@ export function CreateNewInstance(
         "CreateNewInstance",
     );
 
+    /** @type {Instance|null} */
+    let created = null;
+
     const success = check(res, {
         "CreateNewInstance - status code is 201": (r) => r.status === 201,
     });
@@ -62,10 +37,25 @@ export function CreateNewInstance(
         console.log(res.status);
         console.log(res.body);
 
-        return null;
+        return created;
     }
 
-    return parseBody("CreateNewInstance", res);
+    check(res, {
+        "CreateNewInstance - body is valid": (r) => {
+            try {
+                created = JSON.parse(r.body);
+
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return created;
 }
 
 /**
@@ -95,6 +85,9 @@ export function MoveInstanceToNextProcessStep(
         "MoveInstanceToNextProcessStep",
     );
 
+    /** @type {AppProcessState|null} */
+    let processState = null;
+
     const success = check(res, {
         "MoveInstanceToNextProcessStep - status code is 200": (r) => r.status === 200,
     });
@@ -103,8 +96,23 @@ export function MoveInstanceToNextProcessStep(
         console.log(res.status);
         console.log(res.body);
 
-        return null;
+        return processState;
     }
 
-    return parseBody("MoveInstanceToNextProcessStep", res);
+    check(res, {
+        "MoveInstanceToNextProcessStep - body is valid": (r) => {
+            try {
+                processState = JSON.parse(r.body);
+
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return processState;
 }

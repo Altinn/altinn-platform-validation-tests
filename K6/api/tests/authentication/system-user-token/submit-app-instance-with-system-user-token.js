@@ -1,7 +1,7 @@
 import { fail, group } from "k6";
 
 import { BrukermonsterTestAppClient } from "../../../../clients/apps/brukermonster-test-app/index.js";
-import { appsBaseUrl, getItemFromList, lazy } from "../../../../helpers.js";
+import { appsBaseUrl, getItemFromList } from "../../../../helpers.js";
 import { AltinnScopes } from "../../../../scopes.js";
 import { AuthenticationBuildingBlocks } from "../../../authentication-imports.js";
 import { CreateNewInstance, MoveInstanceToNextProcessStep } from "../../../building-blocks/apps/brukermonster-test-app/index.js";
@@ -13,32 +13,10 @@ export { setup, teardown } from "./commons.js";
 const randomize = (__ENV.RANDOMIZE ?? "true") === "true";
 
 /**
- * The app client, and the token it calls with.
- *
- * The token is the exchanged system user token, which the test sets per iteration
- * rather than a generator mints.
- */
-const getAppClients = lazy(function () {
-    const tokenGenerator = {
-        /** @type {string|null} */
-        token: null,
-        getToken() {
-            return this.token;
-        },
-    };
-
-    return { tokenGenerator, appClient: new BrukermonsterTestAppClient(appsBaseUrl("ttd", __ENV.ENVIRONMENT), tokenGenerator) };
-});
-
-/**
  * Test: a system user can submit an instance of an Altinn app.
  *
- * The app requires authentication level 4 in general and 3 for system users, and
- * gives the jordbruk access package the right to instantiate, write and read. The
- * system user setup arranges has jordbruk on the customer, so it gets in on the
- * system user obligation alone.
- *
- * The apps host follows ENVIRONMENT, which setup has already required.
+ * The app gives the jordbruk access package the right to instantiate, write and
+ * read, and setup gives the system user jordbruk on the customer.
  *
  * @param {ReturnType<typeof import("./commons.js").setup>} data The arranged system users from setup.
  */
@@ -58,8 +36,9 @@ export default async function (data) {
         fail("cannot call the app: the system user token could not be exchanged for an Altinn token");
     }
 
-    const { tokenGenerator, appClient } = getAppClients();
-    tokenGenerator.token = altinnToken;
+    const appClient = new BrukermonsterTestAppClient(appsBaseUrl("ttd", __ENV.ENVIRONMENT), {
+        getToken: () => altinnToken,
+    });
 
     group("As a system user, I can submit an instance of an app", function () {
         const instance = CreateNewInstance(appClient, {
