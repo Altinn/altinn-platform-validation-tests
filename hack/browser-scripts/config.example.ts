@@ -4,4 +4,6 @@ export const tenor = {
     pid: "",
     orgnr: "",
     clientId: "",
+    /** Namespace of the <orgnr>-maskinporten-client secret in k6tests-cluster. */
+    namespace: "authentication",
 };

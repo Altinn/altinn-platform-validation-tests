@@ -13,5 +13,5 @@ test("adds a generated key to an existing Maskinporten client", async ({ page })
     const key = await keys.addGeneratedKey();
 
     console.log(`Client ${tenor.clientId}, kid ${key.kid}, expires ${key.expires}`);
-    console.log(saveKey({ orgnr: tenor.orgnr, dagligLeder: tenor.pid, clientId: tenor.clientId }, key));
+    console.log(saveKey({ orgnr: tenor.orgnr, dagligLeder: tenor.pid, clientId: tenor.clientId, namespace: tenor.namespace }, key));
 });
