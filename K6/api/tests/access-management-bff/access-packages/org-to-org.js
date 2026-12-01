@@ -7,6 +7,7 @@ import {
     DeleteAccessPackageDelegationQueryBuilder,
     GetAccessPackagePermissionQueryBuilder,
 } from "../../../../clients/access-management-bff/access-package/index.js";
+import { PersonInputBuilder } from "../../../../clients/access-management-bff/bankruptcy-estate/index.js";
 import {
     ClientDelegationsClient,
     CreateAgentAccessPackagesQueryBuilder,
@@ -25,7 +26,6 @@ import {
     CreateRightHolderQueryBuilder,
     DeleteReporteeConnectionQueryBuilder,
     GetRightHoldersQueryBuilder,
-    ValidatePersonInputBuilder,
 } from "../../../../clients/access-management-bff/connection/index.js";
 import { PersonalTokenBuilder, PersonalTokenGenerator } from "../../../../common-imports.js";
 import { fetchTestData, getItemFromList, getNumberOfVUs, getOptions, lazy, pickUnique, requireEnv, segmentData } from "../../../../helpers.js";
@@ -215,7 +215,7 @@ export default function (segmentedData) {
     group(addUserGroup, function () {
         CreateAgent(
             clientDelegationsApiClient,
-            new ValidatePersonInputBuilder()
+            new PersonInputBuilder()
                 .withPersonIdentifier(user.ssn)
                 .withLastName(user.lastName)
                 .build(),

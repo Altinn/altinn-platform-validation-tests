@@ -718,6 +718,7 @@ export const PaginatedListOfServiceResourceFE = undefined;
 export const PaginatedResultOfActivityLogDto = undefined;
 export const PaginatedResultOfActivityLogFilterValueDto = undefined;
 export const PartyFE = undefined;
+export const PartyTypeFE = undefined;
 export const PersonInput = undefined;
 export const RequestStatus = undefined;
 export const ResourceCheckDto = undefined;

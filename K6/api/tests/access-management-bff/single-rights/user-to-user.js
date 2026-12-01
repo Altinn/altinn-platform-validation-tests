@@ -6,12 +6,12 @@ import {
     GetAccessPackageDelegationsQueryBuilder,
     SearchAccessPackagesQueryBuilder,
 } from "../../../../clients/access-management-bff/access-package/index.js";
+import { PersonInputBuilder } from "../../../../clients/access-management-bff/bankruptcy-estate/index.js";
 import { Right } from "../../../../clients/access-management-bff/common/common.types.js";
 import {
     ConnectionClient,
     DeleteReporteeConnectionQueryBuilder,
     GetRightHoldersQueryBuilder,
-    ValidatePersonInputBuilder,
 } from "../../../../clients/access-management-bff/connection/index.js";
 import {
     ResourceClient,
@@ -214,7 +214,7 @@ export default function (segmentedData) {
         CreateRightHolder(
             connectionsApiClient,
             from.partyUuid,
-            new ValidatePersonInputBuilder()
+            new PersonInputBuilder()
                 .withPersonIdentifier(to.ssn)
                 .withLastName(to.lastName)
                 .build(),

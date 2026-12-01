@@ -1,7 +1,7 @@
 import http from "k6/http";
 
 import { buildUrl, jsonBody, requestParams } from "../../common/request.js";
-import { DelegationBatchInputDto, ResourceDelegationBatchInputDto, ValidatePersonInput } from "../common/common.types.js";
+import { DelegationBatchInputDto, PersonInput, ResourceDelegationBatchInputDto } from "../common/common.types.js";
 import { CreateAgentAccessPackagesQuery, CreateAgentQuery, CreateAgentResourcesQuery, DeleteAgentAccessPackagesQuery, DeleteAgentQuery, DeleteAgentResourcesQuery, DeleteMyClientProvidersQuery, DeleteMyClientResourcesQuery, DeleteMyClientsQuery, GetAgentAccessPackagesQuery, GetAgentResourcesQuery, GetAgentsQuery, GetClientAccessPackagesQuery, GetClientResourcesQuery, GetClientsQuery, GetMyClientsQuery } from "./client-delegations.types.js";
 
 const TAGS = {
@@ -193,9 +193,10 @@ class ClientDelegationsClient {
     /**
      * Adds an agent to a party.
      *
-     * @param {ValidatePersonInput|null} [body] The person to add as agent, when
+     * @param {PersonInput|null} [body] The person to add as agent, when
      * they are identified by national identity number instead of party UUID.
-     * Prefer using {@link ValidatePersonInputBuilder}.
+     * Prefer using {@link PersonInputBuilder}. Ignored when the to query
+     * parameter is given.
      * @param {CreateAgentQuery|null} [query] Optional query parameters. Prefer
      * using {@link CreateAgentQueryBuilder}.
      * @param {{[key: string]: string}|null} [labels] Optional k6 request tags.

@@ -1,3 +1,4 @@
+import { PartyTypeFE } from "../common/common.types.js";
 import { CreateSupplierQuery, CreateSupplierResourceQuery, DeleteConsumerQuery, DeleteConsumerResourceQuery, DeleteSupplierQuery, DeleteSupplierResourceQuery, GetConsumerResourcesQuery, GetConsumersQuery, GetSupplierResourceDelegationCheckQuery, GetSupplierResourcesQuery, GetSuppliersQuery, SearchScopesQuery } from "./maskinporten.types.js";
 
 /**
@@ -50,6 +51,19 @@ class SearchScopesQueryBuilder {
      */
     withIncludeExpired(includeExpired) {
         this.query.IncludeExpired = includeExpired;
+        return this;
+    }
+
+    /**
+     * Optional. The type of party the rights are delegated from. When set and
+     * the search string is empty, the most delegated resources for that party
+     * type are sorted first.
+     *
+     * @param {PartyTypeFE} fromPartyType "Person", "Organization", "SystemUser" or "SelfIdentified".
+     * @returns {SearchScopesQueryBuilder} This builder, for chaining.
+     */
+    withFromPartyType(fromPartyType) {
+        this.query.FromPartyType = fromPartyType;
         return this;
     }
 

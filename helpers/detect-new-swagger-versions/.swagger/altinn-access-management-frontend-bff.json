@@ -1287,6 +1287,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonInput"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonInput"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -2150,6 +2169,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonInput"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonInput"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -3112,17 +3150,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               }
             }
@@ -3288,17 +3326,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               }
             }
@@ -3520,6 +3558,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "FromPartyType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PartyTypeFE"
             }
           },
           {
@@ -5264,6 +5309,13 @@
             }
           },
           {
+            "name": "FromPartyType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PartyTypeFE"
+            }
+          },
+          {
             "name": "ResultsPerPage",
             "in": "query",
             "schema": {
@@ -6266,17 +6318,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               }
             }
@@ -6571,17 +6623,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpResponseMessage"
+                  "type": "string"
                 }
               }
             }
@@ -9418,196 +9470,6 @@
         ],
         "type": "string"
       },
-      "HttpContent": {
-        "type": "object",
-        "properties": {
-          "headers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/KeyValuePairOfStringAndIEnumerableOfString"
-            },
-            "nullable": true,
-            "readOnly": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "HttpMethod": {
-        "type": "object",
-        "properties": {
-          "method": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "HttpRequestMessage": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "string",
-            "nullable": true
-          },
-          "versionPolicy": {
-            "$ref": "#/components/schemas/HttpVersionPolicy"
-          },
-          "content": {
-            "$ref": "#/components/schemas/HttpContent"
-          },
-          "method": {
-            "$ref": "#/components/schemas/HttpMethod"
-          },
-          "requestUri": {
-            "type": "string",
-            "format": "uri",
-            "nullable": true
-          },
-          "headers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/KeyValuePairOfStringAndIEnumerableOfString"
-            },
-            "nullable": true,
-            "readOnly": true
-          },
-          "properties": {
-            "type": "object",
-            "additionalProperties": {
-              "nullable": true
-            },
-            "nullable": true,
-            "readOnly": true,
-            "deprecated": true
-          },
-          "options": {
-            "type": "object",
-            "additionalProperties": { },
-            "nullable": true,
-            "readOnly": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "HttpResponseMessage": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "string",
-            "nullable": true
-          },
-          "content": {
-            "$ref": "#/components/schemas/HttpContent"
-          },
-          "statusCode": {
-            "$ref": "#/components/schemas/HttpStatusCode"
-          },
-          "reasonPhrase": {
-            "type": "string",
-            "nullable": true
-          },
-          "headers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/KeyValuePairOfStringAndIEnumerableOfString"
-            },
-            "nullable": true,
-            "readOnly": true
-          },
-          "trailingHeaders": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/KeyValuePairOfStringAndIEnumerableOfString"
-            },
-            "nullable": true,
-            "readOnly": true
-          },
-          "requestMessage": {
-            "$ref": "#/components/schemas/HttpRequestMessage"
-          },
-          "isSuccessStatusCode": {
-            "type": "boolean",
-            "readOnly": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "HttpStatusCode": {
-        "enum": [
-          100,
-          101,
-          102,
-          103,
-          200,
-          201,
-          202,
-          203,
-          204,
-          205,
-          206,
-          207,
-          208,
-          226,
-          300,
-          301,
-          302,
-          303,
-          304,
-          305,
-          306,
-          307,
-          308,
-          400,
-          401,
-          402,
-          403,
-          404,
-          405,
-          406,
-          407,
-          408,
-          409,
-          410,
-          411,
-          412,
-          413,
-          414,
-          415,
-          416,
-          417,
-          421,
-          422,
-          423,
-          424,
-          426,
-          428,
-          429,
-          431,
-          451,
-          500,
-          501,
-          502,
-          503,
-          504,
-          505,
-          506,
-          507,
-          508,
-          510,
-          511
-        ],
-        "type": "integer",
-        "format": "int32"
-      },
-      "HttpVersionPolicy": {
-        "enum": [
-          0,
-          1,
-          2
-        ],
-        "type": "integer",
-        "format": "int32"
-      },
       "IdNamePairOfGuid": {
         "type": "object",
         "properties": {
@@ -9683,23 +9545,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RightAccessFE"
-            },
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "KeyValuePairOfStringAndIEnumerableOfString": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "nullable": true
-          },
-          "value": {
-            "type": "array",
-            "items": {
-              "type": "string"
             },
             "nullable": true
           }
