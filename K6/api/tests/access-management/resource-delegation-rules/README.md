@@ -145,7 +145,8 @@ The enduser calls act as the daglig ledere in
 `testdata/access-management/enduser/request/<env>.csv`. Only rows that have
 `userId` and `partyId` are used. yt01 has no such rows, so it isn't scheduled.
 
-The last row is reserved for `access-list-membership.js`, which puts its
-organization on an access list for `k6-access-list-resource` (`getListMember` in
-`common.js`). The access list tests that need an organization on no list draw
-from the other rows (`getOutsiders`).
+The last row is set apart as `listMember` in `setup()` (`common.js`):
+`access-list-membership.js` puts its organization on an access list for
+`k6-access-list-resource`. It is left out of `users`, so every other test,
+including the ones that need an organization on no list, just draws from
+`users`.

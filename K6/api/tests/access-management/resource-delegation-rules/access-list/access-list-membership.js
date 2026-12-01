@@ -36,7 +36,7 @@ import {
 } from "../../../../domain-checks/access-management/resource-delegation.js";
 import { ConnectionsDomainChecks } from "../../../../domain-checks/access-management/service-owner/connections.js";
 import { getAccessListClient } from "../../../resource-registry/commons.js";
-import { getEnduserClients, getEnduserTokenOpts, getListMember, getOutsiders, getServiceOwnerClients, setup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, getServiceOwnerClients, setup } from "../common.js";
 import { DELEGABLE_ACCESS_LIST_RESOURCE, OWNER } from "../resources.js";
 
 /**
@@ -174,15 +174,15 @@ function deleteListIfThere(label) {
  * scheduled: run it by hand before and after #4789 is deployed in each
  * environment.
  *
- * The organization is the one getListMember reserves; the scheduled access list
- * tests draw theirs from getOutsiders, so they never meet.
+ * The organization is listMember, which setup leaves out of users; the
+ * scheduled access list tests draw theirs from users, so they never meet.
  *
  * @param {ReturnType<typeof setup>} data The test data read in setup.
  * @returns {void}
  */
 export default function (data) {
-    const member = getListMember(data);
-    const recipient = getItemFromList(getOutsiders(data));
+    const member = data.listMember;
+    const recipient = getItemFromList(data.users);
     const accessLists = getAccessListClient(OWNER.orgcode, OWNER.orgno);
     const serviceOwner = getServiceOwnerClients();
 
