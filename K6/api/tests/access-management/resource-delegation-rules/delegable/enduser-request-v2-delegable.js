@@ -6,7 +6,7 @@ import {
     WithdrawSentRequest,
 } from "../../../../building-blocks/access-management/enduser/request-v2/index.js";
 import { ResourceDelegationDomainChecks } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, setup } from "../commons.js";
 import { DELEGABLE_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -21,9 +21,7 @@ export const options = getOptions([requestLabel, withdrawLabel]);
  * the request API (Altinn/altinn-auth#4791).
  *
  * The request is created as Pending, then withdrawn. Only scheduled where v2 is
- * live: at23 and tt02 answered 404 on POST v2/enduser/request/resource on
- * 2026-11-25.
- * Add an environment to functional.yaml once it has v2.
+ * live. Add an environment to functional.yaml once it has v2.
  *
  * Run k6-delegable-resource through create-resources.js first.
  *

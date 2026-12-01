@@ -6,7 +6,7 @@ import {
     ProblemCode,
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getServiceOwnerClients, setup } from "../common.js";
+import { getServiceOwnerClients, setup } from "../commons.js";
 import { NOT_DELEGABLE_RESOURCE } from "../resources.js";
 
 export { setup };

@@ -19,7 +19,7 @@ change for the caller, so the tests pass both before and after that change.
 | `access-list/` | `resource-delegation-access-list` | The delegation check and access lists |
 | `registry-sync/` | – (by hand only) | Changes in the Resource Registry reach Access Management, and AM's copy matches the registry |
 
-Shared by all three: `common.js` (test data, tokens, clients), `resources.js`
+Shared by all three: `commons.js` (test data, tokens, clients), `resources.js`
 (the test resources) and `create-resources.js` (creates them).
 
 ## `delegable/` (scheduled in at22, at23 and tt02)
@@ -77,7 +77,7 @@ run; the instance doesn't have to exist.
 There is no `run-all.js` here: these tests are run on purpose, one at a time.
 
 - The two propagation tests share `k6-delegable-toggle-resource` and the code in
-  `commons.js`. Each first sets the starting state and waits for Access
+  `propagation.js`. Each first sets the starting state and waits for Access
   Management to agree, then makes the one change it measures, and always leaves
   the resource delegable. Changes took 10–81 s in at22, at23 and tt02 on
   2026-11-25. Don't run them at the same time.

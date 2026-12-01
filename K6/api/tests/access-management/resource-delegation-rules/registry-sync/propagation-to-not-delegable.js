@@ -1,8 +1,8 @@
 import { group } from "k6";
 
 import { getItemFromList, getOptions } from "../../../../../helpers.js";
-import { getEnduserClients, getEnduserTokenOpts } from "../common.js";
-import { arrangeDelegable, measurePropagation, propagationSetup, writeDelegable } from "./commons.js";
+import { getEnduserClients, getEnduserTokenOpts } from "../commons.js";
+import { arrangeDelegable, measurePropagation, propagationSetup, writeDelegable } from "./propagation.js";
 
 const arrangeLabel = { step: "1. Make the resource delegable and wait for Access Management" };
 const changeLabel = { step: "2. Mark the resource not delegable and wait for Access Management" };

@@ -51,8 +51,8 @@ test_definitions:
       - environment: at23
       - environment: tt02
 
-  # v2 of the enduser request API answered 404 in at23 and tt02 on 2026-11-25, so
-  # the v2 tests run in at22 only. Add an environment once it has v2.
+  # Only where v2 of the enduser request API is live. Add an environment once it
+  # has v2.
   - test_file: enduser-request-v2-not-delegable.js
     test_scope: resource-delegation-delegable
     contexts:

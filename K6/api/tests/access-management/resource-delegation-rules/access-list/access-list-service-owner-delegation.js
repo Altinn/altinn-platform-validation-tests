@@ -15,7 +15,7 @@ import {
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
 import { ConnectionsDomainChecks } from "../../../../domain-checks/access-management/service-owner/connections.js";
-import { getServiceOwnerClients, setup } from "../common.js";
+import { getServiceOwnerClients, setup } from "../commons.js";
 import { DELEGABLE_ACCESS_LIST_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -34,10 +34,9 @@ export const options = getOptions([rightsLabel, delegateLabel, cleanupLabel]);
  * since the organization the right comes from is not on the list. The API is
  * meant to say so up front, with 400 AM-00053.
  *
- * On 2026-11-16 it still answered 200 in at22 and at23: the fix, PR #4831, was
- * approved but not merged. Until it is deployed this test fails by design, so it
- * is not in functional.yaml or run-all.js yet. Add it to both once the fix is
- * out, and it guards the fix from then on. The check sits in the same code
+ * It fails until the fix, PR #4831, is deployed, so it is not in
+ * functional.yaml or run-all.js yet. Add it to both once the fix is out, and it
+ * guards the fix from then on. The check sits in the same code
  * Altinn/altinn-auth#4790 and #4896 change, which is where it could break again.
  *
  * Two different daglig ledere are drawn: the organization of one is delegated

@@ -6,7 +6,7 @@ import {
     ProblemCode,
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, setup } from "../commons.js";
 import { NOT_DELEGABLE_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -23,9 +23,8 @@ export const options = getOptions([requestLabel]);
  * test: 400 with AM.VLD-00049. A request that is wrongly accepted is not left to
  * pile up: asking again while one is open returns that same request.
  *
- * Only scheduled where v2 is live: at23 and tt02 answered 404 on
- * POST v2/enduser/request/resource on 2026-11-25. Add an environment to
- * functional.yaml once it has v2.
+ * Only scheduled where v2 is live. Add an environment to functional.yaml once it
+ * has v2.
  *
  * Run k6-not-delegable-resource through create-resources.js first.
  *

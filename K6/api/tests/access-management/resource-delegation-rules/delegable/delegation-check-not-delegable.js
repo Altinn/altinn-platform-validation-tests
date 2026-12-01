@@ -14,7 +14,7 @@ import {
     DelegationCheckReasonCode,
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, setup } from "../commons.js";
 import { NOT_DELEGABLE_RESOURCE } from "../resources.js";
 
 export { setup };

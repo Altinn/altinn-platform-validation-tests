@@ -2,11 +2,11 @@ import { check } from "k6";
 import { Counter } from "k6/metrics";
 
 import { GetResourceDelegationCheckQueryBuilder } from "../../../../../clients/access-management/enduser/connections/index.js";
-import { getOptions } from "../../../../../helpers.js";
+import { getItemFromList, getOptions } from "../../../../../helpers.js";
 import { withRetries } from "../../../../building-blocks/common/retry.js";
 import { ResourceGetResourceList } from "../../../../building-blocks/resource-registry/resource/index.js";
 import { DelegationCheckReasonCode } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup as commonSetup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, setup as commonSetup } from "../commons.js";
 import { getOwnerResourceClient } from "../resources.js";
 
 /**
@@ -23,8 +23,7 @@ const delegationCheckLabel = { step: "Ask Access Management about each resource"
 //
 // k6 stops an iteration after 10 minutes by default. When that happens here, the
 // run ends before it reaches its checks, so the summary shows only the setup
-// checks as passed and the run looks green although nothing was compared. That
-// happened in tt02 on 2026-11-25.
+// checks as passed and the run looks green although nothing was compared.
 //
 // maxDuration can only be raised on a scenario, so one is defined here. VUs and
 // iterations are not set: shared-iterations defaults to one of each.
@@ -114,7 +113,7 @@ function everyRightCarries(rights, reasonCode) {
  * @returns {void}
  */
 export default function (data) {
-    const user = data.users[0];
+    const user = getItemFromList(data.users);
     const { connections, tokenGenerator } = getEnduserClients();
 
     tokenGenerator.setTokenGeneratorOptions(getEnduserTokenOpts(user));
@@ -142,7 +141,6 @@ export default function (data) {
             // The delegation check needs the resource's policy, and answers
             // AM-00027 for a resource the registry has none for. That says
             // nothing about Access Management's copy, so it is only counted.
-            // Seen for 21 of 675 resources in at22 on 2026-11-12.
             const hasPolicy = getOwnerResourceClient().ResourceGetPolicy(resource.identifier, resourceListLabel).status === 200;
 
             record(hasPolicy ? `not answered (${res.status})` : "no policy in the registry", resource.identifier);

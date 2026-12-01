@@ -233,11 +233,33 @@ function CheckDelegationCheckActions(resourceCheck, allowedActions, reasonCode, 
     return success;
 }
 
+/**
+ * Checks that the delegation check followed a change to the delegable flag in
+ * the Resource Registry before the time ran out.
+ *
+ * @param {number|null} seconds How long it took, or null when the time ran out.
+ * @param {boolean} delegable The flag the resource was changed to.
+ * @param {number} timeoutSeconds How long it was given.
+ * @returns {boolean} True if it followed in time.
+ */
+function CheckPropagatedInTime(seconds, delegable, timeoutSeconds) {
+    const success = check(seconds, {
+        "CheckPropagatedInTime - the delegation check reflects the change in time": (s) => s !== null,
+    });
+
+    if (!success) {
+        console.error(`CheckPropagatedInTime - the delegation check did not reflect delegable=${delegable} within ${timeoutSeconds} s`);
+    }
+
+    return success;
+}
+
 export const ResourceDelegationDomainChecks = {
     CheckDelegationCheckActions,
     CheckDelegationCheckGranted,
     CheckDelegationCheckRefused,
     CheckNoRightRefusedFor,
     CheckProblemCode,
+    CheckPropagatedInTime,
     CheckRequestCreated,
 };

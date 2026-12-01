@@ -1,15 +1,20 @@
-import { check, fail, sleep } from "k6";
+import { fail } from "k6";
 import { Trend } from "k6/metrics";
 
 import { GetResourceDelegationCheckQueryBuilder } from "../../../../../clients/access-management/enduser/connections/index.js";
+import { retry } from "../../../../../helpers.js";
+import { GetResourceDelegationCheck } from "../../../../building-blocks/access-management/enduser/connections/index.js";
 import { ResourceUpdateResource } from "../../../../building-blocks/resource-registry/resource/index.js";
-import { DelegationCheckReasonCode } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, setup as commonSetup } from "../common.js";
+import {
+    DelegationCheckReasonCode,
+    ResourceDelegationDomainChecks,
+} from "../../../../domain-checks/access-management/resource-delegation.js";
+import { getEnduserClients, setup as commonSetup } from "../commons.js";
 import { buildResource, DELEGABLE_TOGGLE_RESOURCE, getOwnerResourceClient } from "../resources.js";
 
 /**
  * @typedef {import("../../../../../clients/access-management/enduser/connections/connections.types.js").RightCheckDto} RightCheckDto
- * @typedef {import("../common.js").DailyManagerRow} DailyManagerRow
+ * @typedef {import("../commons.js").DailyManagerRow} DailyManagerRow
  */
 
 /**
@@ -19,8 +24,8 @@ import { buildResource, DELEGABLE_TOGGLE_RESOURCE, getOwnerResourceClient } from
  *
  * Since Altinn/altinn-auth#4789 the delegation check reads the flag from Access
  * Management's own copy of the resource, which the import from the registry's
- * change feed keeps up to date. That took 10 to 81 s in at22, at23 and tt02 on
- * 2026-11-25. Three minutes per change leaves room for a slow import, and keeps
+ * change feed keeps up to date. That usually takes well under two minutes (see
+ * the README). Three minutes per change leaves room for a slow import, and keeps
  * a test (setting the starting state, then the change) inside k6's default ten
  * minute limit. A change that takes longer than that fails the test.
  *
@@ -56,9 +61,8 @@ export function propagationSetup(label) {
 /**
  * Asks the delegation check whether the resource is refused as not delegable.
  *
- * Straight off the client and without checks: while waiting, a wrong answer is
- * the expected one, and should not count as a failed check every time it comes
- * back. Anything that is not a parseable 200 counts as no answer yet.
+ * Only says what the answer is, without checking it: while waiting, a wrong
+ * answer is the expected one. A failed call counts as no answer yet.
  *
  * @param {DailyManagerRow} user The daglig leder.
  * @param {{[key: string]: string}} label k6 request label.
@@ -66,9 +70,8 @@ export function propagationSetup(label) {
  * if none is, null when there is no answer or the rights disagree.
  */
 function refusedAsNotDelegable(user, label) {
-    const { connections } = getEnduserClients();
-
-    const res = connections.GetResourceDelegationCheck(
+    const resourceCheck = GetResourceDelegationCheck(
+        getEnduserClients().connections,
         new GetResourceDelegationCheckQueryBuilder()
             .withParty(user.orgUuid)
             .withResource(DELEGABLE_TOGGLE_RESOURCE)
@@ -76,18 +79,8 @@ function refusedAsNotDelegable(user, label) {
         label,
     );
 
-    if (res.status !== 200) {
-        return null;
-    }
-
     /** @type {Array<RightCheckDto>} */
-    let rights = [];
-
-    try {
-        rights = JSON.parse(String(res.body))?.rights ?? [];
-    } catch (error) {
-        return null;
-    }
+    const rights = resourceCheck?.rights ?? [];
 
     if (rights.length === 0) {
         return null;
@@ -114,15 +107,16 @@ function refusedAsNotDelegable(user, label) {
 function waitForDelegationCheck(user, expectRefused, label) {
     const started = Date.now();
 
-    while ((Date.now() - started) / 1000 < TIMEOUT_SECONDS) {
-        if (refusedAsNotDelegable(user, label) === expectRefused) {
-            return (Date.now() - started) / 1000;
-        }
+    const reflected = retry(
+        () => refusedAsNotDelegable(user, label) === expectRefused,
+        {
+            retries: TIMEOUT_SECONDS / POLL_INTERVAL_SECONDS + 1,
+            intervalSeconds: POLL_INTERVAL_SECONDS,
+            testscenario: `delegable=${!expectRefused}`,
+        },
+    );
 
-        sleep(POLL_INTERVAL_SECONDS);
-    }
-
-    return null;
+    return reflected ? (Date.now() - started) / 1000 : null;
 }
 
 /**
@@ -185,13 +179,5 @@ export function measurePropagation(user, delegable, direction, label, pollLabel)
         propagationSeconds.add(seconds, { direction });
     }
 
-    const passed = check(seconds, {
-        "Delegation check reflects the change in time": (s) => s !== null,
-    });
-
-    if (!passed) {
-        console.error(`${direction}: the delegation check did not reflect delegable=${delegable} within ${TIMEOUT_SECONDS} s`);
-    }
-
-    return passed;
+    return ResourceDelegationDomainChecks.CheckPropagatedInTime(seconds, delegable, TIMEOUT_SECONDS);
 }
