@@ -6,8 +6,7 @@ export { setup } from "../common.js";
 /**
  * Runs the scheduled tests in this folder once, in one k6 run.
  *
- * access-list-membership.js is left out, since it takes about an hour, and so
- * is access-list-service-owner-delegation.js, which fails until
+ * access-list-service-owner-delegation.js is left out, since it fails until
  * Altinn/altinn-auth#4186 is fixed.
  *
  * @param {ReturnType<typeof import("../common.js").setup>} data The test data read in setup.

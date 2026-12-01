@@ -41,9 +41,8 @@ export const options = getOptions([rightsLabel, delegateLabel, cleanupLabel]);
  * Altinn/altinn-auth#4790 and #4896 change, which is where it could break again.
  *
  * Two different daglig ledere are drawn: the organization of one is delegated
- * from, the other is the recipient. Both come from users, which leaves out
- * listMember, the one access-list-membership.js puts on a list, so the
- * organization is on no list. The delegation is revoked afterwards either way.
+ * from, the other is the recipient. No test here puts an organization on a
+ * list, so the organization is on no list. The delegation is revoked afterwards either way.
  *
  * Run k6-access-list-resource through create-resources.js first.
  *

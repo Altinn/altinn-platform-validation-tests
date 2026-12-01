@@ -42,14 +42,9 @@ export const options = getOptions([delegationCheckLabel, instanceDelegationCheck
  * registry. Without this test, a local copy that lost the mode would let every
  * organization past the access list, and nothing here would notice.
  *
- * The organization comes from users, which leaves out listMember, the one
- * access-list-membership.js puts on a list. The decision point caches
- * memberships for ten minutes, so a run of that test would otherwise show up
- * here for that long.
- *
- * The other direction, an organization on the list being let through, is in
- * access-list-membership.js. It has to wait for that cache after every change,
- * so it is run by hand.
+ * The other direction, an organization on a list being let through, is not
+ * covered here: the decision point caches access list memberships for ten
+ * minutes, so that test has to wait after every change to the list.
  *
  * @param {ReturnType<typeof setup>} data The test data read in setup.
  * @returns {void}

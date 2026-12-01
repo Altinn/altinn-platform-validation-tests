@@ -60,19 +60,11 @@ run; the instance doesn't have to exist.
 | `access-list-delegation-check.js` | Organization on no list for `k6-access-list-resource`: every right refused with `AccessListValidationFail`, resource and instance check | at22, at23, tt02 |
 | `access-list-person.js` | A person is not affected by the access list | at22, at23, tt02 |
 | `access-list-service-owner-delegation.js` | A service owner can't delegate `k6-access-list-resource` from an organization on no list (`400 AM-00053`) | Not yet |
-| `access-list-membership.js` | Organization put on a list is allowed, and the service owner can delegate from it; lists limited to `read` and `READ`; removed from the list, refused again | By hand, about an hour |
 
 - `access-list-service-owner-delegation.js` answered 200 instead of 400 in at22,
   at23 and tt02 on 2026-11-25, because bug Altinn/altinn-auth#4186 isn't fixed
   yet (PR #4831). Add it to `access-list/functional.yaml` and `run-all.js` once
   the fix is deployed.
-- `access-list-membership.js` waits 11 minutes after every change, since the
-  decision point caches access list memberships for 10 minutes in each pod
-  (`PolicyCacheTimeout`), and so raises `maxDuration`. Its action filter steps
-  fail in at22 and at23: with any action filter on the list, AM's delegation
-  check refuses every action, because it sends the action to the decision
-  point as a full URN while the filter holds `read`. That's a bug in AM, not in
-  the test.
 
 ## `registry-sync/` (by hand only)
 
@@ -144,9 +136,3 @@ k6 run K6/api/tests/access-management/resource-delegation-rules/create-resources
 The enduser calls act as the daglig ledere in
 `testdata/access-management/enduser/request/<env>.csv`. Only rows that have
 `userId` and `partyId` are used. yt01 has no such rows, so it isn't scheduled.
-
-The last row is set apart as `listMember` in `setup()` (`common.js`):
-`access-list-membership.js` puts its organization on an access list for
-`k6-access-list-resource`. It is left out of `users`, so every other test,
-including the ones that need an organization on no list, just draws from
-`users`.

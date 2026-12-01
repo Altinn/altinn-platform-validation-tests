@@ -56,8 +56,7 @@ export const DELEGABLE_TOGGLE_RESOURCE = "k6-delegable-toggle-resource";
  * A delegable resource with access lists enforced. Being delegable, an
  * organization on one of its lists gets every right and one that is not gets
  * none, so the access list is the only thing that tells them apart. That is why
- * it is used rather than k6-tilgangsliste-test, which is also not delegable. The
- * lists themselves are created and deleted by access-list-membership.js.
+ * it is used rather than k6-tilgangsliste-test, which is also not delegable.
  */
 export const DELEGABLE_ACCESS_LIST_RESOURCE = "k6-access-list-resource";
 

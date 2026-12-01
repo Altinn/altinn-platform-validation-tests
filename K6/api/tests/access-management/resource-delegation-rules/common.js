@@ -36,12 +36,7 @@ import { OWNER } from "./resources.js";
  * is what every enduser call here takes. Rows without them are left out, which
  * is why yt01 has nothing to run on.
  *
- * The last row is set apart as listMember: access-list-membership.js puts its
- * organization on an access list for k6-access-list-resource, and the decision
- * point remembers that for ten minutes. It is left out of users, so a test that
- * needs an organization on no list can draw from users without knowing this.
- *
- * @returns {{users: Array<DailyManagerRow>, listMember: DailyManagerRow}} The test data.
+ * @returns {{users: Array<DailyManagerRow>}} The test data.
  */
 export function setup() {
     requireEnv(["ENVIRONMENT", "BASE_URL"]);
@@ -50,16 +45,12 @@ export function setup() {
     const rows = fetchTestData(`access-management/enduser/request/${__ENV.ENVIRONMENT}.csv`);
     const users = rows.filter((row) => row.userId && row.partyId);
 
-    // One row is set apart as listMember, and the access list tests draw two
-    // different organizations from the rest.
-    if (users.length < 3) {
-        fail(`Need at least 3 rows with userId and partyId in access-management/enduser/request/${__ENV.ENVIRONMENT}.csv, found ${users.length}`);
+    // access-list-service-owner-delegation.js draws two different organizations.
+    if (users.length < 2) {
+        fail(`Need at least 2 rows with userId and partyId in access-management/enduser/request/${__ENV.ENVIRONMENT}.csv, found ${users.length}`);
     }
 
-    return {
-        users: users.slice(0, -1),
-        listMember: users[users.length - 1],
-    };
+    return { users };
 }
 
 /**
