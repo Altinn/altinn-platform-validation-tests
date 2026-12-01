@@ -16,6 +16,7 @@
  * @property {number} [status] The HTTP status code.
  * @property {string} [detail] Longer description, specific to this occurrence.
  * @property {Array<ValidationErrorDto>} [validationErrors] The validation errors, for a validation problem.
+ * @property {unknown} [errors] ASP.NET's own validation problems carry their errors here, as an object keyed by field.
  */
 
 export const AltinnProblemDetails = undefined;

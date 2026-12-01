@@ -4,7 +4,7 @@ import {
     GetResourceRightsQueryBuilder,
     ServiceOwnerResourceDelegationBuilder,
 } from "../../../../../clients/access-management/service-owner/connections/index.js";
-import { getItemFromList, getOptions } from "../../../../../helpers.js";
+import { getOptions, pickUnique } from "../../../../../helpers.js";
 import {
     ConnectionsCreateResource,
     ConnectionsGetResourceRights,
@@ -15,7 +15,7 @@ import {
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
 import { ConnectionsDomainChecks } from "../../../../domain-checks/access-management/service-owner/connections.js";
-import { getServiceOwnerClients, setup } from "../common.js";
+import { getOutsiders, getServiceOwnerClients, setup } from "../common.js";
 import { DELEGABLE_ACCESS_LIST_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -40,8 +40,10 @@ export const options = getOptions([rightsLabel, delegateLabel, cleanupLabel]);
  * out, and it guards the fix from then on. The check sits in the same code
  * Altinn/altinn-auth#4790 and #4896 change, which is where it could break again.
  *
- * The organization is the first row of the test data, which is never put on a
- * list. The delegation is revoked afterwards either way.
+ * Two different daglig ledere are drawn: the organization of one is delegated
+ * from, the other is the recipient. Both come from getOutsiders, which leaves
+ * out the row access-list-membership.js puts on a list, so the organization is
+ * on no list. The delegation is revoked afterwards either way.
  *
  * Run k6-access-list-resource through create-resources.js first.
  *
@@ -49,8 +51,7 @@ export const options = getOptions([rightsLabel, delegateLabel, cleanupLabel]);
  * @returns {void}
  */
 export default function (data) {
-    const from = getItemFromList(data.users);
-    const to = data.users[data.users.length - 1];
+    const [from, to] = pickUnique(getOutsiders(data), 2);
     const { connections } = getServiceOwnerClients();
 
     group("Service owner delegation from an organization on no access list is refused", function () {

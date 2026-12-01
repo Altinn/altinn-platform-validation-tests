@@ -49,7 +49,7 @@ export function ConnectionsCreateResource(
         "ConnectionsCreateResource",
     );
 
-    /** @type {*} */
+    /** @type {AssignmentResourceDto|AltinnProblemDetails|null} */
     let body = null;
 
     const succeed = check(res, {

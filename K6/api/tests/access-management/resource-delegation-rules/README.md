@@ -78,16 +78,19 @@ run; the instance doesn't have to exist.
 
 | Test | Checks | How long |
 | --- | --- | --- |
-| `delegable-flag-propagation.js` | Flipping `Delegable` in the registry reaches the delegation check within 3 minutes, measured as `local_resource_propagation_seconds` | A few minutes |
+| `propagation-to-not-delegable.js` | Marking the resource not delegable in the registry reaches the delegation check within 3 minutes, measured as `local_resource_propagation_seconds{direction:to_not_delegable}` | A few minutes |
+| `propagation-to-delegable.js` | Marking it delegable again reaches the delegation check within 3 minutes, measured as `local_resource_propagation_seconds{direction:to_delegable}` | A few minutes |
 | `compare-registry-with-access-management.js` | AM agrees with the registry on `Delegable` and `AccessListMode` for every resource in the registry | A few minutes in at22/at23, about half an hour in tt02 |
 
-There is no `run-all.js` here: both tests are run on purpose, one at a time.
+There is no `run-all.js` here: these tests are run on purpose, one at a time.
 
-- `delegable-flag-propagation.js` took 10–81 s per change in at22, at23 and tt02
-  on 2026-11-25. It writes to `k6-delegable-toggle-resource` and always leaves
-  it delegable.
-- Don't run `compare-registry-with-access-management.js` while
-  `delegable-flag-propagation.js` is running, or in the few minutes after it:
+- The two propagation tests share `k6-delegable-toggle-resource` and the code in
+  `commons.js`. Each first sets the starting state and waits for Access
+  Management to agree, then makes the one change it measures, and always leaves
+  the resource delegable. Changes took 10–81 s in at22, at23 and tt02 on
+  2026-11-25. Don't run them at the same time.
+- Don't run `compare-registry-with-access-management.js` while a propagation
+  test is running, or in the few minutes after it:
   the comparison will report `k6-delegable-toggle-resource` as a mismatch while
   the change is still on its way.
 - `compare-registry-with-access-management.js` raises `maxDuration`: tt02 has
@@ -142,7 +145,7 @@ The enduser calls act as the daglig ledere in
 `testdata/access-management/enduser/request/<env>.csv`. Only rows that have
 `userId` and `partyId` are used. yt01 has no such rows, so it isn't scheduled.
 
-The first row's organization must never be on an access list for
-`k6-access-list-resource`: the scheduled access list tests use it as the
-organization on no list. `access-list-membership.js` puts the last row on a list
-instead.
+The last row is reserved for `access-list-membership.js`, which puts its
+organization on an access list for `k6-access-list-resource` (`getListMember` in
+`common.js`). The access list tests that need an organization on no list draw
+from the other rows (`getOutsiders`).

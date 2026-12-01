@@ -7,7 +7,7 @@ import {
     DelegationCheckReasonCode,
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, getOutsiders, setup } from "../common.js";
 import { DELEGABLE_ACCESS_LIST_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -31,7 +31,7 @@ export const options = getOptions([personDelegationCheckLabel]);
  * @returns {void}
  */
 export default function (data) {
-    const user = getItemFromList(data.users);
+    const user = getItemFromList(getOutsiders(data));
     const { connections, tokenGenerator } = getEnduserClients();
 
     tokenGenerator.setTokenGeneratorOptions(getEnduserTokenOpts(user));

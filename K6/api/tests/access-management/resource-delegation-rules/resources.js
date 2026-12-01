@@ -116,7 +116,7 @@ export function buildResource(identifier, delegable, accessListMode = ResourceAc
  * Builds the policy file for one of the resources.
  *
  * @param {string} identifier Resource identifier.
- * @returns {*} The policy file, ready for ResourceCreatePolicy.
+ * @returns {import("k6/http").FileData} The policy file, ready for ResourceCreatePolicy.
  */
 export function buildPolicyFile(identifier) {
     return new XacmlPolicyBuilder(identifier)

@@ -1,4 +1,4 @@
-import { fail, group, sleep } from "k6";
+import { group, sleep } from "k6";
 
 import {
     GetInstanceDelegationCheckQueryBuilder,
@@ -14,7 +14,7 @@ import {
     CreateAccessListBuilder,
 } from "../../../../../clients/resource-registry/index.js";
 import { uuidv4 } from "../../../../../common-imports.js";
-import { getOptions } from "../../../../../helpers.js";
+import { getItemFromList, getOptions } from "../../../../../helpers.js";
 import {
     GetInstanceDelegationCheck,
     GetResourceDelegationCheck,
@@ -36,8 +36,12 @@ import {
 } from "../../../../domain-checks/access-management/resource-delegation.js";
 import { ConnectionsDomainChecks } from "../../../../domain-checks/access-management/service-owner/connections.js";
 import { getAccessListClient } from "../../../resource-registry/commons.js";
-import { getEnduserClients, getEnduserTokenOpts, getServiceOwnerClients, setup as commonSetup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, getListMember, getOutsiders, getServiceOwnerClients, setup } from "../common.js";
 import { DELEGABLE_ACCESS_LIST_RESOURCE, OWNER } from "../resources.js";
+
+/**
+ * @typedef {import("../../../../domain-checks/access-management/resource-delegation.js").DelegationCheckAnswer} DelegationCheckAnswer
+ */
 
 const notOnListLabel = { step: "1. Organization on no list is refused" };
 const createListLabel = { step: "2a. Put the organization on a list" };
@@ -47,6 +51,8 @@ const lowerCaseFilterLabel = { step: "3. List limited to read" };
 const upperCaseFilterLabel = { step: "4. List limited to READ" };
 const deleteListLabel = { step: "5. Delete the list and the organization is refused again" };
 const cleanupLabel = { step: "Cleanup" };
+
+export { setup };
 
 /**
  * The decision point caches access list memberships for ten minutes
@@ -89,27 +95,11 @@ export const options = {
 const LIST_ID = "k6-resource-delegation-rules-membership";
 
 /**
- * Reads the test data, and makes sure the organization this test puts on a
- * list is not the one the scheduled tests use as an outsider.
- *
- * @returns {ReturnType<typeof commonSetup>} The test data.
- */
-export function setup() {
-    const data = commonSetup();
-
-    if (data.users.length < 2) {
-        fail("access-list-membership.js needs two rows: it puts the last one on a list, and the scheduled tests use the first as an outsider.");
-    }
-
-    return data;
-}
-
-/**
  * Asks both delegation checks SAMPLES times and hands each answer to the check.
  *
  * @param {ReturnType<typeof setup>["users"][number]} member The daglig leder of the organization.
  * @param {{[key: string]: string}} label k6 request label.
- * @param {(resourceCheck: *, operation: string) => boolean} checkAnswer The domain check to run on each answer.
+ * @param {(resourceCheck: DelegationCheckAnswer|null, operation: string) => boolean} checkAnswer The domain check to run on each answer.
  * @returns {void}
  */
 function askRepeatedly(member, label, checkAnswer) {
@@ -184,23 +174,23 @@ function deleteListIfThere(label) {
  * scheduled: run it by hand before and after #4789 is deployed in each
  * environment.
  *
- * The organization is the last row of the test data, never the first, which the
- * scheduled tests rely on being on no list.
+ * The organization is the one getListMember reserves; the scheduled access list
+ * tests draw theirs from getOutsiders, so they never meet.
  *
  * @param {ReturnType<typeof setup>} data The test data read in setup.
  * @returns {void}
  */
 export default function (data) {
-    const member = data.users[data.users.length - 1];
-    const recipient = data.users[0];
+    const member = getListMember(data);
+    const recipient = getItemFromList(getOutsiders(data));
     const accessLists = getAccessListClient(OWNER.orgcode, OWNER.orgno);
     const serviceOwner = getServiceOwnerClients();
 
     getEnduserClients().tokenGenerator.setTokenGeneratorOptions(getEnduserTokenOpts(member));
 
-    const refusedByList = (/** @type {*} */ resourceCheck, /** @type {string} */ operation) =>
+    const refusedByList = (/** @type {DelegationCheckAnswer|null} */ resourceCheck, /** @type {string} */ operation) =>
         ResourceDelegationDomainChecks.CheckDelegationCheckRefused(resourceCheck, DelegationCheckReasonCode.AccessListValidationFail, operation);
-    const onlyRead = (/** @type {*} */ resourceCheck, /** @type {string} */ operation) =>
+    const onlyRead = (/** @type {DelegationCheckAnswer|null} */ resourceCheck, /** @type {string} */ operation) =>
         ResourceDelegationDomainChecks.CheckDelegationCheckActions(resourceCheck, ["read"], DelegationCheckReasonCode.AccessListValidationFail, operation);
 
     group(notOnListLabel.step, function () {

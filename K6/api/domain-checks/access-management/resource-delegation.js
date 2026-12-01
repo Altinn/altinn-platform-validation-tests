@@ -1,6 +1,14 @@
 import { check } from "k6";
 
 /**
+ * @typedef {import("../../../clients/access-management/enduser/connections/connections.types.js").RightCheckDto} RightCheckDto
+ * @typedef {import("../../../clients/access-management/enduser/connections/connections.types.js").ResourceCheckDto} ResourceCheckDto
+ * @typedef {import("../../../clients/access-management/enduser/connections/connections.types.js").InstanceCheckDto} InstanceCheckDto
+ * @typedef {ResourceCheckDto|InstanceCheckDto} DelegationCheckAnswer The answer of the resource or the instance delegation check.
+ * @typedef {import("../../../clients/access-management/enduser/connections/connections.types.js").DelegationCheckReasonCode} ReasonCode
+ */
+
+/**
  * Checks for whether Access Management hands out a resource or refuses it.
  *
  * Written for Altinn/altinn-auth#4860, which moves the delegable flag and the
@@ -45,13 +53,13 @@ export const ProblemCode = Object.freeze({
  * list of rights would pass "every right" without saying anything, so at least
  * one right is required.
  *
- * @param {import("../../../clients/access-management-bff/common/common.types.js").ResourceCheckDto|null} resourceCheck The delegation check response.
- * @param {string} reasonCode The reason every right has to carry. See DelegationCheckReasonCode.
+ * @param {DelegationCheckAnswer|null} resourceCheck The delegation check response.
+ * @param {ReasonCode} reasonCode The reason every right has to carry. See DelegationCheckReasonCode.
  * @param {string} operation Name of the operation, used in the logs.
  * @returns {boolean} True if every right was refused for that reason.
  */
 function CheckDelegationCheckRefused(resourceCheck, reasonCode, operation) {
-    /** @type {Array<*>} */
+    /** @type {Array<RightCheckDto>} */
     const rights = resourceCheck?.rights ?? [];
 
     const success = check(rights, {
@@ -75,13 +83,13 @@ function CheckDelegationCheckRefused(resourceCheck, reasonCode, operation) {
  * Collects every error code in a problem details body: the top-level one, and
  * the codes of the validation errors under it.
  *
- * @param {*} body The parsed body.
+ * @param {import("../../../clients/common/problem-details.types.js").AltinnProblemDetails|null} body The problem details.
  * @returns {Array<string>} The codes.
  */
 function problemCodes(body) {
     // ASP.NET's own validation problems carry errors as an object keyed by
     // field rather than a list, so only lists are read.
-    const asList = (/** @type {*} */ value) => (Array.isArray(value) ? value : []);
+    const asList = (/** @type {unknown} */ value) => (Array.isArray(value) ? value : []);
     const nested = [...asList(body?.validationErrors), ...asList(body?.errors)];
 
     return [body?.code, ...nested.map((error) => error?.code)]
@@ -119,12 +127,12 @@ function CheckProblemCode(problem, code, operation) {
  * caller holds every right on. A local copy that wrongly marked the resource as
  * not delegable would show up here as rights refused for ResourceNotDelegable.
  *
- * @param {import("../../../clients/access-management-bff/common/common.types.js").ResourceCheckDto|null} resourceCheck The delegation check response.
+ * @param {DelegationCheckAnswer|null} resourceCheck The delegation check response.
  * @param {string} operation Name of the operation, used in the logs.
  * @returns {boolean} True if every right is delegable.
  */
 function CheckDelegationCheckGranted(resourceCheck, operation) {
-    /** @type {Array<*>} */
+    /** @type {Array<RightCheckDto>} */
     const rights = resourceCheck?.rights ?? [];
 
     const success = check(rights, {
@@ -173,8 +181,8 @@ function CheckRequestCreated(request, status, operation) {
  * For a case where a rule must not apply, such as an access list for a person:
  * the rights may well be refused for other reasons, but not for this one.
  *
- * @param {import("../../../clients/access-management-bff/common/common.types.js").ResourceCheckDto|null} resourceCheck The delegation check response.
- * @param {string} reasonCode The reason no right may carry. See DelegationCheckReasonCode.
+ * @param {DelegationCheckAnswer|null} resourceCheck The delegation check response.
+ * @param {ReasonCode} reasonCode The reason no right may carry. See DelegationCheckReasonCode.
  * @param {string} operation Name of the operation, used in the logs.
  * @returns {boolean} True if the check answered and no right carries the reason.
  */
@@ -182,7 +190,7 @@ function CheckNoRightRefusedFor(resourceCheck, reasonCode, operation) {
     const success = check(resourceCheck, {
         "CheckNoRightRefusedFor - the check answered": (r) => Array.isArray(r?.rights),
         "CheckNoRightRefusedFor - no right is refused for the reason": (r) =>
-            (r?.rights ?? []).every((/** @type {*} */ right) => !(right?.reasonCodes ?? []).includes(reasonCode)),
+            (r?.rights ?? []).every((right) => !(right?.reasonCodes ?? []).includes(reasonCode)),
     });
 
     if (!success) {
@@ -199,16 +207,16 @@ function CheckNoRightRefusedFor(resourceCheck, reasonCode, operation) {
  * For an access list limited to some actions: the actions on the list are let
  * through, the rest are refused because of the list.
  *
- * @param {import("../../../clients/access-management-bff/common/common.types.js").ResourceCheckDto|null} resourceCheck The delegation check response.
+ * @param {DelegationCheckAnswer|null} resourceCheck The delegation check response.
  * @param {Array<string>} allowedActions The actions that have to be delegable, e.g. ["read"].
- * @param {string} reasonCode The reason every other action has to be refused for.
+ * @param {ReasonCode} reasonCode The reason every other action has to be refused for.
  * @param {string} operation Name of the operation, used in the logs.
  * @returns {boolean} True if the rights split as expected.
  */
 function CheckDelegationCheckActions(resourceCheck, allowedActions, reasonCode, operation) {
-    /** @type {Array<*>} */
+    /** @type {Array<RightCheckDto>} */
     const rights = resourceCheck?.rights ?? [];
-    const isAllowed = (/** @type {*} */ right) => allowedActions.includes(right?.right?.action?.value);
+    const isAllowed = (/** @type {RightCheckDto} */ right) => allowedActions.includes(right?.right?.action?.value ?? "");
 
     const success = check(rights, {
         "CheckDelegationCheckActions - every listed action is delegable": (r) =>

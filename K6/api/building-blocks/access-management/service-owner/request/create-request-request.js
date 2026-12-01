@@ -52,7 +52,7 @@ export function RequestCreateResourceRequest(
         "RequestCreateResourceRequest",
     );
 
-    /** @type {*} */
+    /** @type {RequestDto|AltinnProblemDetails|null} */
     let body = null;
 
     const succeed = check(res, {

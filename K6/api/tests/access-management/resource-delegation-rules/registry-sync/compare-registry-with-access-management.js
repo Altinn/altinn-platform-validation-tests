@@ -9,14 +9,25 @@ import { DelegationCheckReasonCode } from "../../../../domain-checks/access-mana
 import { getEnduserClients, getEnduserTokenOpts, setup as commonSetup } from "../common.js";
 import { getOwnerResourceClient } from "../resources.js";
 
+/**
+ * @typedef {import("../../../../../clients/access-management/enduser/connections/connections.types.js").RightCheckDto} RightCheckDto
+ * @typedef {import("../../../../domain-checks/access-management/resource-delegation.js").ReasonCode} ReasonCode
+ */
+
 const resourceListLabel = { step: "Read every resource in the registry" };
 const delegationCheckLabel = { step: "Ask Access Management about each resource" };
 
-// One request per resource, and the whole comparison is one iteration. tt02 has
-// over 5,000 resources, which takes longer than k6's default ten minute limit;
-// cut off there, the run ends before any of its checks and looks green. So the
-// limit is raised, which can only be done on a scenario. VUs and iterations are
-// left out: shared-iterations defaults to one VU and one iteration.
+// The comparison runs as a single iteration that asks Access Management about
+// every resource in the Resource Registry, one request each. In tt02 that is over
+// 5,000 requests and takes about half an hour.
+//
+// k6 stops an iteration after 10 minutes by default. When that happens here, the
+// run ends before it reaches its checks, so the summary shows only the setup
+// checks as passed and the run looks green although nothing was compared. That
+// happened in tt02 on 2026-11-25.
+//
+// maxDuration can only be raised on a scenario, so one is defined here. VUs and
+// iterations are not set: shared-iterations defaults to one of each.
 export const options = {
     ...getOptions([resourceListLabel, delegationCheckLabel]),
     scenarios: {
@@ -52,8 +63,8 @@ export function setup() {
 /**
  * What Access Management's delegation check says about one resource.
  *
- * @param {Array<*>} rights The rights in the delegation check response.
- * @param {string} reasonCode The reason to look for.
+ * @param {Array<RightCheckDto>} rights The rights in the delegation check response.
+ * @param {ReasonCode} reasonCode The reason to look for.
  * @returns {boolean|null} True if every right carries the reason, false if none
  * does, null if the rights disagree among themselves.
  */
@@ -138,7 +149,7 @@ export default function (data) {
             continue;
         }
 
-        /** @type {Array<*>} */
+        /** @type {Array<RightCheckDto>} */
         let rights = [];
 
         try {

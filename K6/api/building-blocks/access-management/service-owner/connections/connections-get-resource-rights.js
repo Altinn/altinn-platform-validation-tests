@@ -49,7 +49,7 @@ export function ConnectionsGetResourceRights(
         "ConnectionsGetResourceRights",
     );
 
-    /** @type {*} */
+    /** @type {Array<RightDto>|AltinnProblemDetails|null} */
     let body = expectedStatus === 200 ? [] : null;
 
     const succeed = check(res, {
@@ -68,7 +68,9 @@ export function ConnectionsGetResourceRights(
             try {
                 body = JSON.parse(r.body);
 
-                return expectedStatus === 200 ? Array.isArray(body) : typeof body?.code === "string";
+                return expectedStatus === 200
+                    ? Array.isArray(body)
+                    : body !== null && !Array.isArray(body) && typeof body.code === "string";
             } catch (err) {
                 console.log("Unable to parse response body");
                 console.log(r.body);

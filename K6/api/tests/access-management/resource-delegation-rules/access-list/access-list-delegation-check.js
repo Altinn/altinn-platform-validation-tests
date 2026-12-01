@@ -14,7 +14,7 @@ import {
     DelegationCheckReasonCode,
     ResourceDelegationDomainChecks,
 } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup } from "../common.js";
+import { getEnduserClients, getEnduserTokenOpts, getOutsiders, setup } from "../common.js";
 import { DELEGABLE_ACCESS_LIST_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -42,10 +42,10 @@ export const options = getOptions([delegationCheckLabel, instanceDelegationCheck
  * registry. Without this test, a local copy that lost the mode would let every
  * organization past the access list, and nothing here would notice.
  *
- * The organization is the first row of the test data, which is never put on a
- * list. access-list-membership.js puts the last row on one, so the two do not
- * disturb each other. The decision point caches memberships for ten minutes, so
- * a run of that test would otherwise show up here for that long.
+ * The organization comes from getOutsiders, which leaves out the row
+ * access-list-membership.js puts on a list. The decision point caches
+ * memberships for ten minutes, so a run of that test would otherwise show up
+ * here for that long.
  *
  * The other direction, an organization on the list being let through, is in
  * access-list-membership.js. It has to wait for that cache after every change,
@@ -55,7 +55,7 @@ export const options = getOptions([delegationCheckLabel, instanceDelegationCheck
  * @returns {void}
  */
 export default function (data) {
-    const user = getItemFromList(data.users);
+    const user = getItemFromList(getOutsiders(data));
     const { connections, tokenGenerator } = getEnduserClients();
 
     tokenGenerator.setTokenGeneratorOptions(getEnduserTokenOpts(user));

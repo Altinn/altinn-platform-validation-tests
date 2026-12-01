@@ -36,9 +36,8 @@ import { OWNER } from "./resources.js";
  * is what every enduser call here takes. Rows without them are left out, which
  * is why yt01 has nothing to run on.
  *
- * The first row's organization is never put on an access list for
- * k6-access-list-resource, so the scheduled access list tests can use it as an
- * outsider. access-list-membership.js puts the last row on one instead.
+ * The last row is reserved for access-list-membership.js, which puts its
+ * organization on an access list. See getListMember and getOutsiders.
  *
  * @returns {{users: Array<DailyManagerRow>}} The test data.
  */
@@ -49,18 +48,44 @@ export function setup() {
     const rows = fetchTestData(`access-management/enduser/request/${__ENV.ENVIRONMENT}.csv`);
     const users = rows.filter((row) => row.userId && row.partyId);
 
-    if (users.length === 0) {
-        fail(`No row with userId and partyId in access-management/enduser/request/${__ENV.ENVIRONMENT}.csv`);
+    // One row is reserved for access-list-membership.js, and the access list
+    // tests draw two different organizations from the rest.
+    if (users.length < 3) {
+        fail(`Need at least 3 rows with userId and partyId in access-management/enduser/request/${__ENV.ENVIRONMENT}.csv, found ${users.length}`);
     }
 
     return { users };
 }
 
 /**
+ * The daglig leder whose organization access-list-membership.js puts on an
+ * access list for k6-access-list-resource: the last row of the test data.
+ *
+ * @param {{users: Array<DailyManagerRow>}} data The test data read in setup.
+ * @returns {DailyManagerRow} The daglig leder.
+ */
+export function getListMember(data) {
+    return data.users[data.users.length - 1];
+}
+
+/**
+ * The daglig ledere whose organizations are never put on an access list for
+ * k6-access-list-resource: every row but the one getListMember reserves. The
+ * access list tests that need an organization on no list draw from these, so a
+ * run of access-list-membership.js cannot make them pass or fail by accident.
+ *
+ * @param {{users: Array<DailyManagerRow>}} data The test data read in setup.
+ * @returns {Array<DailyManagerRow>} The daglig ledere.
+ */
+export function getOutsiders(data) {
+    return data.users.slice(0, -1);
+}
+
+/**
  * Personal token options for a daglig leder.
  *
  * @param {DailyManagerRow} user The daglig leder.
- * @returns {*} Options to hand to setTokenGeneratorOptions.
+ * @returns {import("../../../../token-generator.js").PersonalTokenOptions} Options to hand to setTokenGeneratorOptions.
  */
 export function getEnduserTokenOpts(user) {
     return new PersonalTokenBuilder()
