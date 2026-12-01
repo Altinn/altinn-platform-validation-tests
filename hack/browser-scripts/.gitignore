@@ -6,3 +6,5 @@ playwright-report/
 config.ts
 # Metadata with the same values, pushed to the cluster by hand.
 clients.json
+# Snapshot of the clients the master client sees, sealed into the cluster.
+digdirclient.json
