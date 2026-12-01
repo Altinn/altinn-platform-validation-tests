@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { GeneratedKey } from "./pages/client-keys";
@@ -27,9 +27,7 @@ export function saveKey(client: Client, key: GeneratedKey): string {
     const file = path.join(KEYS_DIR, `${client.clientId}_${key.kid}.pem`);
     writeFileSync(file, `${key.privateKeyPem}\n`, { mode: 0o600 });
 
-    const clients: ClientMetadata[] = existsSync(CLIENTS_FILE)
-        ? JSON.parse(readFileSync(CLIENTS_FILE, "utf8"))
-        : [];
+    const clients = readClients();
     let entry = clients.find((c) => c.clientId === client.clientId);
     if (!entry) {
         entry = { ...client, keys: [] };
@@ -39,4 +37,15 @@ export function saveKey(client: Client, key: GeneratedKey): string {
     writeFileSync(CLIENTS_FILE, `${JSON.stringify(clients, null, 4)}\n`);
 
     return file;
+}
+
+function readClients(): ClientMetadata[] {
+    try {
+        return JSON.parse(readFileSync(CLIENTS_FILE, "utf8"));
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+            return [];
+        }
+        throw error;
+    }
 }
