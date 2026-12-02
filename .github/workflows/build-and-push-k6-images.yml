@@ -1,0 +1,133 @@
+name: "Build and push k6 images"
+
+# Builds the images in infra/images/k6, infra/images/k6-browser and
+# infra/images/k6-action. k6 is built first, since the other two take their k6
+# from it. On pull requests it only builds them, so a change that breaks the
+# build, such as a new k6 version in only one of the k6 and k6-browser
+# Dockerfiles, is caught before it is merged. On main it also pushes them to the
+# altinnplatformvalidationtests registry, each with a tag that is never moved
+# and with `latest`:
+#
+#   k6:<k6 version>-<commit>
+#   k6-browser:<k6 version>-<commit>
+#   k6-action:<commit>
+#
+# k6-action contains testudo, so a change to testudo builds the images too. A
+# change to the build-and-push-image action builds them on pull requests, as a
+# test of the action, but does not push new images.
+
+on:
+  pull_request:
+    paths:
+      - "infra/images/k6/**"
+      - "infra/images/k6-browser/**"
+      - "infra/images/k6-action/**"
+      - "helpers/testudo/**"
+      - ".github/actions/build-and-push-image/**"
+      - ".github/workflows/build-and-push-k6-images.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/images/k6/**"
+      - "infra/images/k6-browser/**"
+      - "infra/images/k6-action/**"
+      - "helpers/testudo/**"
+      - ".github/workflows/build-and-push-k6-images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "k6-images-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build k6
+        id: k6
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: k6
+          tags: ci
+          context: infra/images/k6
+          push: "false"
+
+      - name: Build k6-browser
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: k6-browser
+          tags: ci
+          context: infra/images/k6-browser
+          build-args: "K6_IMAGE=${{ steps.k6.outputs.image }}"
+          push: "false"
+
+      - name: Build k6-action
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: k6-action
+          tags: ci
+          file: infra/images/k6-action/Dockerfile
+          build-args: "K6_IMAGE=${{ steps.k6.outputs.image }}"
+          push: "false"
+
+  push:
+    # Only from main, also when the workflow is started by hand.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: test
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Read the k6 version
+        id: version
+        run: |
+          k6_version=$(sed -n 's/^FROM grafana\/k6:\([^@]*\)@.* AS release$/\1/p' infra/images/k6/Dockerfile)
+          if [ -z "$k6_version" ]; then
+            echo "Could not find the grafana/k6 version in infra/images/k6/Dockerfile"
+            exit 1
+          fi
+          echo "k6=$k6_version" >> "$GITHUB_OUTPUT"
+          echo "commit=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Azure Container Registry
+        uses: ./.github/actions/acr-login
+        with:
+          azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
+          azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+          azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+
+      - name: Build and push k6
+        id: k6
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: k6
+          tags: "${{ steps.version.outputs.k6 }}-${{ steps.version.outputs.commit }} latest"
+          context: infra/images/k6
+
+      - name: Build and push k6-browser
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: k6-browser
+          tags: "${{ steps.version.outputs.k6 }}-${{ steps.version.outputs.commit }} latest"
+          context: infra/images/k6-browser
+          build-args: "K6_IMAGE=${{ steps.k6.outputs.image }}"
+
+      - name: Build and push k6-action
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: k6-action
+          tags: "${{ steps.version.outputs.commit }} latest"
+          file: infra/images/k6-action/Dockerfile
+          build-args: "K6_IMAGE=${{ steps.k6.outputs.image }}"

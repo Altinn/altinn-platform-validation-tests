@@ -34,24 +34,17 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Azure login
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - name: Log in to Azure Container Registry
+        uses: ./.github/actions/acr-login
         with:
-          client-id: "${{ secrets.AZURE_CLIENT_ID }}"
-          tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
-          subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+          azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
+          azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+          azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
 
-      - name: Login to ACR
-        run: az acr login --name altinnplatformvalidationtests
-
-      - name: Build image
-        run: |
-          docker build \
-                  --build-arg PLAYWRIGHT_VERSION="${{ steps.playwright.outputs.version }}" \
-                  -t "altinnplatformvalidationtests.azurecr.io/custom-playwright-runner:${{ steps.playwright.outputs.version }}" \
-                  infra/playwright
-
-      - name: Push image
-        run: |
-          docker push \
-            "altinnplatformvalidationtests.azurecr.io/custom-playwright-runner:${{ steps.playwright.outputs.version }}"
+      - name: Build and push image
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: custom-playwright-runner
+          tags: "${{ steps.playwright.outputs.version }}"
+          context: infra/playwright
+          build-args: "PLAYWRIGHT_VERSION=${{ steps.playwright.outputs.version }}"

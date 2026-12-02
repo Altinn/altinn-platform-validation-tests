@@ -1,0 +1,6 @@
+# The build context is the root of the repository, but the image only needs
+# testudo's source.
+*
+!helpers/testudo
+helpers/testudo/bin
+helpers/testudo/dist
