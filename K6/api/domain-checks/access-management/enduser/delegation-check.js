@@ -236,8 +236,22 @@ function CheckPackageCanBeDelegatedThroughRole(checks, packageUrn) {
 }
 
 /**
- * Checks that the access package is returned with the role among its reasons,
- * so the user's role on the party gives the package.
+ * Whether one of the package's reasons is that the role gives the package
+ * (reason Direct-RolePackage). Other reasons can name the role too, such as
+ * Direct-RolePackage-HovedAdmin when the role makes the user main
+ * administrator, which lets them delegate every package; those do not count.
+ *
+ * @param {AccessPackageDtoCheck | undefined} packageCheck - The delegation check result for the package.
+ * @param {string} roleUrn - The URN of the role.
+ * @returns {boolean} True if the role gives the package.
+ */
+function RoleGivesPackage(packageCheck, roleUrn) {
+    return (packageCheck?.reasons ?? []).some((reason) => reason.description === "Direct-RolePackage" && reason.roleUrn === roleUrn);
+}
+
+/**
+ * Checks that the access package is returned with the role among its reasons
+ * as Direct-RolePackage, so the user's role on the party gives the package.
  *
  * @param {AccessPackageDtoCheck[]} checks - The delegation check results returned by the API.
  * @param {string} packageUrn - The URN of the access package.
@@ -249,7 +263,7 @@ function CheckPackageIsGivenByRole(checks, packageUrn, roleUrn) {
 
     const success = check(packageCheck, {
         "CheckPackageIsGivenByRole - Access package is given by the user's role on the party": (returned) =>
-            (returned?.reasons ?? []).some((reason) => reason.roleUrn === roleUrn),
+            RoleGivesPackage(returned, roleUrn),
     });
 
     if (!success) {
@@ -261,8 +275,8 @@ function CheckPackageIsGivenByRole(checks, packageUrn, roleUrn) {
 
 /**
  * Checks that the access package is returned without the role among its
- * reasons, so the role does not give the package, whatever the user's other
- * roles give.
+ * reasons as Direct-RolePackage, so the role does not give the package,
+ * whatever the user's other roles give.
  *
  * @param {AccessPackageDtoCheck[]} checks - The delegation check results returned by the API.
  * @param {string} packageUrn - The URN of the access package.
@@ -274,7 +288,7 @@ function CheckPackageIsNotGivenByRole(checks, packageUrn, roleUrn) {
 
     const success = check(packageCheck, {
         "CheckPackageIsNotGivenByRole - Access package is not given by the role": (returned) =>
-            returned !== undefined && !(returned.reasons ?? []).some((reason) => reason.roleUrn === roleUrn),
+            returned !== undefined && !RoleGivesPackage(returned, roleUrn),
     });
 
     if (!success) {
