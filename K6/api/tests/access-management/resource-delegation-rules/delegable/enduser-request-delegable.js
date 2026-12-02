@@ -1,15 +1,22 @@
 import { group } from "k6";
 
-import { getOptions } from "../../../../../helpers.js";
+import { getItemFromList, getOptions } from "../../../../../helpers.js";
 import {
     CreateResourceRequest,
     WithdrawSentRequest,
 } from "../../../../building-blocks/access-management/enduser/request/index.js";
 import { ResourceDelegationDomainChecks } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, getRequestTestUser, REQUEST_TEST, setup } from "../commons.js";
+import { getEnduserClients, getEnduserTokenOpts, REQUEST_FIXTURES, requestTestSetup } from "../commons.js";
 import { DELEGABLE_RESOURCE } from "../resources.js";
 
-export { setup };
+/**
+ * Reads this test's own daglig ledere, which no other test requests for.
+ *
+ * @returns {{users: Array<import("../commons.js").DailyManagerRow>}} The test data.
+ */
+export function setup() {
+    return requestTestSetup(REQUEST_FIXTURES.ENDUSER);
+}
 
 const requestLabel = { step: "1. Enduser requests the resource" };
 const withdrawLabel = { step: "2. Withdraw the request" };
@@ -31,7 +38,7 @@ export const options = getOptions([requestLabel, withdrawLabel]);
  * @returns {void}
  */
 export default function (data) {
-    const user = getRequestTestUser(data.users, REQUEST_TEST.ENDUSER_V1);
+    const user = getItemFromList(data.users);
     const { request, tokenGenerator } = getEnduserClients();
 
     tokenGenerator.setTokenGeneratorOptions(getEnduserTokenOpts(user));

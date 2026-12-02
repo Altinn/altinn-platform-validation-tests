@@ -1,15 +1,22 @@
 import { group } from "k6";
 
-import { getOptions } from "../../../../../helpers.js";
+import { getItemFromList, getOptions } from "../../../../../helpers.js";
 import {
     RequestCreateResourceRequest,
     RequestWithdrawRequest,
 } from "../../../../building-blocks/access-management/service-owner/request/index.js";
 import { ResourceDelegationDomainChecks } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getRequestTestUser, getServiceOwnerClients, REQUEST_TEST, setup } from "../commons.js";
+import { getServiceOwnerClients, REQUEST_FIXTURES, requestTestSetup } from "../commons.js";
 import { DELEGABLE_RESOURCE } from "../resources.js";
 
-export { setup };
+/**
+ * Reads this test's own daglig ledere, which no other test requests for.
+ *
+ * @returns {{users: Array<import("../commons.js").DailyManagerRow>}} The test data.
+ */
+export function setup() {
+    return requestTestSetup(REQUEST_FIXTURES.SERVICE_OWNER);
+}
 
 const requestLabel = { step: "1. Service owner requests the resource" };
 const withdrawLabel = { step: "2. Withdraw the request" };
@@ -29,7 +36,7 @@ export const options = getOptions([requestLabel, withdrawLabel]);
  * @returns {void}
  */
 export default function (data) {
-    const user = getRequestTestUser(data.users, REQUEST_TEST.SERVICE_OWNER);
+    const user = getItemFromList(data.users);
     const { request } = getServiceOwnerClients();
 
     group("A service owner can request a delegable resource", function () {
