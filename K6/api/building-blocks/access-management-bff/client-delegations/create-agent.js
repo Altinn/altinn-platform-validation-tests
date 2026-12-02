@@ -2,7 +2,7 @@ import { check } from "k6";
 
 import { CreateAgentQuery } from "../../../../clients/access-management-bff/client-delegations/client-delegations.types.js";
 import { ClientDelegationsClient } from "../../../../clients/access-management-bff/client-delegations/index.js";
-import { AssignmentDto, ValidatePersonInput } from "../../../../clients/access-management-bff/common/common.types.js";
+import { AssignmentDto, PersonInput } from "../../../../clients/access-management-bff/common/common.types.js";
 import { withRetries } from "../../common/retry.js";
 
 /**
@@ -10,9 +10,9 @@ import { withRetries } from "../../common/retry.js";
  *
  * @param {ClientDelegationsClient} clientDelegationsClient Client for the
  * client delegation endpoints.
- * @param {ValidatePersonInput|null} [body] The person to add as agent, when
+ * @param {PersonInput|null} [body] The person to add as agent, when
  * they are identified by national identity number. Use
- * {@link ValidatePersonInputBuilder}.
+ * {@link PersonInputBuilder}.
  * @param {CreateAgentQuery|null} [queryParams] Optional query parameters. Use
  * {@link CreateAgentQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.

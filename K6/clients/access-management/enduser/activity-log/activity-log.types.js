@@ -15,7 +15,7 @@
  */
 
 /**
- * @typedef {"Created"|"Updated"|"Deleted"} ActivityLogTrigger
+ * @typedef {"Created"|"Updated"|"RightsChanged"|"Deleted"} ActivityLogTrigger
  */
 
 /**

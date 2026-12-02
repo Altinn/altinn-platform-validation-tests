@@ -1,4 +1,4 @@
-import { ResourceType } from "../common/common.types.js";
+import { PartyTypeFE, ResourceType } from "../common/common.types.js";
 import { GetResourceOwnersQuery, GetResourceQuery, SearchResourcesQuery } from "./resource.types.js";
 
 /**
@@ -115,17 +115,6 @@ class SearchResourcesQueryBuilder {
     }
 
     /**
-     * Optional. Whether to include Altinn 2 services.
-     *
-     * @param {boolean} includeA2Services Whether to include Altinn 2 services.
-     * @returns {SearchResourcesQueryBuilder} This builder, for chaining.
-     */
-    withIncludeA2Services(includeA2Services) {
-        this.query.IncludeA2Services = includeA2Services;
-        return this;
-    }
-
-    /**
      * Optional. Whether to include expired resources.
      *
      * @param {boolean} includeExpired Whether to include expired resources.
@@ -133,6 +122,19 @@ class SearchResourcesQueryBuilder {
      */
     withIncludeExpired(includeExpired) {
         this.query.IncludeExpired = includeExpired;
+        return this;
+    }
+
+    /**
+     * Optional. The type of party the rights are delegated from. When set and
+     * the search string is empty, the most delegated resources for that party
+     * type are sorted first.
+     *
+     * @param {PartyTypeFE} fromPartyType "Person", "Organization", "SystemUser" or "SelfIdentified".
+     * @returns {SearchResourcesQueryBuilder} This builder, for chaining.
+     */
+    withFromPartyType(fromPartyType) {
+        this.query.FromPartyType = fromPartyType;
         return this;
     }
 
