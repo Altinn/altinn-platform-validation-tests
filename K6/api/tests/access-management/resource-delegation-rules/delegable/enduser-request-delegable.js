@@ -1,12 +1,12 @@
 import { group } from "k6";
 
-import { getItemFromList, getOptions } from "../../../../../helpers.js";
+import { getOptions } from "../../../../../helpers.js";
 import {
     CreateResourceRequest,
     WithdrawSentRequest,
 } from "../../../../building-blocks/access-management/enduser/request/index.js";
 import { ResourceDelegationDomainChecks } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getEnduserClients, getEnduserTokenOpts, setup } from "../commons.js";
+import { getEnduserClients, getEnduserTokenOpts, getRequestTestUser, REQUEST_TEST, setup } from "../commons.js";
 import { DELEGABLE_RESOURCE } from "../resources.js";
 
 export { setup };
@@ -31,7 +31,7 @@ export const options = getOptions([requestLabel, withdrawLabel]);
  * @returns {void}
  */
 export default function (data) {
-    const user = getItemFromList(data.users);
+    const user = getRequestTestUser(data.users, REQUEST_TEST.ENDUSER_V1);
     const { request, tokenGenerator } = getEnduserClients();
 
     tokenGenerator.setTokenGeneratorOptions(getEnduserTokenOpts(user));

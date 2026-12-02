@@ -11,7 +11,7 @@ import {
     PersonalTokenBuilder,
     PersonalTokenGenerator,
 } from "../../../../common-imports.js";
-import { fetchTestData, lazy, requireEnv } from "../../../../helpers.js";
+import { fetchTestData, getItemFromList, lazy, requireEnv } from "../../../../helpers.js";
 import { AltinnScopes, CreateScopeString } from "../../../../scopes.js";
 import { OWNER } from "./resources.js";
 
@@ -51,6 +51,43 @@ export function setup() {
     }
 
     return { users };
+}
+
+/**
+ * The tests that create a request for k6-delegable-resource, each with its own
+ * share of the rows.
+ *
+ * They run at the same time, and while a request is open, asking again for the
+ * same resource between the same two parties returns that request rather than a
+ * new one. Two tests on the same row would then withdraw the same request, and
+ * the second withdrawal fails with AM.VLD-00036 ("from Withdrawn to Withdrawn").
+ */
+export const REQUEST_TEST = Object.freeze({
+    ENDUSER_V1: 0,
+    ENDUSER_V2: 1,
+    SERVICE_OWNER: 2,
+});
+
+const REQUEST_TEST_COUNT = Object.keys(REQUEST_TEST).length;
+
+/**
+ * A daglig leder from the rows that only the given request test uses: row i
+ * belongs to the test whose number is i modulo the number of request tests.
+ * Random within the test's rows, so two runs of the same test that overlap,
+ * such as one started by hand next to the CronJob, most likely differ too.
+ *
+ * @param {Array<DailyManagerRow>} users The rows read in setup.
+ * @param {number} test One of REQUEST_TEST.
+ * @returns {DailyManagerRow} The daglig leder.
+ */
+export function getRequestTestUser(users, test) {
+    const own = users.filter((_, index) => index % REQUEST_TEST_COUNT === test);
+
+    if (own.length === 0) {
+        fail(`No rows for request test ${test}: need at least ${REQUEST_TEST_COUNT} rows with userId and partyId, found ${users.length}`);
+    }
+
+    return getItemFromList(own, true);
 }
 
 /**
