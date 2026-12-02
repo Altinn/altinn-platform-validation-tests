@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,6 +18,22 @@ func execute(args ...string) (string, error) {
 	root.SetArgs(args)
 	err := root.Execute()
 	return out.String(), err
+}
+
+// The slim build has only the commands for finding test data and version, so
+// a command added to the full build does not end up in it by accident.
+func TestCommands(t *testing.T) {
+	want := map[string][]string{
+		"full": {"find", "k6", "notify", "serve", "version"},
+		"slim": {"find", "version"},
+	}[variant]
+	var got []string
+	for _, c := range newRootCmd().Commands() {
+		got = append(got, c.Name())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the %s build has the commands %v, expected %v", variant, got, want)
+	}
 }
 
 func TestSingleDashFlagsAreRejected(t *testing.T) {

@@ -79,26 +79,38 @@ func tilretteleggerFromClient(md tenor.Metadata, code string) string {
 }
 
 // fetchTilretteleggere fetches count tilretteleggere with the role and a
-// person with personRole, or a leader when it is empty.
+// person who has all the personRoles, or a leader when there are none.
 //
 // It is done in three steps: clients are scanned until we have enough unique
 // candidates, the candidates' own documents are fetched many at a time, and
 // then they are filtered on the person. More candidates than count are
 // fetched, since some are dropped.
-func fetchTilretteleggere(ctx context.Context, c *tenor.Client, role Role, personRole PersonRole, count int) ([]organizationCandidate, error) {
+func fetchTilretteleggere(ctx context.Context, c *tenor.Client, role Role, personRoles []PersonRole, count int) ([]organizationCandidate, error) {
 	candidateCount := 2*count + 10
 
 	// Many clients share a tilrettelegger, so only clients that give a new
 	// candidate are kept.
 	var organizationNumbers []string
 	seen := map[string]bool{}
+	// The client each candidate was found through, with the client's leader.
+	clientOf := map[string]organizationCandidate{}
 	newCandidate := func(md tenor.Metadata) bool {
 		organizationNumber := tilretteleggerFromClient(md, role.Code)
-		if organizationNumber == "" || seen[organizationNumber] {
+		if organizationNumber == "" {
+			return false
+		}
+		client, _ := toOrganizationCandidate(md, nil)
+		if seen[organizationNumber] {
+			// A later client with a leader replaces one without, so the
+			// client's leader can be used too.
+			if clientOf[organizationNumber].person == "" && client.person != "" {
+				clientOf[organizationNumber] = client
+			}
 			return false
 		}
 		seen[organizationNumber] = true
 		organizationNumbers = append(organizationNumbers, organizationNumber)
+		clientOf[organizationNumber] = client
 		return true
 	}
 	if _, err := c.FetchManyFiltered(ctx, tenor.SourceBrreg, tenor.Exists(role.Field), candidateCount, newCandidate); err != nil {
@@ -115,11 +127,13 @@ func fetchTilretteleggere(ctx context.Context, c *tenor.Client, role Role, perso
 		if !ok {
 			continue
 		}
-		k, ok := toOrganizationCandidate(md, personRole)
+		k, ok := toOrganizationCandidate(md, personRoles)
 		if !ok || k.person == "" {
 			continue
 		}
 		k.role = role.Name
+		client := clientOf[organizationNumber]
+		k.client, k.clientPerson, k.clientPersonRole = client.organizationIdentifier, client.person, client.personRole
 		tilretteleggere = append(tilretteleggere, k)
 	}
 	return tilretteleggere[:min(count, len(tilretteleggere))], nil

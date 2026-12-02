@@ -22,9 +22,11 @@ func newRootCmd() *cobra.Command {
 	var configFile string
 	root := &cobra.Command{
 		Use:   "testudo",
-		Short: "Test data for the tests in altinn-platform-validation-tests",
+		Short: rootShort,
 		Long: `testudo finds test persons and organizations that exist both in Tenor and in
 Altinn Register, and prints them as text, JSON or CSV.
+
+` + rootAbout + `
 
 Flags are always written with two dashes, e.g. --count and --help.`,
 		// The config file is read before the command runs. Nothing is written
@@ -37,6 +39,7 @@ Flags are always written with two dashes, e.g. --count and --help.`,
 	// Declared here so cobra does not add its own help flag with the -h
 	// shorthand. testudo has no single-dash flags.
 	root.PersistentFlags().Bool("help", false, "Show help for the command")
-	root.AddCommand(newFindCmd(), newServeCmd(), newNotifyCmd())
+	root.AddCommand(newFindCmd(), newVersionCmd())
+	root.AddCommand(automationCommands()...)
 	return root
 }

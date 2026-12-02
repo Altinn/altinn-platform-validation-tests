@@ -10,4 +10,5 @@ export { GetRequest } from "./get-request.js";
 export { GetSentRequests } from "./get-sent-requests.js";
 export { GetSentRequestsCount } from "./get-sent-requests-count.js";
 export { RejectReceivedRequest } from "./reject-received-request.js";
+export { UpdateSentResourceRequest } from "./update-sent-resource-request.js";
 export { WithdrawSentRequest } from "./withdraw-sent-request.js";
