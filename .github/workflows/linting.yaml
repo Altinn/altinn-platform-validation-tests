@@ -1,5 +1,18 @@
 name: "Linting Tests"
 on:
+  # Also after merge: two PRs can each pass on their own and still break main together.
+  push:
+    branches:
+      - "main"
+    paths:
+      - ".github/workflows/**"
+      - "K6/**"
+      - "conf"
+      - "hack/find_checks_with_dynamic_names.mjs"
+      - "jsconfig.json"
+      - "package.json"
+      - "**/*.jsonnet"
+      - "**/*.libsonnet"
   pull_request:
     branches:
       - "main"
