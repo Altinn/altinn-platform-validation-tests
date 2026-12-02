@@ -1,20 +1,20 @@
-name: "Build and push k6 images"
+name: "Build and push k6 and testudo images"
 
-# Builds the images in infra/images/k6, infra/images/k6-browser and
-# infra/images/k6-action. k6 is built first, since the other two take their k6
-# from it. On pull requests it only builds them, so a change that breaks the
-# build, such as a new k6 version in only one of the k6 and k6-browser
-# Dockerfiles, is caught before it is merged. On main it also pushes them to the
+# Builds the images in infra/images: k6 and testudo first, since k6-browser
+# takes its k6 from the k6 image, and k6-action takes k6 and testudo from those
+# two. On pull requests it only builds them, so a change that breaks the build,
+# such as a new k6 version in only one of the k6 and k6-browser Dockerfiles, is
+# caught before it is merged. On main it also pushes them to the
 # altinnplatformvalidationtests registry, each with a tag that is never moved
 # and with `latest`:
 #
 #   k6:<k6 version>-<commit>
 #   k6-browser:<k6 version>-<commit>
+#   testudo:<commit>
 #   k6-action:<commit>
 #
-# k6-action contains testudo, so a change to testudo builds the images too. A
-# change to the build-and-push-image action builds them on pull requests, as a
-# test of the action, but does not push new images.
+# A change to the build-and-push-image action builds them on pull requests, as
+# a test of the action, but does not push new images.
 
 on:
   pull_request:
@@ -22,9 +22,10 @@ on:
       - "infra/images/k6/**"
       - "infra/images/k6-browser/**"
       - "infra/images/k6-action/**"
+      - "infra/images/testudo/**"
       - "helpers/testudo/**"
       - ".github/actions/build-and-push-image/**"
-      - ".github/workflows/build-and-push-k6-images.yml"
+      - ".github/workflows/build-and-push-k6-and-testudo-images.yml"
   push:
     branches:
       - main
@@ -32,15 +33,16 @@ on:
       - "infra/images/k6/**"
       - "infra/images/k6-browser/**"
       - "infra/images/k6-action/**"
+      - "infra/images/testudo/**"
       - "helpers/testudo/**"
-      - ".github/workflows/build-and-push-k6-images.yml"
+      - ".github/workflows/build-and-push-k6-and-testudo-images.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: "k6-images-${{ github.ref }}"
+  group: "k6-and-testudo-images-${{ github.ref }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -60,6 +62,16 @@ jobs:
           context: infra/images/k6
           push: "false"
 
+      - name: Build testudo
+        id: testudo
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: testudo
+          tags: ci
+          file: infra/images/testudo/Dockerfile
+          context: helpers/testudo
+          push: "false"
+
       - name: Build k6-browser
         uses: ./.github/actions/build-and-push-image
         with:
@@ -74,8 +86,10 @@ jobs:
         with:
           image: k6-action
           tags: ci
-          file: infra/images/k6-action/Dockerfile
-          build-args: "K6_IMAGE=${{ steps.k6.outputs.image }}"
+          context: infra/images/k6-action
+          build-args: |
+            K6_IMAGE=${{ steps.k6.outputs.image }}
+            TESTUDO_IMAGE=${{ steps.testudo.outputs.image }}
           push: "false"
 
   push:
@@ -116,6 +130,15 @@ jobs:
           tags: "${{ steps.version.outputs.k6 }}-${{ steps.version.outputs.commit }} latest"
           context: infra/images/k6
 
+      - name: Build and push testudo
+        id: testudo
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: testudo
+          tags: "${{ steps.version.outputs.commit }} latest"
+          file: infra/images/testudo/Dockerfile
+          context: helpers/testudo
+
       - name: Build and push k6-browser
         uses: ./.github/actions/build-and-push-image
         with:
@@ -129,5 +152,7 @@ jobs:
         with:
           image: k6-action
           tags: "${{ steps.version.outputs.commit }} latest"
-          file: infra/images/k6-action/Dockerfile
-          build-args: "K6_IMAGE=${{ steps.k6.outputs.image }}"
+          context: infra/images/k6-action
+          build-args: |
+            K6_IMAGE=${{ steps.k6.outputs.image }}
+            TESTUDO_IMAGE=${{ steps.testudo.outputs.image }}

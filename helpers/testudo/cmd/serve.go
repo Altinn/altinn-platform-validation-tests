@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -98,9 +99,11 @@ func (s *server) handler() http.Handler {
 	return mux
 }
 
-// listen serves on addr until ctx is done or the process gets Ctrl+C.
+// listen serves on addr until ctx is done or the process gets Ctrl+C or
+// SIGTERM, which is how Kubernetes stops a pod. It then stops taking new
+// requests and waits up to 10 seconds for the ones it is answering.
 func (s *server) listen(ctx context.Context, addr string) error {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	srv := &http.Server{
@@ -108,7 +111,9 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -119,6 +124,9 @@ func (s *server) listen(ctx context.Context, addr string) error {
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	// ListenAndServe returns as soon as Shutdown starts, so wait for it to
+	// finish the requests in flight before the process exits.
+	<-shutdownDone
 	return nil
 }
 

@@ -311,7 +311,13 @@ Messages about the flags name them as flags, for example `--unit-type`; the
 parameter has the same name without the dashes.
 
 The server uses the configuration in [Configuration](#configuration), and logs
-each request and what it fetched to stderr. Stop it with Ctrl+C.
+each request and what it fetched to stderr. Stop it with Ctrl+C or SIGTERM,
+which is how Kubernetes stops a pod; it waits up to 10 seconds for the requests
+it is answering.
+
+The [testudo image](../../infra/images/testudo/Dockerfile) runs
+`testudo serve --addr :8080`, with the configuration from environment variables
+or from a file given with `--config`.
 
 > [!NOTE]
 > The server answers anyone who can reach it, with your keys. Keep the default
