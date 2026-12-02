@@ -1,0 +1,10 @@
+
+Hey Claude!
+
+Today's work will be to build some Docker images.
+
+1- This one: https://github.com/Altinn/altinn-platform/blob/main/infrastructure/images/k6-action/Dockerfile is the first. We do not need so many things, we will be using Testudo to generate the k8s manifests so the Docker image will be simpler.
+2- Second image is this one: https://github.com/Altinn/altinn-platform/blob/main/infrastructure/images/k6-image/Dockerfile . We can remove the sse extesion, We don't seem to be using it. We should also bump the K6 image to the latest, 2.4.0
+3- We should also have our k6-browser image.
+
+
