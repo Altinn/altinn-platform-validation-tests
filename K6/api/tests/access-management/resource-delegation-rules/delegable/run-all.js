@@ -1,3 +1,4 @@
+import { readRequestTestUsers, REQUEST_FIXTURES, setup as sharedSetup } from "../commons.js";
 import runDelegationCheckDelegable from "./delegation-check-delegable.js";
 import runDelegationCheckNotDelegable from "./delegation-check-not-delegable.js";
 import runEnduserRequestDelegable from "./enduser-request-delegable.js";
@@ -6,7 +7,19 @@ import runServiceOwnerConnectionsNotDelegable from "./service-owner-connections-
 import runServiceOwnerRequestDelegable from "./service-owner-request-delegable.js";
 import runServiceOwnerRequestNotDelegable from "./service-owner-request-not-delegable.js";
 
-export { setup } from "../commons.js";
+/**
+ * The shared daglig ledere, and the own ones of the tests that create a
+ * request.
+ *
+ * @returns {{users: Array<import("../commons.js").DailyManagerRow>, enduserRequestUsers: Array<import("../commons.js").DailyManagerRow>, serviceOwnerRequestUsers: Array<import("../commons.js").DailyManagerRow>}} The test data.
+ */
+export function setup() {
+    return {
+        ...sharedSetup(),
+        enduserRequestUsers: readRequestTestUsers(REQUEST_FIXTURES.ENDUSER),
+        serviceOwnerRequestUsers: readRequestTestUsers(REQUEST_FIXTURES.SERVICE_OWNER),
+    };
+}
 
 /**
  * Runs the tests in this folder once, in one k6 run.
@@ -14,7 +27,7 @@ export { setup } from "../commons.js";
  * The v2 request tests are left out, since v2 is not live in every environment
  * this folder runs in; functional.yaml schedules them where it is.
  *
- * @param {ReturnType<typeof import("../commons.js").setup>} data The test data read in setup.
+ * @param {ReturnType<typeof setup>} data The test data read in setup.
  * @returns {void}
  */
 export default function (data) {
@@ -22,7 +35,7 @@ export default function (data) {
     runDelegationCheckDelegable(data);
     runServiceOwnerConnectionsNotDelegable(data);
     runEnduserRequestNotDelegable(data);
-    runEnduserRequestDelegable(data);
+    runEnduserRequestDelegable({ users: data.enduserRequestUsers });
     runServiceOwnerRequestNotDelegable(data);
-    runServiceOwnerRequestDelegable(data);
+    runServiceOwnerRequestDelegable({ users: data.serviceOwnerRequestUsers });
 }

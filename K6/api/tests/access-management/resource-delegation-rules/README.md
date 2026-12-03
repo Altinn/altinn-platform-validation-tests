@@ -136,3 +136,40 @@ k6 run K6/api/tests/access-management/resource-delegation-rules/create-resources
 The enduser calls act as the daglig ledere in
 `testdata/access-management/enduser/request/<env>.csv`. Only rows that have
 `userId` and `partyId` are used. yt01 has no such rows, so it isn't scheduled.
+
+The tests that create a request for `k6-delegable-resource` have daglig ledere
+of their own instead, one fixture per test in
+`testdata/access-management/resource-delegation-rules/`:
+
+| Fixture | Test |
+| --- | --- |
+| `enduser-request/<env>.csv` | `enduser-request-delegable.js` |
+| `enduser-request-v2/<env>.csv` | `enduser-request-v2-delegable.js` (at22 only) |
+| `service-owner-request/<env>.csv` | `service-owner-request-delegable.js` |
+
+They run at the same time, and while a request is open, asking again for the
+same resource between the same two parties returns that request rather than a
+new one. Sharing a daglig leder, two of them could withdraw the same request,
+and the second withdrawal failed with `AM.VLD-00036` ("Changing request status
+from Withdrawn to Withdrawn"), as it did in at22. Keep the fixtures free of
+each other's organizations and persons.
+
+The files were made with [testudo](../../../../../helpers/testudo/README.md) on
+2026-12-02, an AS and its daglig leder per row, with the commands below, run
+from the root of the repository:
+
+```bash
+for fixture in enduser-request service-owner-request; do
+  for env in at22 at23 tt02; do
+    testudo find organizations --unit-type AS --count 10 --env $env --format csv \
+      --columns organizationIdentifier,partyUuid,ssn,userId,userPartyId,userPartyUuid,lastName \
+      --out K6/testdata/access-management/resource-delegation-rules/$fixture/$env.csv
+  done
+done
+testudo find organizations --unit-type AS --count 10 --env at22 --format csv \
+  --columns organizationIdentifier,partyUuid,ssn,userId,userPartyId,userPartyUuid,lastName \
+  --out K6/testdata/access-management/resource-delegation-rules/enduser-request-v2/at22.csv
+```
+
+Tenor returns random hits, so check that a new file shares no organization or
+person with the others for the same environment.

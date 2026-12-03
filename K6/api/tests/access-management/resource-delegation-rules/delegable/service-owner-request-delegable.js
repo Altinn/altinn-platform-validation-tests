@@ -6,10 +6,17 @@ import {
     RequestWithdrawRequest,
 } from "../../../../building-blocks/access-management/service-owner/request/index.js";
 import { ResourceDelegationDomainChecks } from "../../../../domain-checks/access-management/resource-delegation.js";
-import { getServiceOwnerClients, setup } from "../commons.js";
+import { getServiceOwnerClients, REQUEST_FIXTURES, requestTestSetup } from "../commons.js";
 import { DELEGABLE_RESOURCE } from "../resources.js";
 
-export { setup };
+/**
+ * Reads this test's own daglig ledere, which no other test requests for.
+ *
+ * @returns {{users: Array<import("../commons.js").DailyManagerRow>}} The test data.
+ */
+export function setup() {
+    return requestTestSetup(REQUEST_FIXTURES.SERVICE_OWNER);
+}
 
 const requestLabel = { step: "1. Service owner requests the resource" };
 const withdrawLabel = { step: "2. Withdraw the request" };
