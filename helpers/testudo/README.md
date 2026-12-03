@@ -248,6 +248,10 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 
 The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 
+The columns that only some organizations have values for are left empty
+when an organization has none: `type`, the `hovedenhet…` columns and the
+client's own columns. See [Output](#output) for the others.
+
 ## Output
 
 | Flag | Description |
@@ -258,10 +262,12 @@ The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 | `--columns a,b,c` | The CSV columns, in that order. Only with `--format csv`. |
 | `--out <file>` | Writes to the file instead of stdout. The file is only written when everything went well. Missing folders are created. |
 
-A CSV row is left out when one of its columns has no value, for example a
-person without a user, or a `hovedenhet…` column for an organization that is
-not an underenhet. testudo says how many rows it skipped. Ask for a few more
-rows than you need if the count matters.
+A CSV row is left out when one of its columns has no value, for example
+`userId` for a person without a user, since the tests need complete rows.
+Columns that only some parties have a value for, such as the `hovedenhet…`
+columns, are left empty instead. testudo warns how many rows it left out, and
+for which columns. When it leaves out every row, it fails instead of writing
+an empty file. Ask for a few more rows than you need if the count matters.
 
 ## API
 
