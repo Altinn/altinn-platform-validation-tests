@@ -74,7 +74,7 @@ export class AktorvelgerPom {
         // Lista kan lukke seg igjen like etter at den har åpnet seg, og da blir menyen klar.
         if (await this.aktorliste.isVisible()) {
             await this.sok(navn);
-            await expect(this.aktorliste.getByRole("menuitem").or(menyKlar).first(), "Aktørlisten eller menyen er klar")
+            await expect(this.aktorer().or(menyKlar).first(), "Aktørlisten eller menyen er klar")
                 .toBeVisible();
         }
 
@@ -115,7 +115,17 @@ export class AktorvelgerPom {
      */
     private aktor(navn: string): Locator {
         const escaped = navn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        return this.aktorliste.getByRole("menuitem", { name: new RegExp(escaped, "i") }).first();
+        return this.aktorer({ name: new RegExp(escaped, "i") }).first();
+    }
+
+    /**
+     * Aktørene i lista. Den gamle lista har dem som menypunkter, den nye (med Favoritter
+     * øverst) som knapper i lister. Begge godtas til alle miljøene har den nye.
+     */
+    private aktorer(options?: { name: RegExp }): Locator {
+        return this.aktorliste
+            .getByRole("menuitem", options)
+            .or(this.aktorliste.getByRole("listitem").getByRole("button", options));
     }
 
     // Lister med mange aktører har et søkefelt og tegner bare aktørene som er synlige, så en
