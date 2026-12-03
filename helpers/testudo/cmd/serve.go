@@ -217,12 +217,13 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 
 // findOrganizations is GET /find/organizations. The query parameters are the
 // flags of testudo find organizations: count, unit-type, min-subunits,
-// subunits, orgno, role, person-role, json, env, format and columns.
+// subunits, orgno, role, person-role, with-ados-subunits, json, env, format
+// and columns.
 func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "role", "person-role", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "role", "person-role", "with-ados-subunits", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -238,6 +239,11 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	subunits, err := boolParameter(query, "subunits")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	withAdosSubunits, err := boolParameter(query, "with-ados-subunits")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -263,6 +269,7 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		organizationNumbers: listParameter(query, "orgno"),
 		role:                query.Get("role"),
 		personRoles:         listParameter(query, "person-role"),
+		withAdosSubunits:    withAdosSubunits,
 		jsonOutput:          jsonOutput,
 		env:                 cmp.Or(query.Get("env"), defaultEnv),
 		output: outputOptions{

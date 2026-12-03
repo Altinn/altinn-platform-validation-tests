@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -611,5 +612,93 @@ func TestFindPersonsAndOrganizationsLimitCount(t *testing.T) {
 	_, err := FindOrganizations(context.Background(), c, reg, OrganizationQuery{OrganizationNumbers: tooMany, Env: "at23"}, &bytes.Buffer{})
 	if !errors.Is(err, errs.Invalid) {
 		t.Errorf("1001 organization numbers: err = %v", err)
+	}
+}
+
+// adosClient is a Tenor with the ADOS units 700000001 and 700000002 of the
+// KOMM 710000001, which has a daglig leder and 5 underenheter, and 700000003
+// of the KOMM 710000002, which has no leader.
+func adosClient(t *testing.T) *tenor.Client {
+	doc := func(orgNumber, form string, subunits int, groups ...map[string]any) map[string]any {
+		source, _ := json.Marshal(map[string]any{"organisasjonsnummer": orgNumber, "organisasjonsform": map[string]string{"kode": form}, "rollegrupper": groups})
+		return map[string]any{"tenorMetadata": map[string]any{"id": orgNumber, "kildedata": string(source)}, "antallUnderenheter": subunits}
+	}
+	role := func(code, person, organization string) map[string]any {
+		return map[string]any{"type": map[string]string{"kode": code}, "roller": []map[string]any{{
+			"type": map[string]string{"kode": code}, "person": map[string]string{"foedselsnummer": person},
+			"virksomhet": map[string]string{"organisasjonsnummer": organization}, "fratraadt": "N"}}}
+	}
+	docs := map[string]map[string]any{
+		"700000001": doc("700000001", "ADOS", 0, role("ADOS", "", "710000001")),
+		"700000002": doc("700000002", "ADOS", 0, role("ADOS", "", "710000001")),
+		"700000003": doc("700000003", "ADOS", 0, role("ADOS", "", "710000002")),
+		"710000001": doc("710000001", "KOMM", 5, role("DAGL", "10000000044", "")),
+		"710000002": doc("710000002", "KOMM", 0),
+	}
+	return tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql := r.URL.Query().Get("kql")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/uthenting") && kql == `organisasjonsform.kode:"ADOS"`:
+			// The extraction gives only the identifiers.
+			tenortest.Respond(w, 3, map[string]any{"tenorMetadata": map[string]any{"id": "700000001"}},
+				map[string]any{"tenorMetadata": map[string]any{"id": "700000002"}}, map[string]any{"tenorMetadata": map[string]any{"id": "700000003"}})
+		case strings.HasPrefix(kql, "organisasjonsnummer:("):
+			if !slices.Contains(r.URL.Query()["vis"], "antallUnderenheter") {
+				t.Errorf("vis = %v", r.URL.Query()["vis"])
+			}
+			var found []map[string]any
+			for _, n := range strings.Split(strings.Trim(strings.TrimPrefix(kql, "organisasjonsnummer:"), "()"), " or ") {
+				if d, ok := docs[n]; ok {
+					found = append(found, d)
+				}
+			}
+			tenortest.Respond(w, len(found), found...)
+		default:
+			t.Errorf("unexpected %s?%s", r.URL.Path, r.URL.RawQuery)
+			tenortest.Respond(w, 0)
+		}
+	})
+}
+
+func TestAdosUnitsPerOrganization(t *testing.T) {
+	counts, err := adosUnitsPerOrganization(context.Background(), adosClient(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(counts) != "map[710000001:2 710000002:1]" {
+		t.Errorf("counts = %v", counts)
+	}
+}
+
+func TestFindOrganizationsWithAdosSubunits(t *testing.T) {
+	c := adosClient(t)
+	// 710000002 has no leader, so only 710000001 has a person. It has 5
+	// underenheter and 2 ADOS units.
+	v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 5, WithAdosSubunits: true, SubunitCounts: true}, &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v) != 1 || v[0].OrganizationIdentifier != "710000001" || v[0].SubunitCount == nil || *v[0].SubunitCount != 7 ||
+		*v[0].AdosSubunitCount != 2 || v[0].Person.PersonIdentifier != "10000000044" {
+		t.Fatalf("organizations = %+v", v)
+	}
+
+	// The ADOS units count towards MinSubunits.
+	if v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 5, WithAdosSubunits: true, MinSubunits: 7}, &bytes.Buffer{}); err != nil || len(v) != 1 {
+		t.Errorf("at least 7: organizations = %+v, err = %v", v, err)
+	}
+	if v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 5, WithAdosSubunits: true, MinSubunits: 8}, &bytes.Buffer{}); err != nil || len(v) != 0 {
+		t.Errorf("at least 8: organizations = %+v, err = %v", v, err)
+	}
+	// The unit types are those of the organizations, not of the ADOS units.
+	if v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 5, WithAdosSubunits: true, UnitTypes: []string{"AS"}}, &bytes.Buffer{}); err != nil || len(v) != 0 {
+		t.Errorf("AS: organizations = %+v, err = %v", v, err)
+	}
+	if v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 5, WithAdosSubunits: true, UnitTypes: []string{"komm"}}, &bytes.Buffer{}); err != nil || len(v) != 1 {
+		t.Errorf("KOMM: organizations = %+v, err = %v", v, err)
+	}
+
+	if _, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 1, WithAdosSubunits: true, Subunits: true}, &bytes.Buffer{}); !errors.Is(err, errs.Invalid) {
+		t.Errorf("with Subunits: err = %v", err)
 	}
 }

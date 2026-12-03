@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -34,7 +35,9 @@ type organizationsOptions struct {
 	// personRoles are the roles one person has in the organization, e.g.
 	// styreleder, or daglig-leder and styreleder. Empty means the leader.
 	personRoles []string
-	output      outputOptions
+	// withAdosSubunits fetches organizations that have ADOS units.
+	withAdosSubunits bool
+	output           outputOptions
 }
 
 // defaultOrganizationColumns are the CSV columns without --columns.
@@ -51,10 +54,13 @@ var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName
 // organizations. The client columns are the client a tilrettelegger was found
 // through with --role, and empty without it. clientPersonRole, clientSsn,
 // clientUserId, clientUserPartyId and clientUserPartyUuid are the client's
-// leader.
+// leader. subunitCount is the number of underenheter in Tenor, ADOS units
+// included, and adosSubunitCount the number of ADOS units. They are empty for
+// underenheter.
 //
-// The columns that are only set for some organizations (type, the hovedenhet
-// columns and the client's own columns) are optional: they are left empty
+// The columns that are only set for some organizations (type, subunitCount,
+// adosSubunitCount, the hovedenhet columns and the client's own columns) are
+// optional: they are left empty
 // instead of leaving out the row.
 var organizationColumns = []column[parties.Organization]{
 	{name: "organizationIdentifier", value: func(o parties.Organization) string { return o.OrganizationIdentifier }},
@@ -62,6 +68,8 @@ var organizationColumns = []column[parties.Organization]{
 	{name: "partyId", value: func(o parties.Organization) string { return partyID(&o.Party) }},
 	{name: "partyUuid", value: func(o parties.Organization) string { return o.PartyUUID }},
 	{name: "unitType", value: func(o parties.Organization) string { return o.UnitType }},
+	{name: "subunitCount", value: func(o parties.Organization) string { return countText(o.SubunitCount) }, optional: true},
+	{name: "adosSubunitCount", value: func(o parties.Organization) string { return countText(o.AdosSubunitCount) }, optional: true},
 	{name: "type", value: func(o parties.Organization) string { return o.Role }, optional: true},
 	{name: "personRole", value: func(o parties.Organization) string { return o.PersonRole }},
 	{name: "ssn", value: func(o parties.Organization) string { return o.Person.PersonIdentifier }},
@@ -84,6 +92,17 @@ var organizationColumns = []column[parties.Organization]{
 	{name: "clientUserId", value: func(o parties.Organization) string { return userID(o.ClientPerson) }},
 	{name: "clientUserPartyId", value: func(o parties.Organization) string { return partyID(o.ClientPerson) }},
 	{name: "clientUserPartyUuid", value: func(o parties.Organization) string { return clientPersonOf(o).PartyUUID }},
+}
+
+// subunitCountColumns are the columns that need OrganizationQuery.SubunitCounts.
+var subunitCountColumns = []string{"subunitCount", "adosSubunitCount"}
+
+// countText turns a count into text, with nil as an empty value.
+func countText(n *int) string {
+	if n == nil {
+		return ""
+	}
+	return strconv.Itoa(*n)
 }
 
 // hovedenhet is the hovedenhet of o, or an empty party when o is not an
@@ -171,6 +190,22 @@ func (o *organizationsOptions) validate(countSet bool) error {
 	if o.minSubunits > 0 && (len(o.organizationNumbers) > 0 || o.role != "") {
 		return fmt.Errorf("%w: --min-subunits cannot be used with --orgno or --role", errs.Invalid)
 	}
+	// The organizations with ADOS units are found through the ADOS units.
+	if o.withAdosSubunits {
+		var withAdos []string
+		for flag, set := range map[string]bool{"--orgno": len(o.organizationNumbers) > 0, "--role": o.role != "", "--subunits": o.subunits} {
+			if set {
+				withAdos = append(withAdos, flag)
+			}
+		}
+		if len(withAdos) > 0 {
+			slices.Sort(withAdos)
+			return fmt.Errorf("%w: --with-ados-subunits cannot be used with %s", errs.Invalid, strings.Join(withAdos, " or "))
+		}
+		if slices.ContainsFunc(o.unitTypes, parties.IsUnderenhetUnitType) {
+			return fmt.Errorf("%w: --with-ados-subunits cannot be used with --unit-type ADOS, since ADOS units have no ADOS units", errs.Invalid)
+		}
+	}
 
 	if len(o.organizationNumbers) > 0 {
 		if countSet {
@@ -224,7 +259,11 @@ ADOS role, so they are fetched like underenheter: the person and the
 hovedenhet columns are from that organization.
 
 --min-subunits requires the organizations to have at least that many
-underenheter, or with --subunits, the hovedenheter.`,
+underenheter, or with --subunits, the hovedenheter.
+
+--with-ados-subunits fetches organizations that have ADOS units, of any unit
+type unless --unit-type is given. With --min-subunits the ADOS units count as
+underenheter. The columns subunitCount and adosSubunitCount have the numbers.`,
 		Example: `  testudo find organizations --count 10
   testudo find organizations --unit-type enk,nuf --count 5 --format csv
   testudo find organizations --subunits --count 5 --format csv --columns organizationIdentifier,hovedenhetOrganizationIdentifier,ssn
@@ -234,6 +273,7 @@ underenheter, or with --subunits, the hovedenheter.`,
   testudo find organizations --unit-type pre --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
+  testudo find organizations --with-ados-subunits --min-subunits 10 --count 5 --format csv --columns organizationIdentifier,unitType,subunitCount,adosSubunitCount
   testudo find organizations --orgno 313490114 --format csv
   testudo find organizations --role regnskapsfoerer --count 5 --format csv`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -289,6 +329,10 @@ underenheter, or with --subunits, the hovedenheter.`,
 		"Comma-separated roles one person has in the organization (default: the leader): "+parties.PersonRoleNames(),
 	)
 	cmd.Flags().BoolVar(
+		&opts.withAdosSubunits, "with-ados-subunits", false,
+		"Only organizations with ADOS units, of any unit type unless --unit-type is given. --min-subunits counts the ADOS units",
+	)
+	cmd.Flags().BoolVar(
 		&opts.jsonOutput, "json", false,
 		"Print as JSON, with the parties from Register",
 	)
@@ -327,7 +371,13 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		OrganizationNumbers: opts.organizationNumbers,
 		Role:                opts.role,
 		PersonRoles:         opts.personRoles,
-		Env:                 opts.env,
+		WithAdosSubunits:    opts.withAdosSubunits,
+		// Counting needs all the ADOS units from Tenor, so it is only done
+		// when asked for.
+		SubunitCounts: opts.withAdosSubunits || slices.ContainsFunc(columns, func(c column[parties.Organization]) bool {
+			return slices.Contains(subunitCountColumns, c.name)
+		}),
+		Env: opts.env,
 	}
 	person := "the leader"
 	switch n := len(opts.personRoles); {
@@ -345,6 +395,12 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 			return err
 		}
 		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the clients (%s)\n", count, role.Name, person, tenor.Exists(role.Field))
+	case opts.withAdosSubunits:
+		of := "any unit type"
+		if len(opts.unitTypes) > 0 {
+			of = strings.Join(opts.unitTypes, ", ")
+		}
+		fmt.Fprintf(log, "Fetching %d organizations of %s with ADOS units, at least %d underenheter and %s, through the ADOS units in Tenor\n", count, of, opts.minSubunits, person)
 	case opts.subunits:
 		fmt.Fprintf(log, "Fetching %d underenheter from Tenor, one per hovedenhet, with %s and KQL: %s\n", count, person, q.KQL())
 	default:
