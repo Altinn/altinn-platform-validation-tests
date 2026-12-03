@@ -151,7 +151,9 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	if err != nil || len(v) != 1 || v[0].Hovedenhet == nil || v[0].Hovedenhet.OrganizationIdentifier != tenortest.MainUnitWithLeader {
 		t.Fatalf("at least two: organizations = %+v, err = %v", v, err)
 	}
-	if v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 3, Subunits: true, MinSubunits: 3}, &bytes.Buffer{}); err != nil || len(v) != 0 {
+	// None has three, and the error says that Tenor has none, not Register.
+	if v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 3, Subunits: true, MinSubunits: 3}, &bytes.Buffer{}); !errors.Is(err, errs.NotFound) ||
+		!strings.Contains(err.Error(), "Tenor has no organizations that match") {
 		t.Fatalf("at least three: organizations = %+v, err = %v", v, err)
 	}
 
@@ -192,7 +194,8 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	})
 	var log bytes.Buffer
 	v, err = FindOrganizations(context.Background(), c, withoutHovedenhet, OrganizationQuery{Count: 3, Subunits: true, Env: "at23"}, &log)
-	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
+	if !errors.Is(err, errs.NotFound) || len(v) != 0 || !strings.Contains(err.Error(), "Tenor gave 1 organizations, but none of them, or their person, hovedenhet or client, exist in Register for at23") ||
+		!strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
 		t.Errorf("without hovedenhet in Register: organizations = %+v, err = %v, log = %q", v, err, log.String())
 	}
 }
@@ -366,7 +369,8 @@ func TestFindOrganizationsWithPersonRolesPassedOn(t *testing.T) {
 			t.Errorf("%s with daglig-leder: organizations = %+v, err = %v", name, v, err)
 		}
 		q.PersonRoles = []string{"daglig-leder", "styreleder"}
-		if v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), q, &bytes.Buffer{}); err != nil || len(v) != 0 {
+		if v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), q, &bytes.Buffer{}); !errors.Is(err, errs.NotFound) ||
+			!strings.Contains(err.Error(), "a person who is daglig-leder and styreleder") {
 			t.Errorf("%s with daglig-leder and styreleder: organizations = %+v, err = %v", name, v, err)
 		}
 	}

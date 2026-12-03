@@ -116,7 +116,7 @@ func TestServeFindPersonsErrors(t *testing.T) {
 
 	// Nobody from Tenor exists in Register.
 	rec := get(testServer(c, registertest.Empty(t)), "/find/persons?env=at23&count=2")
-	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "no matches that exist in Register") {
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "Tenor gave 2 persons, but none of them exist in Register for at23") {
 		t.Errorf("empty Register: status = %d, body = %s", rec.Code, rec.Body)
 	}
 }

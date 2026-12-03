@@ -181,7 +181,7 @@ func TestRunPersonsDead(t *testing.T) {
 
 	// Alive in Register.
 	err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, dead: true, env: "at23"})
-	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "dead in both Tenor and Register for at23") {
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "Tenor gave 1 dead persons, but none of them exist with a date of death in Register for at23") {
 		t.Errorf("err = %v", err)
 	}
 }
