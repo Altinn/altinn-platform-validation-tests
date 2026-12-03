@@ -39,6 +39,7 @@ var personColumns = []column[parties.Person]{
 	{name: "displayName", value: func(p parties.Person) string { return p.DisplayName }},
 	{name: "lastName", value: func(p parties.Person) string { return p.LastName }},
 	{name: "firstName", value: func(p parties.Person) string { return p.FirstName }},
+	{name: "middleName", value: func(p parties.Person) string { return p.MiddleName }, optional: true},
 	{name: "dateOfDeath", value: func(p parties.Person) string { return p.DateOfDeath }},
 }
 

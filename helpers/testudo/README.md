@@ -177,7 +177,7 @@ Fetching 3 person(s) from Tenor with KQL: (personstatus:"bosatt") AND (foedselsd
 | `userId` | Altinn user id. With this column, persons without a user are left out. |
 | `partyId` | Party id. |
 | `partyUuid` | Party uuid. |
-| `displayName`, `firstName`, `lastName` | Name, as Register has it. |
+| `displayName`, `firstName`, `middleName`, `lastName` | Name, as Register has it. `middleName` is empty for most, and is left empty instead of leaving out the person. |
 | `dateOfDeath` | Date of death in Register. With this column, persons who are alive are left out. |
 
 The default is `personIdentifier,userId,partyId,partyUuid`.
@@ -241,7 +241,8 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 | `personRole` | The person's role, for example `daglig-leder`, `innehaver`, `styreleder` or `bostyrer`. With several roles in `--person-role` it has them all, for example `"daglig-leder,styreleder"`, quoted since it has a comma. |
 | `ssn` | The person's fødselsnummer. |
 | `userId`, `userPartyId`, `userPartyUuid` | The person's user id, party id and party uuid. |
-| `lastName` | The person's last name. |
+| `fullName` | The person's whole name, as Register has it (`displayName`), for example `KONGE GELATIN`. |
+| `firstName`, `middleName`, `lastName` | The parts of the person's name. `middleName` is empty for most. |
 | `hovedenhetOrganizationIdentifier`, `hovedenhetDisplayName`, `hovedenhetPartyId`, `hovedenhetPartyUuid`, `hovedenhetUnitType` | The hovedenhet of an underenhet. Empty for other organizations. |
 | `clientOrganizationIdentifier`, `clientDisplayName`, `clientPartyId`, `clientPartyUuid`, `clientUnitType` | With `--role`, the client the tilrettelegger was found through: an organization that has it as `revisor`, `regnskapsfoerer` or `forretningsfoerer`. It exists in Register too. Empty without `--role`. |
 | `clientPersonRole`, `clientSsn`, `clientUserId`, `clientUserPartyId`, `clientUserPartyUuid` | With `--role`, the client's leader, as for `personRole`, `ssn` and the rest. testudo prefers a client with a leader, but a row that asks for these columns is left out when the client has none. |
@@ -249,8 +250,8 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 
 The columns that only some organizations have values for are left empty
-when an organization has none: `type`, the `hovedenhet…` columns and the
-client's own columns. See [Output](#output) for the others.
+when an organization has none: `type`, `middleName`, the `hovedenhet…`
+columns and the client's own columns. See [Output](#output) for the others.
 
 ## Output
 

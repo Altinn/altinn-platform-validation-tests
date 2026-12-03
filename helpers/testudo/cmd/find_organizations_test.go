@@ -482,3 +482,20 @@ func TestRunOrganizationsOptionalColumns(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// The person's name comes whole, as Register has it, and in parts. The
+// middle name is optional, since most persons have none.
+func TestRunOrganizationsPersonName(t *testing.T) {
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write(tenortest.BrregResponse(t, 1, 1, 1, 2))
+	})
+	var out, log bytes.Buffer
+	opts := &organizationsOptions{count: 1, output: outputOptions{format: formatCSV, columns: "organizationIdentifier,fullName,firstName,middleName,lastName"}}
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	ssn := tenortest.LeaderSSN(1)
+	if want := "organizationIdentifier,fullName,firstName,middleName,lastName\n000000001,PERSON " + ssn + ",PERSON,," + ssn + "\n"; out.String() != want {
+		t.Errorf("csv = %q", out.String())
+	}
+}

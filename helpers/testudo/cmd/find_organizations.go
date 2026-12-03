@@ -43,8 +43,9 @@ var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName
 // organizationColumns are the columns an organization can be printed with in
 // CSV. All values are from Register, except type, which is the tilrettelegger
 // role, and personRole. The organization's own columns have the field names in
-// Register (Party). ssn, userId, userPartyId, userPartyUuid and lastName are
-// the person with personRole: the leader, or the person with all the roles in
+// Register (Party). ssn, userId, userPartyId, userPartyUuid and the name
+// columns (fullName, which is the person's displayName in Register,
+// firstName, middleName and lastName) are the person with personRole: the leader, or the person with all the roles in
 // --person-role, whose names personRole has, comma-separated. The
 // hovedenhet columns are the hovedenhet of an underenhet (the role hovedenhet
 // in Register, overordnetEnhet in Enhetsregisteret), and empty for other
@@ -53,8 +54,8 @@ var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName
 // clientUserId, clientUserPartyId and clientUserPartyUuid are the client's
 // leader.
 //
-// The columns that are only set for some organizations (type, the hovedenhet
-// columns and the client's own columns) are optional: they are left empty
+// The columns that are only set for some organizations (type, middleName, the
+// hovedenhet columns and the client's own columns) are optional: they are left empty
 // instead of leaving out the row.
 var organizationColumns = []column[parties.Organization]{
 	{name: "organizationIdentifier", value: func(o parties.Organization) string { return o.OrganizationIdentifier }},
@@ -68,6 +69,9 @@ var organizationColumns = []column[parties.Organization]{
 	{name: "userId", value: func(o parties.Organization) string { return userID(&o.Person) }},
 	{name: "userPartyId", value: func(o parties.Organization) string { return partyID(&o.Person) }},
 	{name: "userPartyUuid", value: func(o parties.Organization) string { return o.Person.PartyUUID }},
+	{name: "fullName", value: func(o parties.Organization) string { return o.Person.DisplayName }},
+	{name: "firstName", value: func(o parties.Organization) string { return o.Person.FirstName }},
+	{name: "middleName", value: func(o parties.Organization) string { return o.Person.MiddleName }, optional: true},
 	{name: "lastName", value: func(o parties.Organization) string { return o.Person.LastName }},
 	{name: "hovedenhetOrganizationIdentifier", value: func(o parties.Organization) string { return hovedenhet(o).OrganizationIdentifier }, optional: true},
 	{name: "hovedenhetDisplayName", value: func(o parties.Organization) string { return hovedenhet(o).DisplayName }, optional: true},
