@@ -280,7 +280,43 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 	if notInRegister > 0 {
 		fmt.Fprintf(log, "Register (%s): %d organizations from Tenor, or their person, hovedenhet or client, do not exist and were replaced.\n", q.Env, notInRegister)
 	}
+	if len(organizations) == 0 {
+		return nil, noOrganizations(ctx, c, q, personRoles, len(seen))
+	}
 	return organizations, nil
+}
+
+// noOrganizations is the error when FindOrganizations found nothing. It says
+// where nothing was found, since that decides what to do next: when Tenor has
+// no matches, the search must change, and when none of Tenor's matches exist
+// in Register, another environment may have them. fromTenor is how many
+// organizations Tenor gave that were looked up in Register.
+func noOrganizations(ctx context.Context, c *tenor.Client, q OrganizationQuery, personRoles []PersonRole, fromTenor int) error {
+	person := "a leader"
+	if len(personRoles) > 0 {
+		person = "a person who is " + strings.ReplaceAll(joinPersonRoles(personRoles), ",", " and ")
+	}
+	if q.Subunits {
+		person += " and an underenhet"
+	}
+	switch {
+	case fromTenor > 0:
+		return fmt.Errorf("%w: Tenor gave %d organizations, but none of them, or their person, hovedenhet or client, exist in Register for %s. Try another environment",
+			errs.NotFound, fromTenor, q.Env)
+	case len(q.OrganizationNumbers) > 0:
+		return fmt.Errorf("%w: none of the organization numbers are in Tenor with %s", errs.NotFound, person)
+	case q.Role != "":
+		return fmt.Errorf("%w: Tenor has no %s organizations whose client has %s", errs.NotFound, q.Role, person)
+	}
+	kql := q.KQL()
+	n, err := c.Count(ctx, tenor.SourceBrreg, kql)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: Tenor has no organizations that match %s. Change the search, e.g. a lower --min-subunits or other unit types", errs.NotFound, kql)
+	}
+	return fmt.Errorf("%w: Tenor has %d organizations that match %s, but none of the ones fetched have %s", errs.NotFound, n, kql, person)
 }
 
 // fetchForQuery fetches count organizations from Tenor according to q: given
