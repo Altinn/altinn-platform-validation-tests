@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
@@ -443,6 +445,114 @@ func TestFindOrganizationsWithOrganizationNumbers(t *testing.T) {
 	}
 }
 
+// deletedRegister is a Register where 000000001 and its leader exist and
+// 000000001 is deleted, 000000002 exists and is not deleted, and nothing else
+// exists.
+func deletedRegister(t *testing.T) *register.Client {
+	return registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var data []string
+		for _, u := range registertest.ReadQuery(t, r) {
+			switch id := u[strings.LastIndex(u, ":")+1:]; id {
+			case "000000001":
+				data = append(data, `{"partyUuid":"o-1","organizationIdentifier":"000000001","isDeleted":true,"deletedAt":"2026-01-27T23:00:00+00:00"}`)
+			case "000000002":
+				data = append(data, `{"partyUuid":"o-2","organizationIdentifier":"000000002"}`)
+			case tenortest.LeaderSSN(1):
+				data = append(data, `{"partyUuid":"p-1","personIdentifier":"`+id+`"}`)
+			}
+		}
+		w.Write([]byte(`{"data":[` + strings.Join(data, ",") + `]}`))
+	})
+}
+
+func TestFindOrganizationsDeleted(t *testing.T) {
+	var kqls []string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kqls = append(kqls, r.URL.Query().Get("kql"))
+		// The organizations have no roles in Tenor, as deleted ones do not.
+		// 000000003 does not exist in Register. The fake gives the same for
+		// the search for deleted ones and for the sample.
+		tenortest.Respond(w, 3,
+			tenortest.BrregDoc("000000001", "SLETTET 1 AS", "", ""),
+			tenortest.BrregDoc("000000002", "SLETTET 2 AS", "", ""),
+			tenortest.BrregDoc("000000003", "SLETTET 3 AS", "", ""))
+	})
+
+	var log bytes.Buffer
+	v, err := FindOrganizations(context.Background(), c, deletedRegister(t), OrganizationQuery{Count: 3, Deleted: true, Env: "tt02"}, &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Those that are deleted in Tenor, and a sample, since Register decides.
+	if !slices.Contains(kqls, `(organisasjonsform.kode:"AS") AND (slettetIEnhetsregisteret:true)`) || !slices.Contains(kqls, `organisasjonsform.kode:"AS"`) {
+		t.Errorf("kqls = %q", kqls)
+	}
+	// Only the organization that is deleted in Register too, without a person.
+	if len(v) != 1 || v[0].OrganizationIdentifier != "000000001" || !v[0].IsDeleted || v[0].DeletedAt == "" ||
+		v[0].Person.PartyUUID != "" || v[0].PersonRole != "" {
+		t.Fatalf("organizations = %+v", v)
+	}
+	for _, want := range []string{
+		"Register (tt02): 1 organizations from Tenor, or their person, hovedenhet or client, do not exist",
+		"Register (tt02): 1 organizations from Tenor are not deleted in Register",
+	} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("log = %q, want %q", log.String(), want)
+		}
+	}
+
+	// A leader is kept when Tenor and Register have it.
+	c = tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		tenortest.Respond(w, 1, tenortest.BrregDoc("000000001", "SLETTET 1 AS", tenortest.LeaderSSN(1), ""))
+	})
+	v, err = FindOrganizations(context.Background(), c, deletedRegister(t), OrganizationQuery{Count: 1, Deleted: true}, &bytes.Buffer{})
+	if err != nil || len(v) != 1 || v[0].Person.PartyUUID != "p-1" || v[0].PersonRole != "daglig-leder" {
+		t.Fatalf("with leader: organizations = %+v, err = %v", v, err)
+	}
+
+	// Deleted underenheter are kept without a hovedenhet in Register.
+	kqls = nil
+	c = tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kqls = append(kqls, r.URL.Query().Get("kql"))
+		tenortest.Respond(w, 1, tenortest.SubunitDoc("000000001", "SLETTET 1", "999999999"))
+	})
+	v, err = FindOrganizations(context.Background(), c, deletedRegister(t), OrganizationQuery{Count: 1, Deleted: true, Subunits: true}, &bytes.Buffer{})
+	if err != nil || len(v) != 1 || v[0].OrganizationIdentifier != "000000001" || v[0].Hovedenhet != nil {
+		t.Fatalf("underenheter: organizations = %+v, err = %v", v, err)
+	}
+	if !slices.Contains(kqls, `(organisasjonsform.kode:("BEDR" or "AAFY")) AND (slettetIEnhetsregisteret:true)`) || !slices.Contains(kqls, `organisasjonsform.kode:("BEDR" or "AAFY")`) {
+		t.Errorf("underenheter: kqls = %q", kqls)
+	}
+
+	for _, q := range []OrganizationQuery{
+		{Deleted: true, OrganizationNumbers: []string{"000000001"}},
+		{Count: 1, Deleted: true, Role: "revisor"},
+		{Count: 1, Deleted: true, PersonRoles: []string{"styreleder"}},
+		{Count: 1, Deleted: true, MinSubunits: 2},
+	} {
+		if _, err := FindOrganizations(context.Background(), c, deletedRegister(t), q, &bytes.Buffer{}); !errors.Is(err, errs.Invalid) {
+			t.Errorf("%+v: err = %v", q, err)
+		}
+	}
+}
+
+func TestFindOrganizationsLeavesOutDeleted(t *testing.T) {
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		tenortest.Respond(w, 1, tenortest.BrregDoc("000000001", "SLETTET 1 AS", tenortest.LeaderSSN(1), ""))
+	})
+	var log bytes.Buffer
+	v, err := FindOrganizations(context.Background(), c, deletedRegister(t), OrganizationQuery{Count: 1, Env: "tt02"}, &log)
+	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "Register (tt02): 1 organizations from Tenor are deleted in Register and were replaced") {
+		t.Fatalf("organizations = %+v, err = %v, log = %q", v, err, log.String())
+	}
+
+	// Given organizations are fetched even when they are deleted.
+	v, err = FindOrganizations(context.Background(), c, deletedRegister(t), OrganizationQuery{OrganizationNumbers: []string{"000000001"}}, &bytes.Buffer{})
+	if err != nil || len(v) != 1 || !v[0].IsDeleted {
+		t.Fatalf("orgno: organizations = %+v, err = %v", v, err)
+	}
+}
+
 func TestOrganizationKQL(t *testing.T) {
 	for _, tt := range []struct {
 		unitTypes []string
@@ -468,10 +578,19 @@ func TestOrganizationQueryKQL(t *testing.T) {
 		// Hovedenheter must have at least one underenhet.
 		{OrganizationQuery{Subunits: true}, `(organisasjonsform.kode:"AS") AND (antallUnderenheter>=1)`},
 		{OrganizationQuery{Subunits: true, MinSubunits: 3, UnitTypes: []string{"enk"}}, `(organisasjonsform.kode:"ENK") AND (antallUnderenheter>=3)`},
+		// The deleted ones are checked in Register among these.
+		{OrganizationQuery{Deleted: true, UnitTypes: []string{"as", "enk"}}, `organisasjonsform.kode:("AS" or "ENK")`},
+		{OrganizationQuery{Deleted: true, Subunits: true}, `organisasjonsform.kode:("BEDR" or "AAFY")`},
 	} {
 		if got := tt.q.KQL(); got != tt.want {
 			t.Errorf("%+v: got %q, want %q", tt.q, got, tt.want)
 		}
+	}
+}
+
+func TestOrganizationQueryTenorDeletedKQL(t *testing.T) {
+	if got := (OrganizationQuery{Deleted: true, Subunits: true}).TenorDeletedKQL(); got != `(organisasjonsform.kode:("BEDR" or "AAFY")) AND (slettetIEnhetsregisteret:true)` {
+		t.Errorf("got %q", got)
 	}
 }
 

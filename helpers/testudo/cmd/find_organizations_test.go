@@ -186,6 +186,12 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		{"negative min subunits", organizationsOptions{count: 1, minSubunits: -1}, false, "--min-subunits cannot be negative"},
 		{"min subunits and orgno", organizationsOptions{minSubunits: 2, organizationNumbers: []string{"313490114"}}, false, "--min-subunits cannot be used with --orgno or --role"},
 		{"min subunits and role", organizationsOptions{count: 1, minSubunits: 2, role: "revisor"}, false, "--min-subunits cannot be used"},
+		{"deleted", organizationsOptions{count: 1, deleted: true, unitTypes: []string{"AS", "ENK"}}, false, ""},
+		{"deleted subunits", organizationsOptions{count: 1, deleted: true, subunits: true}, false, ""},
+		{"deleted subunits and unit type", organizationsOptions{count: 1, deleted: true, subunits: true, unitTypes: []string{"AS"}}, false, "--unit-type cannot be used"},
+		{"deleted and orgno", organizationsOptions{deleted: true, organizationNumbers: []string{"313490114"}}, false, "--deleted cannot be used with --orgno"},
+		{"deleted, person role and min subunits", organizationsOptions{count: 1, deleted: true, personRoles: []string{"styreleder"}, minSubunits: 1}, false, "--deleted cannot be used with --min-subunits or --person-role"},
+		{"deleted and role", organizationsOptions{count: 1, deleted: true, role: "revisor"}, false, "--deleted cannot be used with --role"},
 	}
 	for _, tt := range tests {
 		err := tt.opts.validate(tt.countSet)
@@ -479,6 +485,45 @@ func TestRunOrganizationsOptionalColumns(t *testing.T) {
 	opts.output.columns = "organizationIdentifier,clientSsn"
 	err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts)
 	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "all 2 organizations were left out of the CSV, since they have no value for clientSsn") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestRunOrganizationsDeleted(t *testing.T) {
+	var kql string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql = r.URL.Query().Get("kql")
+		tenortest.Respond(w, 1, tenortest.BrregDoc("000000001", "SLETTET AS", "", ""))
+	})
+	reg := registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		registertest.ReadQuery(t, r)
+		w.Write([]byte(`{"data":[{"partyUuid":"o-1","organizationIdentifier":"000000001","displayName":"SLETTET AS",` +
+			`"isDeleted":true,"deletedAt":"2026-01-27T23:00:00+00:00"}]}`))
+	})
+
+	var out, log bytes.Buffer
+	if err := runOrganizations(context.Background(), c, reg, &out, &log, &organizationsOptions{count: 1, deleted: true, env: "tt02"}); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "000000001\tSLETTET AS\tdeleted 2026-01-27T23:00:00+00:00\n" {
+		t.Errorf("out = %q", out.String())
+	}
+	if !strings.Contains(log.String(), "Fetching 1 organizations that are deleted in Register. Checking those that are deleted in Tenor (") || !strings.Contains(log.String(), kql) {
+		t.Errorf("log = %q", log.String())
+	}
+
+	out.Reset()
+	opts := &organizationsOptions{count: 1, deleted: true, output: outputOptions{format: formatCSV, columns: "organizationIdentifier,isDeleted,deletedAt"}}
+	if err := runOrganizations(context.Background(), c, reg, &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	if want := "organizationIdentifier,isDeleted,deletedAt\n000000001,true,2026-01-27T23:00:00+00:00\n"; out.String() != want {
+		t.Errorf("csv = %q", out.String())
+	}
+
+	// Nothing deleted in Register.
+	err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, &organizationsOptions{count: 1, deleted: true, env: "at23"})
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "none of the organizations from Tenor are deleted in Register for at23") {
 		t.Errorf("err = %v", err)
 	}
 }

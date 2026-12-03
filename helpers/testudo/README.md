@@ -136,7 +136,9 @@ variables.
 2. It looks the hits up in Register for `--env`, 100 at a time, together with
    the person and the hovedenhet of each organization.
 3. Hits that do not exist in Register, or whose person or hovedenhet does not,
-   are replaced with new hits from Tenor, for up to five rounds.
+   are replaced with new hits from Tenor, for up to five rounds. So are
+   organizations that are deleted in Register, unless you ask for
+   [deleted organizations](#deleted-organizations) or give `--orgno`.
 4. It prints the result. Logs and warnings go to stderr and the data goes to
    stdout, so the output can be piped or written with `--out`.
 
@@ -212,11 +214,14 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 | `--subunits` | | Finds underenheter (`BEDR` and `AAFY`) instead, one per hovedenhet. The person is the hovedenhet's, since underenheter have no persons of their own. |
 | `--min-subunits` | | Only organizations with at least this many underenheter. With `--subunits`, it applies to the hovedenheter. |
 | `--orgno` | | Comma-separated organization numbers to fetch instead of searching. |
+| `--deleted` | | Finds organizations that are deleted in Register, see [Deleted organizations](#deleted-organizations). With `--subunits`, deleted underenheter. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
 
 `--unit-type`, `--orgno` and `--role` cannot be combined. `--subunits` and
 `--min-subunits` do not work with `--orgno` or `--role`, and `--count` does not
 work with `--orgno`. `--subunits` does not work with `--unit-type ADOS`.
+`--deleted` does not work with `--orgno`, `--role`, `--person-role` or
+`--min-subunits`, and `--deleted --subunits` does not work with `--unit-type`.
 
 ### ADOS units
 
@@ -229,6 +234,37 @@ organization its parent, as for `BEDR` and `AAFY`, when the feature flag
 `ADOS` unit as an underenhet: the person and the `hovedenhet…` columns are from
 the organization in the `ADOS` role. This also applies to `--orgno`.
 
+### Deleted organizations
+
+`--deleted` finds organizations with the unit types in `--unit-type` (`AS` by
+default) that are deleted in Register for `--env` (`isDeleted`).
+`--deleted --subunits` finds deleted underenheter (`BEDR` and `AAFY`) of any
+hovedenhet; the `hovedenhet…` columns have the hovedenhet when Tenor and
+Register have it.
+
+```bash
+testudo find organizations --deleted --count 5 --env tt02 --format csv \
+  --columns organizationIdentifier,partyUuid,unitType,deletedAt
+```
+
+Tenor and Register do not agree on which organizations are deleted. Tenor
+follows Brønnøysundregistrene's test environment, and most organizations that
+are deleted in Register are active there. Register decides, so testudo checks
+two kinds of organizations from Tenor in Register: all that are deleted in
+Tenor (`slettetIEnhetsregisteret`), and a random sample of up to 1000 per
+round for up to five rounds. That takes some 20 seconds, and there are few:
+
+- In December 2026 a run in `tt02` found 9 deleted `AS` and 2 deleted
+  underenheter. In `at22` a run found no deleted `ENK`, although `at22` has
+  some, so a run may miss them. `at23` had none.
+- Organizations that are deleted in Tenor have no roles there, so they have no
+  person, and a CSV row that asks for the person is left out. Organizations
+  that are only deleted in Register have their leader.
+
+Searches without `--deleted` leave out organizations that are deleted in
+Register. `--orgno` fetches the organizations whether they are deleted or
+not; check `isDeleted`.
+
 **CSV columns:**
 
 | Column | Description |
@@ -237,6 +273,7 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 | `displayName` | Name. |
 | `partyId`, `partyUuid` | The organization's party id and party uuid. |
 | `unitType` | Organisasjonsform, for example `AS` or `BEDR`. |
+| `isDeleted`, `deletedAt` | Whether the organization is deleted in Register, and when. |
 | `type` | The tilrettelegger role with `--role`, for example `regnskapsfoerer`. |
 | `personRole` | The person's role, for example `daglig-leder`, `innehaver`, `styreleder` or `bostyrer`. With several roles in `--person-role` it has them all, for example `"daglig-leder,styreleder"`, quoted since it has a comma. |
 | `ssn` | The person's fødselsnummer. |
@@ -249,14 +286,14 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 
 The columns that only some organizations have values for are left empty
-when an organization has none: `type`, the `hovedenhet…` columns and the
-client's own columns. See [Output](#output) for the others.
+when an organization has none: `type`, `deletedAt`, the `hovedenhet…`
+columns and the client's own columns. See [Output](#output) for the others.
 
 ## Output
 
 | Flag | Description |
 | --- | --- |
-| `--format text` | Default. One line per party, tab-separated: the fødselsnummer (and name with `--name`) for persons, and organization number, name and the person's fødselsnummer for organizations. |
+| `--format text` | Default. One line per party, tab-separated: the fødselsnummer (and name with `--name`) for persons, and organization number, name and the person's fødselsnummer for organizations. A deleted organization also has `deleted` and when. |
 | `--format csv` | A header row and one row per party. Choose and order the columns with `--columns`. |
 | `--format json`, `--json` | Everything: the party from Register, and the kildedata from Tenor. Useful for finding out what a party looks like, not for test data. |
 | `--columns a,b,c` | The CSV columns, in that order. Only with `--format csv`. |
@@ -279,7 +316,7 @@ an endpoint, and its flags are query parameters with the same names:
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
 | `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `name`, `json`, `env`, `format`, `columns` |
-| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `json`, `env`, `format`, `columns` |
+| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `deleted`, `json`, `env`, `format`, `columns` |
 
 ```bash
 testudo serve                  # listens on localhost:8080
@@ -292,6 +329,7 @@ curl "localhost:8080/find/persons?env=at23&count=20&columns=personIdentifier,use
 curl "localhost:8080/find/organizations?env=at23&count=10&unit-type=ENK&columns=organizationIdentifier,ssn,userId"
 curl "localhost:8080/find/organizations?env=at23&count=5&subunits&columns=organizationIdentifier,hovedenhetOrganizationIdentifier"
 curl "localhost:8080/find/organizations?env=at23&count=5&person-role=daglig-leder,styreleder&columns=organizationIdentifier,personRole,ssn"
+curl "localhost:8080/find/organizations?env=tt02&count=5&deleted&columns=organizationIdentifier,partyUuid,deletedAt"
 ```
 
 The parameters work as the flags do, with these differences:
@@ -467,6 +505,17 @@ testudo find organizations --count 10 --env at22 --unit-type ADOS --format csv \
 ```bash
 testudo find organizations --count 10 --env at23 --min-subunits 3 --format csv \
   --columns organizationIdentifier,partyUuid,ssn
+```
+
+**Deleted organizations and underenheter.** For tests of what happens with a
+party that no longer exists. `tt02` has the most, see
+[Deleted organizations](#deleted-organizations):
+
+```bash
+testudo find organizations --deleted --count 5 --env tt02 --format csv \
+  --columns organizationIdentifier,partyUuid,unitType,deletedAt
+testudo find organizations --deleted --subunits --count 5 --env tt02 --format csv \
+  --columns organizationIdentifier,partyUuid,unitType,deletedAt
 ```
 
 **Known organizations.** When a test needs a given organization, or to check
