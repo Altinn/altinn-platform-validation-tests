@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -233,5 +234,46 @@ func TestServeOnlyGet(t *testing.T) {
 	}
 	if rec := get(s, "/find/everything"); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown path: status = %d", rec.Code)
+	}
+}
+
+func TestServeWebPage(t *testing.T) {
+	s := testServer(nil, nil)
+
+	rec := get(s, "/")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") ||
+		!strings.Contains(rec.Body.String(), `<script type="module" src="app.js">`) {
+		t.Fatalf("/: status = %d, content type = %q, body = %.200s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+	for _, target := range []string{"/app.js", "/style.css"} {
+		if rec := get(s, target); rec.Code != http.StatusOK {
+			t.Errorf("%s: status = %d", target, rec.Code)
+		}
+	}
+}
+
+func TestServeOptions(t *testing.T) {
+	rec := get(testServer(nil, nil), "/options")
+	var options formOptions
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" ||
+		json.Unmarshal(rec.Body.Bytes(), &options) != nil {
+		t.Fatalf("status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+
+	// The page offers what the endpoints accept, and checks the default
+	// columns.
+	if !slices.Contains(options.Environments, options.DefaultEnv) {
+		t.Errorf("defaultEnv %q is not in environments %v", options.DefaultEnv, options.Environments)
+	}
+	if !slices.Equal(options.Persons.Columns, columnNames(personColumns)) ||
+		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) {
+		t.Errorf("persons = %+v", options.Persons)
+	}
+	org := options.Organizations
+	if !slices.Equal(org.Columns, columnNames(organizationColumns)) ||
+		!slices.Equal(org.DefaultColumns, defaultOrganizationColumns) ||
+		!slices.Contains(org.UnitTypes, "ENK") || !slices.Contains(org.PersonRoles, "styreleder") ||
+		!slices.Equal(org.Roles, []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) {
+		t.Errorf("organizations = %+v", org)
 	}
 }

@@ -27,9 +27,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/web"
 )
 
 func newServeCmd() *cobra.Command {
@@ -38,10 +41,12 @@ func newServeCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the find commands as an HTTP API",
-		Long: `Serve the find commands as an HTTP API:
+		Long: `Serve the find commands as an HTTP API, with a web page for them:
 
+  GET /                      the web page, a form for the two endpoints
   GET /find/persons          same as testudo find persons
   GET /find/organizations    same as testudo find organizations
+  GET /options               the environments, columns and lists the page offers
 
 The query parameters are the flags of the command, with the same names and
 values, e.g. ?env=at23&count=5&unit-type=ENK. Lists can be comma-separated or
@@ -90,12 +95,79 @@ type server struct {
 	registers map[string]*register.Client
 }
 
-// handler routes the endpoints to their handlers.
+// handler routes the endpoints to their handlers. Everything else is the web
+// page, which calls the endpoints from the browser.
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /find/persons", s.findPersons)
 	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
+	mux.HandleFunc("GET /options", s.options)
+	mux.Handle("GET /", http.FileServerFS(web.Files))
 	return mux
+}
+
+// formOptions are the choices the web page offers, so the lists are not
+// repeated in JavaScript.
+type formOptions struct {
+	Environments  []string            `json:"environments"`
+	DefaultEnv    string              `json:"defaultEnv"`
+	Persons       commandOptions      `json:"persons"`
+	Organizations organizationOptions `json:"organizations"`
+}
+
+// commandOptions are the CSV columns of a find command.
+type commandOptions struct {
+	Columns        []string `json:"columns"`
+	DefaultColumns []string `json:"defaultColumns"`
+}
+
+// organizationOptions are the choices for testudo find organizations.
+type organizationOptions struct {
+	commandOptions
+	UnitTypes   []string `json:"unitTypes"`
+	PersonRoles []string `json:"personRoles"`
+	Roles       []string `json:"roles"`
+}
+
+// options is GET /options: the environments, columns and lists the web page
+// builds its form from.
+func (s *server) options(w http.ResponseWriter, r *http.Request) {
+	personRoles := make([]string, len(parties.PersonRoles))
+	for i, role := range parties.PersonRoles {
+		personRoles[i] = role.Name
+	}
+	roles := make([]string, len(parties.Roles))
+	for i, role := range parties.Roles {
+		roles[i] = role.Name
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(formOptions{
+		Environments: config.Environments,
+		DefaultEnv:   defaultEnv,
+		Persons: commandOptions{
+			Columns:        columnNames(personColumns),
+			DefaultColumns: defaultPersonColumns,
+		},
+		Organizations: organizationOptions{
+			commandOptions: commandOptions{
+				Columns:        columnNames(organizationColumns),
+				DefaultColumns: defaultOrganizationColumns,
+			},
+			UnitTypes:   parties.UnitTypes,
+			PersonRoles: personRoles,
+			Roles:       roles,
+		},
+	})
+}
+
+// columnNames are the names of columns, in order.
+func columnNames[T any](columns []column[T]) []string {
+	names := make([]string, len(columns))
+	for i, c := range columns {
+		names[i] = c.name
+	}
+	return names
 }
 
 // listen serves on addr until ctx is done or the process gets Ctrl+C.
@@ -115,7 +187,7 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons and GET /find/organizations\n", addr)
+	fmt.Fprintf(s.log, "Listening on %s: the web page at /, GET /find/persons and GET /find/organizations\n", addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

@@ -313,6 +313,17 @@ parameter has the same name without the dashes.
 The server uses the configuration in [Configuration](#configuration), and logs
 each request and what it fetched to stderr. Stop it with Ctrl+C.
 
+### Web page
+
+`http://localhost:8080/` is a web page for the two endpoints: a form for the
+parameters, the result as a table (or JSON), Copy and Download buttons, and the
+`testudo find` command that does the same. It is plain HTML, JavaScript and CSS
+in [web/](web/), with Bootstrap from a CDN, and has no build step: the files
+are embedded in the binary as they are. It builds its form from
+`GET /options`, which gives the environments, the columns of each command and
+the lists for `unit-type`, `person-role` and `role`, so the page offers what
+the endpoints accept without repeating the lists.
+
 > [!NOTE]
 > The server answers anyone who can reach it, with your keys. Keep the default
 > `localhost` unless the network around it is closed.
