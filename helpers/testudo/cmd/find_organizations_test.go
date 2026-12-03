@@ -456,3 +456,29 @@ func TestRunOrganizationsRoleCSVAndJSON(t *testing.T) {
 		t.Errorf("klienter should not be present: %v", rows[0])
 	}
 }
+
+// Columns for a relation an organization may not have are left empty instead
+// of leaving out the row: hovedenheter have no hovedenhet.
+func TestRunOrganizationsOptionalColumns(t *testing.T) {
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write(tenortest.BrregResponse(t, 2, 1, 1, 3))
+	})
+	var out, log bytes.Buffer
+	opts := &organizationsOptions{count: 2, output: outputOptions{format: formatCSV, columns: "organizationIdentifier,hovedenhetOrganizationIdentifier,clientOrganizationIdentifier"}}
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	want := "organizationIdentifier,hovedenhetOrganizationIdentifier,clientOrganizationIdentifier\n000000001,,\n000000002,,\n"
+	if out.String() != want || !strings.Contains(log.String(), "-> 2 organizations") {
+		t.Errorf("csv = %q, log = %q", out.String(), log.String())
+	}
+
+	// A column that is not optional still leaves out the row, and when every
+	// row is left out it is an error.
+	out.Reset()
+	opts.output.columns = "organizationIdentifier,clientSsn"
+	err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts)
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "all 2 organizations were left out of the CSV, since they have no value for clientSsn") {
+		t.Errorf("err = %v", err)
+	}
+}
