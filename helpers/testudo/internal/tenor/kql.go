@@ -231,6 +231,7 @@ const (
 // included; the fields can have more.
 const (
 	PersonstatusBosatt = "bosatt"
+	PersonstatusDoed   = "doed"
 
 	AdresseBeskyttelseFortrolig        = "fortrolig"
 	AdresseBeskyttelseStrengtFortrolig = "strengtFortrolig"
