@@ -1,4 +1,4 @@
-// Typene følger swaggeren til Altinn.AccessManagement.UI, som K6/clients/access-management-bff
+// Typene følger swaggeren til Altinn.AMUI, som K6/clients/access-management-bff
 // er generert fra. Swaggeren har ingen operationId, så navnene er actionene i controllerne.
 
 export type RevokeRightHolderQuery = {

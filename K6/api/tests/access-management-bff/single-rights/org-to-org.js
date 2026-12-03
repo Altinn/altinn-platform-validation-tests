@@ -220,7 +220,6 @@ export default function (segmentedData) {
         CreateRightHolder(
             connectionsApiClient,
             from.orgUuid,
-            null,
             new CreateRightHolderQueryBuilder()
                 .withRightholderPartyUuid(to.orgUuid)
                 .build(),

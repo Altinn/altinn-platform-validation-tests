@@ -27,8 +27,8 @@ export function DeleteInstanceDelegation(
     let revoked = false;
 
     const succeed = check(res, {
-        "DeleteInstanceDelegation - status code is 200": (r) =>
-            r.status === 200,
+        "DeleteInstanceDelegation - status code is 204": (r) =>
+            r.status === 204,
     });
 
     if (!succeed) {

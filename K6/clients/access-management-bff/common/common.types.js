@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Models shared by the Access Management BFF clients
 //
-// Generated from the Altinn.AccessManagement.UI swagger document. The models
+// Generated from the Altinn.AMUI swagger document. The models
 // live here instead of next to each client because most of them are used by
 // more than one of them.
 // -----------------------------------------------------------------------------
