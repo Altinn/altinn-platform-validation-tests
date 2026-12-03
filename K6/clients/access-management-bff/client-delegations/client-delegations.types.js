@@ -59,7 +59,17 @@
  * @typedef {object} CreateAgentQuery
  * @property {string} [party] Party UUID of the party the request is made on
  * behalf of.
- * @property {string} [to] Party UUID of the person to add as agent.
+ * @property {string} [to] Party UUID of the party to add as agent.
+ */
+
+/**
+ * Query parameters for {@link CreatePersonAgent}.
+ *
+ * Use {@link CreatePersonAgentQueryBuilder} to construct this object.
+ *
+ * @typedef {object} CreatePersonAgentQuery
+ * @property {string} [party] Party UUID of the party the request is made on
+ * behalf of.
  */
 
 /**
@@ -178,6 +188,7 @@
 export const CreateAgentAccessPackagesQuery = undefined;
 export const CreateAgentQuery = undefined;
 export const CreateAgentResourcesQuery = undefined;
+export const CreatePersonAgentQuery = undefined;
 export const DeleteAgentAccessPackagesQuery = undefined;
 export const DeleteAgentQuery = undefined;
 export const DeleteAgentResourcesQuery = undefined;
