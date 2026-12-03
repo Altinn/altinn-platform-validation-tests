@@ -16,7 +16,7 @@ func execute(args ...string) (string, error) {
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetArgs(args)
-	err := root.Execute()
+	err := run(root)
 	return out.String(), err
 }
 
@@ -67,5 +67,26 @@ func TestHelpHasNoShorthand(t *testing.T) {
 		if strings.Contains(out, short) {
 			t.Errorf("help lists the shorthand %q:\n%s", short, out)
 		}
+	}
+}
+
+// The usage is printed for flags cobra cannot parse, and not for other
+// errors, where it would hide the error.
+func TestUsageOnlyForFlagErrors(t *testing.T) {
+	out, err := execute("find", "persons", "--cuont", "2")
+	if err == nil || !strings.Contains(out, "unknown flag: --cuont") || !strings.Contains(out, "Usage:") {
+		t.Errorf("unknown flag: err = %v, out = %q", err, out)
+	}
+
+	out, err = execute("find", "persons", "--count", "0")
+	if err == nil || strings.Contains(out, "Usage:") || !strings.Contains(out, "Run 'testudo find persons --help' for the flags.") {
+		t.Errorf("invalid flag value: err = %v, out = %q", err, out)
+	}
+
+	// An environment that is not in the config file is not about the flags'
+	// syntax, but still invalid input.
+	out, err = execute("find", "persons", "--env", "prod", "--config", t.TempDir()+"/missing.yaml")
+	if err == nil || strings.Contains(out, "Usage:") {
+		t.Errorf("other error: err = %v, out = %q", err, out)
 	}
 }

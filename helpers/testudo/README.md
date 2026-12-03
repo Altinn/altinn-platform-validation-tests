@@ -143,6 +143,9 @@ variables.
 If it cannot find as many as you asked for, it says so with a warning and
 prints the ones it found.
 
+Only errors in the flags themselves, such as an unknown flag, print the
+usage. For other errors, `--help` shows the flags.
+
 `--env` defaults to `at23`. Always set it when you make test data, since
 the identifiers differ between environments.
 

@@ -4,18 +4,46 @@
 package cmd
 
 import (
+	"errors"
+	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 )
 
 // Execute runs testudo. It is called from main.
 func Execute() {
-	if err := newRootCmd().Execute(); err != nil {
+	if err := run(newRootCmd()); err != nil {
 		os.Exit(1)
 	}
+}
+
+// flagError is a flag that cobra could not parse, e.g. an unknown flag or a
+// value of the wrong type.
+type flagError struct{ err error }
+
+func (e flagError) Error() string { return e.err.Error() }
+func (e flagError) Unwrap() error { return e.err }
+
+// run runs the root command. Cobra prints the error. The usage is only printed
+// for a flag cobra could not parse, so it does not hide other errors, e.g.
+// that nothing was found. Other invalid input gets a hint about --help.
+func run(root *cobra.Command) error {
+	cmd, err := root.ExecuteC()
+	if err == nil {
+		return nil
+	}
+	var fe flagError
+	switch {
+	case errors.As(err, &fe):
+		fmt.Fprint(cmd.ErrOrStderr(), cmd.UsageString())
+	case errors.Is(err, errs.Invalid):
+		fmt.Fprintf(cmd.ErrOrStderr(), "Run '%s --help' for the flags.\n", cmd.CommandPath())
+	}
+	return err
 }
 
 func newRootCmd() *cobra.Command {
@@ -35,6 +63,11 @@ Flags are always written with two dashes, e.g. --count and --help.`,
 			return config.Load(configFile)
 		},
 	}
+	// run prints the usage when it helps.
+	root.SilenceUsage = true
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return flagError{err}
+	})
 	root.PersistentFlags().StringVar(&configFile, "config", "", "config file (default is $HOME/.testudo.yaml)")
 	// Declared here so cobra does not add its own help flag with the -h
 	// shorthand. testudo has no single-dash flags.
