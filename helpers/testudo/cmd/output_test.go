@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -71,15 +72,37 @@ func TestWriteCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	skipped, err := writeCSV(&buf, []testRow{{"1", "x"}, {"2", ""}, {"with,comma", "y"}}, columns)
+	res, err := writeCSV(&buf, []testRow{{"1", "x"}, {"2", ""}, {"with,comma", "y"}}, columns)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if skipped != 1 {
-		t.Errorf("skipped = %d", skipped)
+	if res.written != 2 || res.skipped != 1 || fmt.Sprint(res.emptyColumns) != "[b]" {
+		t.Errorf("result = %+v", res)
 	}
 	if buf.String() != "b,a\nx,1\ny,\"with,comma\"\n" {
 		t.Errorf("csv = %q", buf.String())
+	}
+
+	// An optional column can be empty.
+	optional := []column[testRow]{columns[0], {name: "a", value: func(r testRow) string { return "" }, optional: true}}
+	buf.Reset()
+	if res, err = writeCSV(&buf, []testRow{{"1", "x"}}, optional); err != nil || res.written != 1 || buf.String() != "b,a\nx,\n" {
+		t.Errorf("optional: result = %+v, err = %v, csv = %q", res, err, buf.String())
+	}
+}
+
+func TestReportCSV(t *testing.T) {
+	var log bytes.Buffer
+	if err := reportCSV(&log, csvResult{written: 3}, "persons"); err != nil || log.Len() != 0 {
+		t.Errorf("none left out: err = %v, log = %q", err, log.String())
+	}
+	if err := reportCSV(&log, csvResult{written: 2, skipped: 1, emptyColumns: []string{"userId"}}, "persons"); err != nil ||
+		log.String() != "Warning: left out 1 of 3 persons, since they have no value for userId.\n" {
+		t.Errorf("some left out: err = %v, log = %q", err, log.String())
+	}
+	err := reportCSV(&log, csvResult{skipped: 150, emptyColumns: []string{"ssn", "userId"}}, "organizations")
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "all 150 organizations were left out of the CSV, since they have no value for ssn, userId") {
+		t.Errorf("all left out: err = %v", err)
 	}
 }
 
