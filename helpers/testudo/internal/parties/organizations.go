@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"strconv"
@@ -117,6 +118,13 @@ type Organization struct {
 	// ClientPerson is the client's leader in Register, or nil when the client
 	// has none, or the leader does not exist in Register.
 	ClientPerson *register.Party `json:"clientPerson,omitempty"`
+	// SubunitCount is the number of underenheter in Tenor: BEDR and AAFY, and
+	// ADOS units, which Access Management also treats as underenheter. It is
+	// set with OrganizationQuery.SubunitCounts, for organizations that are not
+	// underenheter themselves.
+	SubunitCount *int `json:"subunitCount,omitempty"`
+	// AdosSubunitCount is the number of ADOS units among SubunitCount.
+	AdosSubunitCount *int `json:"adosSubunitCount,omitempty"`
 }
 
 // organizationCandidate is an organization from Tenor that has not been
@@ -139,6 +147,10 @@ type organizationCandidate struct {
 	clientPerson     string
 	clientPersonRole string
 	kildedata        json.RawMessage
+	// unitType is the organisasjonsform in Tenor, e.g. AS or KOMM.
+	unitType string
+	// subunits is the number of underenheter (BEDR and AAFY) in Tenor.
+	subunits int
 }
 
 // OrganizationQuery is which organizations FindOrganizations fetches. Only
@@ -167,6 +179,15 @@ type OrganizationQuery struct {
 	// where one person has all of them are fetched, and Person is that
 	// person. Empty gives the leader.
 	PersonRoles []string
+	// SubunitCounts sets Organization.SubunitCount and AdosSubunitCount. It
+	// fetches all ADOS units from Tenor, since Tenor cannot search for the
+	// ADOS units of an organization.
+	SubunitCounts bool
+	// WithAdosSubunits fetches only organizations that have ADOS units. With
+	// MinSubunits, the ADOS units count as underenheter. Without UnitTypes,
+	// organizations of any unit type are fetched, since most are KOMM, FYLK or
+	// STAT. It cannot be used with OrganizationNumbers, Role or Subunits.
+	WithAdosSubunits bool
 	// Env is the environment in Register.
 	Env string
 }
@@ -194,11 +215,22 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 		}
 	}
 
+	if q.WithAdosSubunits && (len(q.OrganizationNumbers) > 0 || q.Role != "" || q.Subunits) {
+		return nil, fmt.Errorf("%w: organizations with ADOS units cannot be fetched with organization numbers, a role or underenheter", errs.Invalid)
+	}
+	var adosUnits map[string]int
+	if q.SubunitCounts || q.WithAdosSubunits {
+		var err error
+		if adosUnits, err = adosUnitsPerOrganization(ctx, c); err != nil {
+			return nil, err
+		}
+	}
+
 	seen := map[string]bool{}
 	organizations := make([]Organization, 0, q.Count)
 	notInRegister := 0
 	for round := 0; round < maxRegisterRounds && len(organizations) < q.Count; round++ {
-		candidates, err := fetchForQuery(ctx, c, q, personRoles, q.Count-len(organizations))
+		candidates, err := fetchForQuery(ctx, c, q, personRoles, q.Count-len(organizations), adosUnits)
 		if err != nil {
 			return nil, err
 		}
@@ -261,7 +293,7 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 				notInRegister++
 				continue
 			}
-			organizations = append(organizations, Organization{
+			o := Organization{
 				Role:             k.role,
 				Kildedata:        k.kildedata,
 				Party:            party,
@@ -271,7 +303,12 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 				Client:           client,
 				ClientPersonRole: clientPersonRole,
 				ClientPerson:     clientPerson,
-			})
+			}
+			if q.SubunitCounts && k.hovedenhet == "" {
+				ados := adosUnits[k.organizationIdentifier]
+				o.SubunitCount, o.AdosSubunitCount = tenor.Ptr(k.subunits+ados), tenor.Ptr(ados)
+			}
+			organizations = append(organizations, o)
 			if len(organizations) == q.Count {
 				break
 			}
@@ -288,8 +325,12 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 // unit types. Only organizations with a person who has all the personRoles,
 // or with a leader when there are none, are kept. Nothing has been looked up
 // in Register yet.
-func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, personRoles []PersonRole, count int) ([]organizationCandidate, error) {
+// adosUnits is the number of ADOS units per organization, which is only
+// needed with q.WithAdosSubunits.
+func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, personRoles []PersonRole, count int, adosUnits map[string]int) ([]organizationCandidate, error) {
 	switch {
+	case q.WithAdosSubunits:
+		return fetchWithAdosUnits(ctx, c, q, personRoles, adosUnits)
 	case len(q.OrganizationNumbers) > 0:
 		candidates, err := fetchGivenOrganizations(ctx, c, q.OrganizationNumbers, personRoles)
 		if err != nil {
@@ -324,6 +365,78 @@ func (q OrganizationQuery) KQL() string {
 	}
 	atLeast := strconv.Itoa(max(1, q.MinSubunits))
 	return tenor.And(OrganizationKQL(q.UnitTypes), tenor.Compare("antallUnderenheter", tenor.GreaterOrEqual, atLeast))
+}
+
+// adosExtractLimit is the most ADOS units adosUnitsPerOrganization fetches:
+// the most identifiers Tenor gives in one extraction. Tenor had 389 in
+// December 2026.
+const adosExtractLimit = 1000
+
+// adosUnitsPerOrganization counts the ADOS units in Tenor per organization
+// they belong to: the organization in their role ADOS. Tenor cannot search
+// on that role, so all ADOS units are fetched: their organization numbers in
+// one extraction, and then their documents.
+func adosUnitsPerOrganization(ctx context.Context, c *tenor.Client) (map[string]int, error) {
+	res, err := c.Extract(ctx, tenor.SourceBrreg, tenor.ExtractParams{
+		KQL:    OrganizationKQL([]string{"ADOS"}),
+		Antall: tenor.Ptr[int32](adosExtractLimit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	var organizationNumbers []string
+	for _, d := range res.DokumentListe {
+		if md, err := tenor.ReadMetadata(d); err == nil && organizationNumberRe.MatchString(md.ID) {
+			organizationNumbers = append(organizationNumbers, md.ID)
+		}
+	}
+	if res.Treff > int64(len(organizationNumbers)) {
+		return nil, fmt.Errorf("%w: Tenor has %d ADOS units, but gave %d", errs.InvalidResponse, res.Treff, len(organizationNumbers))
+	}
+	documents, err := fetchByOrganizationNumber(ctx, c, organizationNumbers)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	for _, md := range documents {
+		// toOrganizationCandidate gives an ADOS unit its organization as the
+		// hovedenhet.
+		if k, ok := toOrganizationCandidate(md, nil); ok && k.hovedenhet != "" {
+			counts[k.hovedenhet]++
+		}
+	}
+	return counts, nil
+}
+
+// fetchWithAdosUnits fetches the organizations that have ADOS units, in
+// random order. They must have the unit types in q.UnitTypes, if any, at
+// least q.MinSubunits underenheter, ADOS units included, and a person who
+// has all the personRoles, or a leader. adosUnits is the number of ADOS units
+// per organization.
+func fetchWithAdosUnits(ctx context.Context, c *tenor.Client, q OrganizationQuery, personRoles []PersonRole, adosUnits map[string]int) ([]organizationCandidate, error) {
+	organizationNumbers := make([]string, 0, len(adosUnits))
+	for n := range adosUnits {
+		organizationNumbers = append(organizationNumbers, n)
+	}
+	documents, err := fetchByOrganizationNumber(ctx, c, organizationNumbers)
+	if err != nil {
+		return nil, err
+	}
+	unitTypes := make([]string, len(q.UnitTypes))
+	for i, t := range q.UnitTypes {
+		unitTypes[i] = strings.ToUpper(t)
+	}
+	var candidates []organizationCandidate
+	for _, md := range documents {
+		k, ok := toOrganizationCandidate(md, personRoles)
+		if !ok || k.person == "" || k.subunits+adosUnits[k.organizationIdentifier] < q.MinSubunits ||
+			(len(unitTypes) > 0 && !slices.Contains(unitTypes, k.unitType)) {
+			continue
+		}
+		candidates = append(candidates, k)
+	}
+	rand.Shuffle(len(candidates), func(i, j int) { candidates[i], candidates[j] = candidates[j], candidates[i] })
+	return candidates, nil
 }
 
 // underenheterPerSearch is how many hovedenheter the underenheter are fetched
@@ -623,7 +736,7 @@ func toOrganizationCandidate(md tenor.Metadata, personRoles []PersonRole) (organ
 	}
 
 	unitType := kildedata.Organisasjonsform.Kode
-	k := organizationCandidate{organizationIdentifier: organizationNumber}
+	k := organizationCandidate{organizationIdentifier: organizationNumber, unitType: unitType, subunits: md.AntallUnderenheter}
 	if slices.Contains(underenhetUnitTypes, unitType) {
 		k.hovedenhet = organizationWithRole(kildedata.Rollegrupper, unitType)
 		if k.hovedenhet == "" && organizationNumberRe.MatchString(kildedata.Underenhet.Hovedenhet) {

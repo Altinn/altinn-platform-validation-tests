@@ -210,13 +210,16 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 | `--person-role` | the leader | The person has this role in Enhetsregisteret instead, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 22: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. |
 | `--role` | | Finds tilretteleggere instead: organizations that are `revisor`, `regnskapsfoerer` or `forretningsfoerer` for at least one client. The `client…` columns describe the client it was found through. |
 | `--subunits` | | Finds underenheter (`BEDR` and `AAFY`) instead, one per hovedenhet. The person is the hovedenhet's, since underenheter have no persons of their own. |
-| `--min-subunits` | | Only organizations with at least this many underenheter. With `--subunits`, it applies to the hovedenheter. |
+| `--min-subunits` | | Only organizations with at least this many underenheter. With `--subunits`, it applies to the hovedenheter. With `--with-ados-subunits`, ADOS units count too. |
+| `--with-ados-subunits` | | Only organizations that have `ADOS` units, of any unit type unless `--unit-type` is given, see [Underenheter and ADOS units](#underenheter-and-ados-units). |
 | `--orgno` | | Comma-separated organization numbers to fetch instead of searching. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
 
 `--unit-type`, `--orgno` and `--role` cannot be combined. `--subunits` and
 `--min-subunits` do not work with `--orgno` or `--role`, and `--count` does not
 work with `--orgno`. `--subunits` does not work with `--unit-type ADOS`.
+`--with-ados-subunits` does not work with `--orgno`, `--role`, `--subunits` or
+`--unit-type ADOS`.
 
 ### ADOS units
 
@@ -229,6 +232,27 @@ organization its parent, as for `BEDR` and `AAFY`, when the feature flag
 `ADOS` unit as an underenhet: the person and the `hovedenhet…` columns are from
 the organization in the `ADOS` role. This also applies to `--orgno`.
 
+### Underenheter and ADOS units
+
+The columns `subunitCount` and `adosSubunitCount` count an organization's
+underenheter in Tenor: `subunitCount` has `BEDR`, `AAFY` and `ADOS` units, and
+`adosSubunitCount` the `ADOS` units among them. They are empty for
+underenheter.
+
+`--with-ados-subunits` finds organizations that have `ADOS` units. Most of them
+are `KOMM`, so without `--unit-type` it takes any unit type. With
+`--min-subunits` the `ADOS` units count as underenheter, so this finds
+organizations with many underenheter, `ADOS` units included:
+
+```bash
+testudo find organizations --with-ados-subunits --min-subunits 10 --count 5 --env at22 \
+  --format csv --columns organizationIdentifier,unitType,subunitCount,adosSubunitCount,ssn
+```
+
+Tenor cannot search for the `ADOS` units of an organization, so testudo
+fetches all `ADOS` units in Tenor (389 in December 2026) to count them. It
+only does that for `--with-ados-subunits` and for the two columns.
+
 **CSV columns:**
 
 | Column | Description |
@@ -237,6 +261,7 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 | `displayName` | Name. |
 | `partyId`, `partyUuid` | The organization's party id and party uuid. |
 | `unitType` | Organisasjonsform, for example `AS` or `BEDR`. |
+| `subunitCount`, `adosSubunitCount` | The number of underenheter in Tenor, `ADOS` units included, and the number of `ADOS` units, see [Underenheter and ADOS units](#underenheter-and-ados-units). Empty for underenheter. |
 | `type` | The tilrettelegger role with `--role`, for example `regnskapsfoerer`. |
 | `personRole` | The person's role, for example `daglig-leder`, `innehaver`, `styreleder` or `bostyrer`. With several roles in `--person-role` it has them all, for example `"daglig-leder,styreleder"`, quoted since it has a comma. |
 | `ssn` | The person's fødselsnummer. |
@@ -248,6 +273,10 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 
 The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 
+The columns that only some organizations have values for are left empty
+when an organization has none: `type`, `subunitCount`, `adosSubunitCount`, the
+`hovedenhet…` columns and the client's own columns. See [Output](#output) for the others.
+
 ## Output
 
 | Flag | Description |
@@ -258,10 +287,12 @@ The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 | `--columns a,b,c` | The CSV columns, in that order. Only with `--format csv`. |
 | `--out <file>` | Writes to the file instead of stdout. The file is only written when everything went well. Missing folders are created. |
 
-A CSV row is left out when one of its columns has no value, for example a
-person without a user, or a `hovedenhet…` column for an organization that is
-not an underenhet. testudo says how many rows it skipped. Ask for a few more
-rows than you need if the count matters.
+A CSV row is left out when one of its columns has no value, for example
+`userId` for a person without a user, since the tests need complete rows.
+Columns that only some parties have a value for, such as the `hovedenhet…`
+columns, are left empty instead. testudo warns how many rows it left out, and
+for which columns. When it leaves out every row, it fails instead of writing
+an empty file. Ask for a few more rows than you need if the count matters.
 
 ## API
 
@@ -273,7 +304,7 @@ an endpoint, and its flags are query parameters with the same names:
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
 | `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `name`, `json`, `env`, `format`, `columns` |
-| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `json`, `env`, `format`, `columns` |
+| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `with-ados-subunits`, `json`, `env`, `format`, `columns` |
 
 ```bash
 testudo serve                  # listens on localhost:8080
@@ -461,6 +492,14 @@ testudo find organizations --count 10 --env at22 --unit-type ADOS --format csv \
 ```bash
 testudo find organizations --count 10 --env at23 --min-subunits 3 --format csv \
   --columns organizationIdentifier,partyUuid,ssn
+```
+
+**Many underenheter, ADOS units included.** For example a kommune whose
+actor list has both `BEDR` and `ADOS` units, with the counts and the leader:
+
+```bash
+testudo find organizations --with-ados-subunits --min-subunits 10 --count 5 --env at22 \
+  --format csv --columns organizationIdentifier,partyUuid,subunitCount,adosSubunitCount,ssn
 ```
 
 **Known organizations.** When a test needs a given organization, or to check
