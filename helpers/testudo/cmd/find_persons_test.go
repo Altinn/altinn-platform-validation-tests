@@ -155,3 +155,58 @@ func TestRunPersonsCSV(t *testing.T) {
 		t.Errorf("csv = %q", out.String())
 	}
 }
+
+func TestRunPersonsDead(t *testing.T) {
+	var kql string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql = r.URL.Query().Get("kql")
+		w.Write(tenortest.FregResponse(t, 1, 1, 1, 2))
+	})
+	reg := registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		registertest.ReadQuery(t, r)
+		w.Write([]byte(`{"data":[{"partyUuid":"p-1","personIdentifier":"00000000001","dateOfDeath":"2020-12-22"}]}`))
+	})
+
+	var out, log bytes.Buffer
+	opts := &personsOptions{count: 1, dead: true, env: "tt02", output: outputOptions{format: formatCSV, columns: "personIdentifier,dateOfDeath"}}
+	if err := runPersons(context.Background(), c, reg, &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	if want := "personIdentifier,dateOfDeath\n00000000001,2020-12-22\n"; out.String() != want {
+		t.Errorf("csv = %q", out.String())
+	}
+	if !strings.Contains(log.String(), "Fetching 1 dead person(s) from Tenor with KQL: "+kql) {
+		t.Errorf("log = %q", log.String())
+	}
+
+	// Alive in Register.
+	err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, dead: true, env: "at23"})
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "dead in both Tenor and Register for at23") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestValidatePersonsOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		opts    personsOptions
+		wantErr string
+	}{
+		{"default", personsOptions{count: 1}, ""},
+		{"dead", personsOptions{count: 1, dead: true}, ""},
+		{"kql", personsOptions{count: 1, kql: "x:y"}, ""},
+		{"count 0", personsOptions{}, "--count must be at least 1"},
+		{"dead and kql", personsOptions{count: 1, dead: true, kql: "x:y"}, "--dead and --kql cannot be used together"},
+	} {
+		err := tt.opts.validate()
+		if tt.wantErr == "" {
+			if err != nil {
+				t.Errorf("%s: %v", tt.name, err)
+			}
+			continue
+		}
+		if !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), tt.wantErr) {
+			t.Errorf("%s: err = %v", tt.name, err)
+		}
+	}
+}
