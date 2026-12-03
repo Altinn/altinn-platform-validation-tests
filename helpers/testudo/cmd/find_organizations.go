@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -34,7 +35,10 @@ type organizationsOptions struct {
 	// personRoles are the roles one person has in the organization, e.g.
 	// styreleder, or daglig-leder and styreleder. Empty means the leader.
 	personRoles []string
-	output      outputOptions
+	// deleted fetches organizations, or underenheter with subunits, that are
+	// deleted in Enhetsregisteret and Register.
+	deleted bool
+	output  outputOptions
 }
 
 // defaultOrganizationColumns are the CSV columns without --columns.
@@ -42,7 +46,8 @@ var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName
 
 // organizationColumns are the columns an organization can be printed with in
 // CSV. All values are from Register, except type, which is the tilrettelegger
-// role, and personRole. The organization's own columns have the field names in
+// role, and personRole. isDeleted and deletedAt say whether and when the
+// organization was deleted. The organization's own columns have the field names in
 // Register (Party). ssn, userId, userPartyId, userPartyUuid and lastName are
 // the person with personRole: the leader, or the person with all the roles in
 // --person-role, whose names personRole has, comma-separated. The
@@ -52,29 +57,35 @@ var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName
 // through with --role, and empty without it. clientPersonRole, clientSsn,
 // clientUserId, clientUserPartyId and clientUserPartyUuid are the client's
 // leader.
+//
+// The columns that are only set for some organizations (type, deletedAt, the
+// hovedenhet columns and the client's own columns) are optional: they are left empty
+// instead of leaving out the row.
 var organizationColumns = []column[parties.Organization]{
 	{name: "organizationIdentifier", value: func(o parties.Organization) string { return o.OrganizationIdentifier }},
 	{name: "displayName", value: func(o parties.Organization) string { return o.DisplayName }},
 	{name: "partyId", value: func(o parties.Organization) string { return partyID(&o.Party) }},
 	{name: "partyUuid", value: func(o parties.Organization) string { return o.PartyUUID }},
 	{name: "unitType", value: func(o parties.Organization) string { return o.UnitType }},
-	{name: "type", value: func(o parties.Organization) string { return o.Role }},
+	{name: "isDeleted", value: func(o parties.Organization) string { return strconv.FormatBool(o.IsDeleted) }},
+	{name: "deletedAt", value: func(o parties.Organization) string { return o.DeletedAt }, optional: true},
+	{name: "type", value: func(o parties.Organization) string { return o.Role }, optional: true},
 	{name: "personRole", value: func(o parties.Organization) string { return o.PersonRole }},
 	{name: "ssn", value: func(o parties.Organization) string { return o.Person.PersonIdentifier }},
 	{name: "userId", value: func(o parties.Organization) string { return userID(&o.Person) }},
 	{name: "userPartyId", value: func(o parties.Organization) string { return partyID(&o.Person) }},
 	{name: "userPartyUuid", value: func(o parties.Organization) string { return o.Person.PartyUUID }},
 	{name: "lastName", value: func(o parties.Organization) string { return o.Person.LastName }},
-	{name: "hovedenhetOrganizationIdentifier", value: func(o parties.Organization) string { return hovedenhet(o).OrganizationIdentifier }},
-	{name: "hovedenhetDisplayName", value: func(o parties.Organization) string { return hovedenhet(o).DisplayName }},
-	{name: "hovedenhetPartyId", value: func(o parties.Organization) string { return partyID(o.Hovedenhet) }},
-	{name: "hovedenhetPartyUuid", value: func(o parties.Organization) string { return hovedenhet(o).PartyUUID }},
-	{name: "hovedenhetUnitType", value: func(o parties.Organization) string { return hovedenhet(o).UnitType }},
-	{name: "clientOrganizationIdentifier", value: func(o parties.Organization) string { return clientOf(o).OrganizationIdentifier }},
-	{name: "clientDisplayName", value: func(o parties.Organization) string { return clientOf(o).DisplayName }},
-	{name: "clientPartyId", value: func(o parties.Organization) string { return partyID(o.Client) }},
-	{name: "clientPartyUuid", value: func(o parties.Organization) string { return clientOf(o).PartyUUID }},
-	{name: "clientUnitType", value: func(o parties.Organization) string { return clientOf(o).UnitType }},
+	{name: "hovedenhetOrganizationIdentifier", value: func(o parties.Organization) string { return hovedenhet(o).OrganizationIdentifier }, optional: true},
+	{name: "hovedenhetDisplayName", value: func(o parties.Organization) string { return hovedenhet(o).DisplayName }, optional: true},
+	{name: "hovedenhetPartyId", value: func(o parties.Organization) string { return partyID(o.Hovedenhet) }, optional: true},
+	{name: "hovedenhetPartyUuid", value: func(o parties.Organization) string { return hovedenhet(o).PartyUUID }, optional: true},
+	{name: "hovedenhetUnitType", value: func(o parties.Organization) string { return hovedenhet(o).UnitType }, optional: true},
+	{name: "clientOrganizationIdentifier", value: func(o parties.Organization) string { return clientOf(o).OrganizationIdentifier }, optional: true},
+	{name: "clientDisplayName", value: func(o parties.Organization) string { return clientOf(o).DisplayName }, optional: true},
+	{name: "clientPartyId", value: func(o parties.Organization) string { return partyID(o.Client) }, optional: true},
+	{name: "clientPartyUuid", value: func(o parties.Organization) string { return clientOf(o).PartyUUID }, optional: true},
+	{name: "clientUnitType", value: func(o parties.Organization) string { return clientOf(o).UnitType }, optional: true},
 	{name: "clientPersonRole", value: func(o parties.Organization) string { return o.ClientPersonRole }},
 	{name: "clientSsn", value: func(o parties.Organization) string { return clientPersonOf(o).PersonIdentifier }},
 	{name: "clientUserId", value: func(o parties.Organization) string { return userID(o.ClientPerson) }},
@@ -167,6 +178,23 @@ func (o *organizationsOptions) validate(countSet bool) error {
 	if o.minSubunits > 0 && (len(o.organizationNumbers) > 0 || o.role != "") {
 		return fmt.Errorf("%w: --min-subunits cannot be used with --orgno or --role", errs.Invalid)
 	}
+	// Deleted organizations have no roles in Tenor, and deleted underenheter
+	// no hovedenhet, so they cannot be selected by them.
+	if o.deleted {
+		var withDeleted []string
+		for flag, set := range map[string]bool{"--orgno": len(o.organizationNumbers) > 0, "--role": o.role != "", "--person-role": len(o.personRoles) > 0, "--min-subunits": o.minSubunits > 0} {
+			if set {
+				withDeleted = append(withDeleted, flag)
+			}
+		}
+		if len(withDeleted) > 0 {
+			slices.Sort(withDeleted)
+			return fmt.Errorf("%w: --deleted cannot be used with %s", errs.Invalid, strings.Join(withDeleted, " or "))
+		}
+		if o.subunits && len(o.unitTypes) > 0 {
+			return fmt.Errorf("%w: --deleted --subunits fetches deleted BEDR and AAFY of any hovedenhet, so --unit-type cannot be used", errs.Invalid)
+		}
+	}
 
 	if len(o.organizationNumbers) > 0 {
 		if countSet {
@@ -220,7 +248,15 @@ ADOS role, so they are fetched like underenheter: the person and the
 hovedenhet columns are from that organization.
 
 --min-subunits requires the organizations to have at least that many
-underenheter, or with --subunits, the hovedenheter.`,
+underenheter, or with --subunits, the hovedenheter.
+
+--deleted fetches organizations with the unit types in --unit-type that are
+deleted in Register, or with --subunits deleted underenheter (BEDR and AAFY).
+Tenor and Register do not agree on which organizations are deleted, so those
+that are deleted in Tenor and a sample of the others are checked in Register.
+Organizations that are deleted in Tenor have no roles there, so their person,
+and the hovedenhet of an underenhet, are empty. Without --deleted,
+organizations that are deleted in Register are left out, except with --orgno.`,
 		Example: `  testudo find organizations --count 10
   testudo find organizations --unit-type enk,nuf --count 5 --format csv
   testudo find organizations --subunits --count 5 --format csv --columns organizationIdentifier,hovedenhetOrganizationIdentifier,ssn
@@ -230,6 +266,8 @@ underenheter, or with --subunits, the hovedenheter.`,
   testudo find organizations --unit-type pre --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
+  testudo find organizations --deleted --count 5 --env tt02 --format csv --columns organizationIdentifier,unitType,deletedAt
+  testudo find organizations --deleted --subunits --count 5 --env tt02 --format csv --columns organizationIdentifier,unitType,deletedAt
   testudo find organizations --orgno 313490114 --format csv
   testudo find organizations --role regnskapsfoerer --count 5 --format csv`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -285,6 +323,10 @@ underenheter, or with --subunits, the hovedenheter.`,
 		"Comma-separated roles one person has in the organization (default: the leader): "+parties.PersonRoleNames(),
 	)
 	cmd.Flags().BoolVar(
+		&opts.deleted, "deleted", false,
+		"Fetch organizations, or underenheter with --subunits, that are deleted in Register",
+	)
+	cmd.Flags().BoolVar(
 		&opts.jsonOutput, "json", false,
 		"Print as JSON, with the parties from Register",
 	)
@@ -323,6 +365,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		OrganizationNumbers: opts.organizationNumbers,
 		Role:                opts.role,
 		PersonRoles:         opts.personRoles,
+		Deleted:             opts.deleted,
 		Env:                 opts.env,
 	}
 	person := "the leader"
@@ -341,6 +384,13 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 			return err
 		}
 		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the clients (%s)\n", count, role.Name, person, tenor.Exists(role.Field))
+	case opts.deleted:
+		what := "organizations"
+		if opts.subunits {
+			what = "underenheter"
+		}
+		fmt.Fprintf(log, "Fetching %d %s that are deleted in Register. Checking those that are deleted in Tenor (%s), and up to %d samples of %s per round, in Register.\n",
+			count, what, q.TenorDeletedKQL(), parties.MaxCount, q.KQL())
 	case opts.subunits:
 		fmt.Fprintf(log, "Fetching %d underenheter from Tenor, one per hovedenhet, with %s and KQL: %s\n", count, person, q.KQL())
 	default:
@@ -351,6 +401,9 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	if err != nil {
 		return err
 	}
+	if len(organizations) == 0 && opts.deleted {
+		return fmt.Errorf("%w: none of the organizations from Tenor are deleted in Register for %s. Try another environment", errs.NotFound, opts.env)
+	}
 	if len(organizations) == 0 {
 		return fmt.Errorf("%w: no matches that exist in Register for %s", errs.NotFound, opts.env)
 	}
@@ -358,15 +411,17 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		fmt.Fprintf(log, "Warning: found only %d of %d requested organizations.\n", len(organizations), count)
 	}
 
+	written := len(organizations)
 	switch format {
 	case formatCSV:
-		skipped, err := writeCSV(out, organizations, columns)
-		if skipped > 0 {
-			fmt.Fprintf(log, "Skipped %d rows with missing values (e.g. a person without a user, hovedenhet columns for an organization that is not an underenhet, or client columns without --role).\n", skipped)
-		}
+		res, err := writeCSV(out, organizations, columns)
 		if err != nil {
 			return err
 		}
+		if err := reportCSV(log, res, "organizations"); err != nil {
+			return err
+		}
+		written = res.written
 	case formatJSON:
 		if err := writeJSON(out, organizations); err != nil {
 			return err
@@ -374,15 +429,23 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	default:
 		writeOrganizationsText(out, organizations)
 	}
-	fmt.Fprintf(log, "-> %d organizations\n", len(organizations))
+	fmt.Fprintf(log, "-> %d organizations\n", written)
 	return nil
 }
 
 // writeOrganizationsText writes the organization number, name and the person
 // per line, with the tilrettelegger role and the hovedenhet when they are set.
+// A deleted organization usually has no person, and gets when it was deleted
+// instead.
 func writeOrganizationsText(out io.Writer, organizations []parties.Organization) {
 	for _, o := range organizations {
-		fields := []string{o.OrganizationIdentifier, o.DisplayName, o.Person.PersonIdentifier}
+		fields := []string{o.OrganizationIdentifier, o.DisplayName}
+		if o.Person.PersonIdentifier != "" {
+			fields = append(fields, o.Person.PersonIdentifier)
+		}
+		if o.IsDeleted {
+			fields = append(fields, "deleted "+o.DeletedAt)
+		}
 		if o.Role != "" {
 			fields = append(fields, o.Role)
 		}

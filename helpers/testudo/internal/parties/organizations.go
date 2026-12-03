@@ -56,6 +56,10 @@ var leaderCodes = map[string][]string{
 // when the feature flag AccessManagement.Subunit.AdosInheritance is on.
 var underenhetUnitTypes = []string{"BEDR", "AAFY", "ADOS"}
 
+// slettetField is the search field in Tenor for organizations that are
+// deleted in Enhetsregisteret.
+const slettetField = "slettetIEnhetsregisteret"
+
 // standaloneUnderenhetUnitTypes are the unit types in UnitTypes that are
 // underenheter themselves, so they cannot be used with
 // OrganizationQuery.Subunits.
@@ -167,6 +171,14 @@ type OrganizationQuery struct {
 	// where one person has all of them are fetched, and Person is that
 	// person. Empty gives the leader.
 	PersonRoles []string
+	// Deleted fetches organizations that are deleted in Register, or with
+	// Subunits deleted underenheter (BEDR and AAFY) of any hovedenhet. The
+	// person and the hovedenhet are optional, since organizations that are
+	// deleted in Tenor have no roles there; see fetchDeleted. It
+	// cannot be used with OrganizationNumbers, Role, PersonRoles or
+	// MinSubunits. Without Deleted, searches leave out organizations that are
+	// deleted in Register.
+	Deleted bool
 	// Env is the environment in Register.
 	Env string
 }
@@ -175,10 +187,12 @@ type OrganizationQuery struct {
 // the roles in q.PersonRoles, or with a leader, where both the organization
 // and the person exist in Register for q.Env. For underenheter the person is
 // from the hovedenhet, which must also exist in Register, as must the client a
-// tilrettelegger was found through. Others are replaced with new
-// ones from Tenor, in up to maxRegisterRounds rounds, and how many were
-// replaced is written to log. All the parties in a round are looked up in the
-// same call.
+// tilrettelegger was found through. A search leaves out organizations that are
+// deleted in Register. With q.Deleted it is the other way around: only
+// organizations that are deleted in Register are kept, and the person and the
+// hovedenhet are optional. Others are replaced with new ones from Tenor, in up
+// to maxRegisterRounds rounds, and how many were replaced is written to log.
+// All the parties in a round are looked up in the same call.
 func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client, q OrganizationQuery, log io.Writer) ([]Organization, error) {
 	if len(q.OrganizationNumbers) > 0 {
 		q.Count = len(q.OrganizationNumbers)
@@ -186,6 +200,11 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 	if q.Count < 1 || q.Count > MaxCount {
 		return nil, fmt.Errorf("%w: count must be between 1 and %d, got %d", errs.Invalid, MaxCount, q.Count)
 	}
+	if q.Deleted && (len(q.OrganizationNumbers) > 0 || q.Role != "" || len(q.PersonRoles) > 0 || q.MinSubunits > 0) {
+		return nil, fmt.Errorf("%w: deleted organizations cannot be fetched with organization numbers, a role, person roles or a minimum of underenheter", errs.Invalid)
+	}
+	// Given organizations are fetched whether they are deleted or not.
+	search := len(q.OrganizationNumbers) == 0
 	personRoles := make([]PersonRole, len(q.PersonRoles))
 	for i, name := range q.PersonRoles {
 		var err error
@@ -196,7 +215,7 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 
 	seen := map[string]bool{}
 	organizations := make([]Organization, 0, q.Count)
-	notInRegister := 0
+	notInRegister, deletedInRegister, notDeletedInRegister := 0, 0, 0
 	for round := 0; round < maxRegisterRounds && len(organizations) < q.Count; round++ {
 		candidates, err := fetchForQuery(ctx, c, q, personRoles, q.Count-len(organizations))
 		if err != nil {
@@ -215,7 +234,10 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 
 		ids := make([]string, 0, 3*len(unseen))
 		for _, k := range unseen {
-			ids = append(ids, k.organizationIdentifier, k.person)
+			ids = append(ids, k.organizationIdentifier)
+			if k.person != "" {
+				ids = append(ids, k.person)
+			}
 			if k.hovedenhet != "" {
 				ids = append(ids, k.hovedenhet)
 			}
@@ -238,7 +260,7 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 			if k.hovedenhet != "" {
 				if h, ok := partyByID[k.hovedenhet]; ok {
 					hovedenhet = &h
-				} else {
+				} else if !q.Deleted {
 					found = false
 				}
 			}
@@ -257,8 +279,24 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 			if cp, ok := partyByID[k.clientPerson]; ok && k.clientPerson != "" {
 				clientPerson, clientPersonRole = &cp, k.clientPersonRole
 			}
+			if q.Deleted {
+				// The person is optional, but is only set when it exists.
+				if !personFound {
+					person = register.Party{}
+					k.personRole = ""
+				}
+				personFound = true
+			}
 			if !found || !personFound {
 				notInRegister++
+				continue
+			}
+			if search && party.IsDeleted != q.Deleted {
+				if q.Deleted {
+					notDeletedInRegister++
+				} else {
+					deletedInRegister++
+				}
 				continue
 			}
 			organizations = append(organizations, Organization{
@@ -279,6 +317,12 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 	}
 	if notInRegister > 0 {
 		fmt.Fprintf(log, "Register (%s): %d organizations from Tenor, or their person, hovedenhet or client, do not exist and were replaced.\n", q.Env, notInRegister)
+	}
+	if deletedInRegister > 0 {
+		fmt.Fprintf(log, "Register (%s): %d organizations from Tenor are deleted in Register and were replaced.\n", q.Env, deletedInRegister)
+	}
+	if notDeletedInRegister > 0 {
+		fmt.Fprintf(log, "Register (%s): %d organizations from Tenor are not deleted in Register and were skipped.\n", q.Env, notDeletedInRegister)
 	}
 	return organizations, nil
 }
@@ -302,6 +346,8 @@ func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, pe
 			return nil, err
 		}
 		return fetchTilretteleggere(ctx, c, role, personRoles, count)
+	case q.Deleted:
+		return fetchDeleted(ctx, c, q)
 	case q.Subunits:
 		return fetchUnderenheter(ctx, c, q.KQL(), personRoles, count)
 	default:
@@ -317,13 +363,56 @@ func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, pe
 // KQL is the search for the organizations with the unit types in
 // q.UnitTypes, or for the hovedenheter when q.Subunits is set. With
 // q.MinSubunits, or q.Subunits, they must have at least that many
-// underenheter.
+// underenheter. With q.Deleted it is the search for the organizations with
+// the unit types, or with q.Subunits for underenheter (BEDR and AAFY), that
+// are checked for being deleted in Register; see also TenorDeletedKQL.
 func (q OrganizationQuery) KQL() string {
+	if q.Deleted && q.Subunits {
+		return tenor.OneOf("organisasjonsform.kode", "BEDR", "AAFY")
+	}
+	if q.Deleted {
+		return OrganizationKQL(q.UnitTypes)
+	}
 	if !q.Subunits && q.MinSubunits <= 0 {
 		return OrganizationKQL(q.UnitTypes)
 	}
 	atLeast := strconv.Itoa(max(1, q.MinSubunits))
 	return tenor.And(OrganizationKQL(q.UnitTypes), tenor.Compare("antallUnderenheter", tenor.GreaterOrEqual, atLeast))
+}
+
+// TenorDeletedKQL is the search for the organizations in q.KQL that are
+// deleted in Tenor (Enhetsregisteret). Used with q.Deleted.
+func (q OrganizationQuery) TenorDeletedKQL() string {
+	return tenor.And(q.KQL(), tenor.Bool(slettetField, true))
+}
+
+// fetchDeleted fetches candidates for organizations that are deleted in
+// Register: all those that are deleted in Tenor too (q.TenorDeletedKQL),
+// and a sample of MaxCount that match q.KQL. Tenor and Register do not
+// agree on which organizations are deleted, and most that are deleted in
+// Register are not deleted in Tenor, so Register decides. Few organizations
+// are deleted, so many are fetched.
+//
+// Organizations that are deleted in Tenor have no roles there, so the
+// candidates are kept without a person, and underenheter without a
+// hovedenhet. The leader and the hovedenhet are set when Tenor has them, but
+// the person is not taken from the hovedenhet.
+func fetchDeleted(ctx context.Context, c *tenor.Client, q OrganizationQuery) ([]organizationCandidate, error) {
+	deleted, err := c.FetchMany(ctx, tenor.SourceBrreg, q.TenorDeletedKQL(), MaxCount)
+	if err != nil {
+		return nil, err
+	}
+	sample, err := c.FetchMany(ctx, tenor.SourceBrreg, q.KQL(), MaxCount)
+	if err != nil {
+		return nil, err
+	}
+	candidates := make([]organizationCandidate, 0, len(deleted)+len(sample))
+	for _, md := range append(deleted, sample...) {
+		if k, ok := toOrganizationCandidate(md, nil); ok {
+			candidates = append(candidates, k)
+		}
+	}
+	return candidates, nil
 }
 
 // underenheterPerSearch is how many hovedenheter the underenheter are fetched
