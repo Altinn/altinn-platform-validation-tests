@@ -1,7 +1,7 @@
 // The testudo page. It builds the form from GET /options, calls
 // GET /find/persons or GET /find/organizations with the form as query
-// parameters, and shows the result as a table, or as JSON. The URLs are
-// relative, so the page also works when testudo serve is behind a path prefix.
+// parameters, and shows the result as a table, or as JSON. The API is
+// testudo serve, served from elsewhere: config.json says where.
 
 const form = document.getElementById("find-form");
 const findButton = document.getElementById("find");
@@ -14,18 +14,23 @@ const raw = document.getElementById("raw");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
 
+// The address of testudo serve, from config.json, without a trailing slash.
+let apiUrl = "";
+
 // The last result, for Copy and Download.
 let result = null;
 
 init();
 
 /**
- * Fills the form with the choices from GET /options and wires up the events.
+ * Reads the API address, fills the form with the choices from GET /options
+ * and wires up the events.
  */
 async function init() {
     let options;
     try {
-        const response = await fetch("options");
+        apiUrl = await readApiUrl();
+        const response = await callApi("/options");
         if (!response.ok) {
             throw new Error(`GET /options answered ${response.status}`);
         }
@@ -48,6 +53,38 @@ async function init() {
     copyButton.addEventListener("click", copy);
     downloadButton.addEventListener("click", download);
     update();
+}
+
+/**
+ * Reads the address of testudo serve from config.json, which is next to the
+ * page. The deploy writes the address for the environment into it.
+ *
+ * @returns {Promise<string>} The address, without a trailing slash.
+ */
+async function readApiUrl() {
+    const response = await fetch("config.json");
+    if (!response.ok) {
+        throw new Error(`config.json answered ${response.status}`);
+    }
+    const config = await response.json();
+    return String(config.apiUrl || "").replace(/\/+$/, "");
+}
+
+/**
+ * Sends a GET to testudo serve, and explains what to check when it cannot
+ * be reached. The browser gives the same error when testudo serve is down
+ * and when it does not allow this page, so both are named.
+ *
+ * @param {string} path The path and query, e.g. /options.
+ * @returns {Promise<Response>} The response.
+ */
+async function callApi(path) {
+    try {
+        return await fetch(`${apiUrl}${path}`);
+    } catch (err) {
+        throw new Error(`Could not reach testudo serve at ${apiUrl} (${err.message}). ` +
+            `Check that it is running, and that it was started with --cors-origin ${location.origin}.`);
+    }
 }
 
 /**
@@ -189,7 +226,7 @@ async function find(event) {
     setBusy(true);
     const started = performance.now();
     try {
-        const response = await fetch(`${fieldset.dataset.endpoint}?${params}`);
+        const response = await callApi(`${fieldset.dataset.endpoint}?${params}`);
         const body = await response.text();
         const seconds = ((performance.now() - started) / 1000).toFixed(1);
         if (!response.ok) {

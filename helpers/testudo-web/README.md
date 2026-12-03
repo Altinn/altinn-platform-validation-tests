@@ -1,0 +1,60 @@
+# testudo web
+
+A web page for [testudo serve](../testudo/README.md#api): a form for finding
+test persons and organizations, the result as a table (or JSON) with Copy and
+Download, and the `testudo find` command that does the same.
+
+It is plain HTML, JavaScript and CSS, with Bootstrap from a CDN, and has no
+build step: the files in this folder are what the browser gets. It is
+independent of testudo, and can be served by any static web server.
+
+| File | Contents |
+| --- | --- |
+| `index.html` | The page. |
+| `app.js` | Reads `config.json`, builds the form from `GET /options`, calls the find endpoints and shows the result. |
+| `style.css` | What Bootstrap does not do. |
+| `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
+
+## How it talks to testudo serve
+
+The page calls testudo serve from the browser, at the address in `apiUrl`. It
+asks `GET /options` for the environments, columns and lists in the form, so it
+offers what the endpoints accept without repeating the lists.
+
+The page and testudo serve are on different origins, so the browser only lets
+the page read the responses when testudo serve allows the page's origin with
+`--cors-origin`. When it does not, or when testudo serve is down, the page says
+so and names the flag.
+
+## Run it on your own machine
+
+Start testudo serve, from the full build, and allow the page:
+
+```bash
+testudo serve --cors-origin http://localhost:8081
+```
+
+Serve this folder, from the root of the repository:
+
+```bash
+npm run serve:testudo-web
+```
+
+Open <http://localhost:8081>. Changes to the files show when you reload the page.
+
+## Deploy
+
+Deploy the folder as it is, with no build. Before you deploy:
+
+1. Write the address of testudo serve into `config.json`, for example
+   `{"apiUrl": "https://testudo-api.example.net"}`.
+2. Start testudo serve with the page's address, for example
+   `--cors-origin https://testudo.example.net`. It must be exactly what
+   the browser shows, scheme and host, without a trailing slash.
+
+> [!WARNING]
+> The page runs in the browser, so the browser must reach testudo serve
+> directly. testudo serve answers anyone who can reach it, with its keys, and
+> `--cors-origin` only decides which pages may read the answers; it does not
+> stop anyone from calling it. Keep testudo serve on a network only your team
+> can reach, or put sign-in in front of it, before you deploy the page.

@@ -237,17 +237,55 @@ func TestServeOnlyGet(t *testing.T) {
 	}
 }
 
-func TestServeWebPage(t *testing.T) {
+func TestServeCORS(t *testing.T) {
 	s := testServer(nil, nil)
+	s.corsOrigins = []string{"https://testudo.example.net", "http://localhost:8081"}
 
-	rec := get(s, "/")
-	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") ||
-		!strings.Contains(rec.Body.String(), `<script type="module" src="app.js">`) {
-		t.Fatalf("/: status = %d, content type = %q, body = %.200s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	tests := []struct {
+		origin string
+		want   string
+	}{
+		{"https://testudo.example.net", "https://testudo.example.net"},
+		{"http://localhost:8081", "http://localhost:8081"},
+		// Another origin, or none, gets no header, so the browser does not let
+		// the page read the response.
+		{"https://elsewhere.example.net", ""},
+		{"https://testudo.example.net:8443", ""},
+		{"", ""},
 	}
-	for _, target := range []string{"/app.js", "/style.css"} {
-		if rec := get(s, target); rec.Code != http.StatusOK {
-			t.Errorf("%s: status = %d", target, rec.Code)
+	for _, tt := range tests {
+		req := httptest.NewRequest(http.MethodGet, "/options", nil)
+		if tt.origin != "" {
+			req.Header.Set("Origin", tt.origin)
+		}
+		rec := httptest.NewRecorder()
+		s.handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Header().Get("Access-Control-Allow-Origin") != tt.want ||
+			rec.Header().Get("Vary") != "Origin" {
+			t.Errorf("origin %q: status = %d, Access-Control-Allow-Origin = %q, Vary = %q, want %q",
+				tt.origin, rec.Code, rec.Header().Get("Access-Control-Allow-Origin"), rec.Header().Get("Vary"), tt.want)
+		}
+	}
+
+	// Errors get the header too, so the page can show the message.
+	req := httptest.NewRequest(http.MethodGet, "/find/persons?n=1", nil)
+	req.Header.Set("Origin", "http://localhost:8081")
+	rec := httptest.NewRecorder()
+	s.handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || rec.Header().Get("Access-Control-Allow-Origin") != "http://localhost:8081" {
+		t.Errorf("error: status = %d, Access-Control-Allow-Origin = %q", rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
+	}
+}
+
+func TestValidateOrigin(t *testing.T) {
+	for _, origin := range []string{"https://testudo.example.net", "http://localhost:8081"} {
+		if err := validateOrigin(origin); err != nil {
+			t.Errorf("%q: %v", origin, err)
+		}
+	}
+	for _, origin := range []string{"testudo.example.net", "https://testudo.example.net/", "https://testudo.example.net/page", "ftp://example.net", "*", ""} {
+		if err := validateOrigin(origin); err == nil {
+			t.Errorf("%q: no error", origin)
 		}
 	}
 }
