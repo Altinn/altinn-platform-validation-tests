@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -235,5 +236,84 @@ func TestServeOnlyGet(t *testing.T) {
 	}
 	if rec := get(s, "/find/everything"); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown path: status = %d", rec.Code)
+	}
+}
+
+func TestServeCORS(t *testing.T) {
+	s := testServer(nil, nil)
+	s.corsOrigins = []string{"https://testudo.example.net", "http://localhost:8081"}
+
+	tests := []struct {
+		origin string
+		want   string
+	}{
+		{"https://testudo.example.net", "https://testudo.example.net"},
+		{"http://localhost:8081", "http://localhost:8081"},
+		// Another origin, or none, gets no header, so the browser does not let
+		// the page read the response.
+		{"https://elsewhere.example.net", ""},
+		{"https://testudo.example.net:8443", ""},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		req := httptest.NewRequest(http.MethodGet, "/options", nil)
+		if tt.origin != "" {
+			req.Header.Set("Origin", tt.origin)
+		}
+		rec := httptest.NewRecorder()
+		s.handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Header().Get("Access-Control-Allow-Origin") != tt.want ||
+			rec.Header().Get("Vary") != "Origin" {
+			t.Errorf("origin %q: status = %d, Access-Control-Allow-Origin = %q, Vary = %q, want %q",
+				tt.origin, rec.Code, rec.Header().Get("Access-Control-Allow-Origin"), rec.Header().Get("Vary"), tt.want)
+		}
+	}
+
+	// Errors get the header too, so the page can show the message.
+	req := httptest.NewRequest(http.MethodGet, "/find/persons?n=1", nil)
+	req.Header.Set("Origin", "http://localhost:8081")
+	rec := httptest.NewRecorder()
+	s.handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || rec.Header().Get("Access-Control-Allow-Origin") != "http://localhost:8081" {
+		t.Errorf("error: status = %d, Access-Control-Allow-Origin = %q", rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
+	}
+}
+
+func TestValidateOrigin(t *testing.T) {
+	for _, origin := range []string{"https://testudo.example.net", "http://localhost:8081"} {
+		if err := validateOrigin(origin); err != nil {
+			t.Errorf("%q: %v", origin, err)
+		}
+	}
+	for _, origin := range []string{"testudo.example.net", "https://testudo.example.net/", "https://testudo.example.net/page", "ftp://example.net", "*", ""} {
+		if err := validateOrigin(origin); err == nil {
+			t.Errorf("%q: no error", origin)
+		}
+	}
+}
+
+func TestServeOptions(t *testing.T) {
+	rec := get(testServer(nil, nil), "/options")
+	var options formOptions
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" ||
+		json.Unmarshal(rec.Body.Bytes(), &options) != nil {
+		t.Fatalf("status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+
+	// The page offers what the endpoints accept, and checks the default
+	// columns.
+	if !slices.Contains(options.Environments, options.DefaultEnv) {
+		t.Errorf("defaultEnv %q is not in environments %v", options.DefaultEnv, options.Environments)
+	}
+	if !slices.Equal(options.Persons.Columns, columnNames(personColumns)) ||
+		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) {
+		t.Errorf("persons = %+v", options.Persons)
+	}
+	org := options.Organizations
+	if !slices.Equal(org.Columns, columnNames(organizationColumns)) ||
+		!slices.Equal(org.DefaultColumns, defaultOrganizationColumns) ||
+		!slices.Contains(org.UnitTypes, "ENK") || !slices.Contains(org.PersonRoles, "styreleder") ||
+		!slices.Equal(org.Roles, []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) {
+		t.Errorf("organizations = %+v", org)
 	}
 }

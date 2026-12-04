@@ -27,13 +27,18 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 )
 
 func newServeCmd() *cobra.Command {
-	var addr string
+	var (
+		addr        string
+		corsOrigins []string
+	)
 
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -42,6 +47,7 @@ func newServeCmd() *cobra.Command {
 
   GET /find/persons          same as testudo find persons
   GET /find/organizations    same as testudo find organizations
+  GET /options               the environments, columns and lists the web page offers
 
 The query parameters are the flags of the command, with the same names and
 values, e.g. ?env=at23&count=5&unit-type=ENK. Lists can be comma-separated or
@@ -50,12 +56,21 @@ available.
 
 The response is CSV unless format=json (or json) or format=text is given.
 Errors are JSON with an "error" field: 400 for invalid parameters, 404 when
-nothing was found, and 502 when Tenor or Register fails.`,
+nothing was found, and 502 when Tenor or Register fails.
+
+The web page in helpers/testudo-web is served from elsewhere. Give its origin
+with --cors-origin, so the browser lets it read the responses.`,
 		Example: `  testudo serve
   testudo serve --addr :8080
+  testudo serve --cors-origin http://localhost:8081
   curl "localhost:8080/find/persons?env=at23&count=3"
   curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organizationIdentifier,ssn"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			for _, origin := range corsOrigins {
+				if err := validateOrigin(origin); err != nil {
+					return err
+				}
+			}
 			// Tenor is set up once, so a missing Maskinporten key stops the
 			// server at start rather than failing every request.
 			c, err := newTenorClient()
@@ -63,9 +78,10 @@ nothing was found, and 502 when Tenor or Register fails.`,
 				return err
 			}
 			s := &server{
-				tenor:     c,
-				registers: map[string]*register.Client{},
-				log:       cmd.ErrOrStderr(),
+				tenor:       c,
+				registers:   map[string]*register.Client{},
+				log:         cmd.ErrOrStderr(),
+				corsOrigins: corsOrigins,
 			}
 			return s.listen(cmd.Context(), addr)
 		},
@@ -74,6 +90,10 @@ nothing was found, and 502 when Tenor or Register fails.`,
 	cmd.Flags().StringVar(
 		&addr, "addr", "localhost:8080",
 		"Address to listen on, e.g. :8080 for all network interfaces",
+	)
+	cmd.Flags().StringSliceVar(
+		&corsOrigins, "cors-origin", nil,
+		"Origin of a web page that may read the responses, e.g. https://testudo.example.net (comma-separated or repeated for several)",
 	)
 
 	return cmd
@@ -85,6 +105,8 @@ nothing was found, and 502 when Tenor or Register fails.`,
 type server struct {
 	tenor *tenor.Client
 	log   io.Writer
+	// corsOrigins are the origins of web pages that may read the responses.
+	corsOrigins []string
 
 	mu        sync.Mutex
 	registers map[string]*register.Client
@@ -95,7 +117,99 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /find/persons", s.findPersons)
 	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
-	return mux
+	mux.HandleFunc("GET /options", s.options)
+	return s.allowOrigins(mux)
+}
+
+// allowOrigins lets a web page from one of s.corsOrigins read the responses.
+// The page sends plain GETs without headers of its own, so the browser sends
+// them without asking first (no preflight), and only needs
+// Access-Control-Allow-Origin on the response.
+func (s *server) allowOrigins(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); origin != "" && slices.Contains(s.corsOrigins, origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		}
+		// The header depends on the origin, so a cache must not give one
+		// origin's response to another.
+		w.Header().Add("Vary", "Origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// validateOrigin checks that origin is what a browser sends in the Origin
+// header, scheme and host only, since anything else would never match.
+func validateOrigin(origin string) error {
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("%w: --cors-origin %q must be a scheme and host, e.g. https://testudo.example.net, without a path or trailing slash", errs.Invalid, origin)
+	}
+	return nil
+}
+
+// formOptions are the choices the web page offers, so the lists are not
+// repeated in JavaScript.
+type formOptions struct {
+	Environments  []string            `json:"environments"`
+	DefaultEnv    string              `json:"defaultEnv"`
+	Persons       commandOptions      `json:"persons"`
+	Organizations organizationOptions `json:"organizations"`
+}
+
+// commandOptions are the CSV columns of a find command.
+type commandOptions struct {
+	Columns        []string `json:"columns"`
+	DefaultColumns []string `json:"defaultColumns"`
+}
+
+// organizationOptions are the choices for testudo find organizations.
+type organizationOptions struct {
+	commandOptions
+	UnitTypes   []string `json:"unitTypes"`
+	PersonRoles []string `json:"personRoles"`
+	Roles       []string `json:"roles"`
+}
+
+// options is GET /options: the environments, columns and lists the web page
+// builds its form from.
+func (s *server) options(w http.ResponseWriter, r *http.Request) {
+	personRoles := make([]string, len(parties.PersonRoles))
+	for i, role := range parties.PersonRoles {
+		personRoles[i] = role.Name
+	}
+	roles := make([]string, len(parties.Roles))
+	for i, role := range parties.Roles {
+		roles[i] = role.Name
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(formOptions{
+		Environments: config.Environments,
+		DefaultEnv:   defaultEnv,
+		Persons: commandOptions{
+			Columns:        columnNames(personColumns),
+			DefaultColumns: defaultPersonColumns,
+		},
+		Organizations: organizationOptions{
+			commandOptions: commandOptions{
+				Columns:        columnNames(organizationColumns),
+				DefaultColumns: defaultOrganizationColumns,
+			},
+			UnitTypes:   parties.UnitTypes,
+			PersonRoles: personRoles,
+			Roles:       roles,
+		},
+	})
+}
+
+// columnNames are the names of columns, in order.
+func columnNames[T any](columns []column[T]) []string {
+	names := make([]string, len(columns))
+	for i, c := range columns {
+		names[i] = c.name
+	}
+	return names
 }
 
 // listen serves on addr until ctx is done or the process gets Ctrl+C.
@@ -115,7 +229,10 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons and GET /find/organizations\n", addr)
+	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations and GET /options\n", addr)
+	if len(s.corsOrigins) > 0 {
+		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
+	}
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

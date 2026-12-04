@@ -315,6 +315,27 @@ parameter has the same name without the dashes.
 The server uses the configuration in [Configuration](#configuration), and logs
 each request and what it fetched to stderr. Stop it with Ctrl+C.
 
+### Web page
+
+[helpers/testudo-web](../testudo-web/README.md) is a web page for the two
+endpoints. It is deployed on its own and calls testudo serve from the browser,
+so testudo serve must allow its origin with `--cors-origin`, or the browser
+does not let the page read the responses:
+
+```bash
+testudo serve --cors-origin http://localhost:8081
+testudo serve --addr :8080 --cors-origin https://testudo.example.net
+```
+
+The origin is scheme and host, exactly as the browser shows it, without a
+trailing slash. Comma-separate or repeat the flag for several pages. Other
+origins get no `Access-Control-Allow-Origin`, but `--cors-origin` does not
+stop anyone from calling the API; see the note below.
+
+The page builds its form from `GET /options`, which gives the environments,
+the columns of each command and the lists for `unit-type`, `person-role` and
+`role`, as JSON.
+
 > [!NOTE]
 > The server answers anyone who can reach it, with your keys. Keep the default
 > `localhost` unless the network around it is closed.

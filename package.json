@@ -3,12 +3,13 @@
   "version": "0.0.1",
   "description": "# Adding tests",
   "scripts": {
-    "lint": "eslint --max-warnings 0 K6 hack/find_checks_with_dynamic_names.mjs",
+    "lint": "eslint --max-warnings 0 K6 hack/find_checks_with_dynamic_names.mjs helpers/testudo-web",
     "fix": "eslint --fix K6",
     "lint:k6-checks": "node ./hack/find_checks_with_dynamic_names.mjs ./K6",
     "test": "echo \"Error: no test specified\" && exit 1",
     "typecheck": "tsc -p jsconfig.json --noEmit",
-    "serve": "http-server K6/testdata -p 8225 -a 127.0.0.1 -c-1"
+    "serve": "http-server K6/testdata -p 8225 -a 127.0.0.1 -c-1",
+    "serve:testudo-web": "http-server helpers/testudo-web -p 8081 -a 127.0.0.1 -c-1"
   },
   "author": "",
   "license": "ISC",
