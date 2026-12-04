@@ -11,7 +11,6 @@ independent of testudo, and can be served by any static web server.
 | File | Contents |
 | --- | --- |
 | `index.html` | The page. |
-| `app.js` | Reads `config.json`, builds the form from `GET /options`, calls the find endpoints and shows the result. |
 | `style.css` | What Bootstrap does not do. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
 

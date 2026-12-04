@@ -8,7 +8,6 @@ on:
       - "K6/**"
       - "conf"
       - "hack/find_checks_with_dynamic_names.mjs"
-      - "helpers/testudo-web/**"
       - "jsconfig.json"
       - "package.json"
       - "**/*.jsonnet"
