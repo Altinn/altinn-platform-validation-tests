@@ -55,15 +55,24 @@
             </fieldset>
 
             <fieldset id="organizations" class="stack" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
-                <div class="ds-field">
-                    <span class="ds-label">Find by</span>
-                    <fieldset class="segmented">
-                        <legend class="ds-sr-only">Find by</legend>
-                        <label><input type="radio" name="by" value="unit-type" checked>Unit type</label>
-                        <label><input type="radio" name="by" value="orgno">Org. numbers</label>
-                        <label><input type="radio" name="by" value="role">Tilrettelegger</label>
-                    </fieldset>
-                </div>
+                <fieldset class="choices">
+                    <legend class="ds-label">Find by</legend>
+                    <label>
+                        <input type="radio" name="by" value="unit-type" checked>
+                        <span class="icon" aria-hidden="true">🏢</span>
+                        <span><strong>Unit type</strong><small>AS, ENK, NUF and the other unit types</small></span>
+                    </label>
+                    <label>
+                        <input type="radio" name="by" value="orgno">
+                        <span class="icon" aria-hidden="true">🔢</span>
+                        <span><strong>Org. numbers</strong><small>The organizations you name</small></span>
+                    </label>
+                    <label>
+                        <input type="radio" name="by" value="role">
+                        <span class="icon" aria-hidden="true">🤝</span>
+                        <span><strong>Tilrettelegger</strong><small>Tilrettelegger for at least one client</small></span>
+                    </label>
+                </fieldset>
 
                 <fieldset class="stack" data-by="unit-type">
                     <div class="ds-field">
