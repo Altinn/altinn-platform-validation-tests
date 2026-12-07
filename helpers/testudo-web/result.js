@@ -1,6 +1,7 @@
 // The result: the status line, the table or JSON, errors, and Copy and
 // Download. Data from Register is written with textContent, never as HTML.
 
+import { copyText } from "./clipboard.js";
 import { parseCSV } from "./csv.js";
 
 const statusText = document.getElementById("status");
@@ -17,8 +18,9 @@ let result = null;
  * Wires up Copy and Download.
  */
 export function setUpResult() {
-    copyButton.addEventListener("click", copy);
+    copyButton.addEventListener("click", () => copyText(result.body, "the result"));
     downloadButton.addEventListener("click", download);
+    table.addEventListener("click", copyFromTable);
 }
 
 /**
@@ -45,6 +47,9 @@ export function showResult(search, body, seconds) {
 
     const count = isJSON ? showJSON(body) : showTable(parseCSV(body));
     statusText.textContent = `${count} ${search.mode} in ${seconds} s`;
+    if (!isJSON && count > 0) {
+        statusText.textContent += ". Click a value or a column name to copy it.";
+    }
     const asked = search.params.get("count");
     if (asked && count < Number(asked)) {
         statusText.textContent += ` (asked for ${asked}; rows with an empty column are left out)`;
@@ -91,7 +96,9 @@ function showTable(rows) {
     const headRow = table.tHead.insertRow();
     for (const name of header) {
         const th = document.createElement("th");
-        th.textContent = name;
+        const button = document.createElement("button");
+        Object.assign(button, { type: "button", className: "column-copy", textContent: name, title: "Copy the column" });
+        th.append(button);
         headRow.append(th);
     }
     for (const values of body) {
@@ -118,15 +125,26 @@ function showJSON(body) {
 }
 
 /**
- * Copies the last result to the clipboard.
+ * Copies a value when a cell is clicked, and all the values of a column when
+ * its name is clicked, one per line.
+ *
+ * @param {MouseEvent} event The click.
  */
-async function copy() {
-    try {
-        await navigator.clipboard.writeText(result.body);
-        copyButton.textContent = "Copied";
-        setTimeout(() => copyButton.textContent = "Copy", 1500);
-    } catch (err) {
-        showError(`Could not copy: ${err.message}`, "warning");
+function copyFromTable(event) {
+    const target = /** @type {HTMLElement} */ (event.target);
+    const columnButton = target.closest(".column-copy");
+    if (columnButton) {
+        const index = /** @type {HTMLTableCellElement} */ (columnButton.parentElement).cellIndex;
+        const values = [...table.tBodies[0].rows].map((row) => row.cells[index].textContent);
+        copyText(values.join("\n"), `${values.length} values of ${columnButton.textContent}`);
+        return;
+    }
+    const cell = target.closest("td");
+    if (cell && cell.textContent !== "") {
+        copyText(cell.textContent, cell.textContent);
+        cell.classList.remove("copied");
+        void cell.offsetWidth;
+        cell.classList.add("copied");
     }
 }
 

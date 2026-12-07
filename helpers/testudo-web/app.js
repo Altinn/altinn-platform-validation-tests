@@ -3,14 +3,15 @@
 // part:
 //
 //   api.js      talks to testudo serve, at the address in config.json
-//   form.js     the form: its choices, the fields that apply, and the query
-//               parameters it gives
+//   form.js     the form: its choices, the fields that apply, the query
+//               parameters it gives, and keeping it for the next visit
 //   command.js  the testudo command that does the same as the form
 //   result.js   the result: the table or JSON, errors, Copy and Download
 //   csv.js      parses the CSV from testudo serve
+//   clipboard.js copies text, and says so in a toast
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
-import { currentSearch, setBusy, setUpForm } from "./form.js";
+import { applyPreset, currentSearch, setBusy, setUpForm } from "./form.js";
 import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
 
 init();
@@ -30,6 +31,13 @@ async function init() {
     }
     setUpForm(options, find);
     setUpResult();
+    for (const button of document.querySelectorAll(".presets button")) {
+        const preset = /** @type {HTMLButtonElement} */ (button).dataset;
+        button.addEventListener("click", () => {
+            applyPreset({ mode: preset.mode, count: preset.count, unitType: preset.unitType });
+            find();
+        });
+    }
 }
 
 /**

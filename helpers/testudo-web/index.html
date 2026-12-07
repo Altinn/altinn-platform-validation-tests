@@ -33,8 +33,8 @@
             </fieldset>
 
             <div class="ds-field">
-                <label for="env" class="ds-label">Environment</label>
-                <select id="env" name="env" class="ds-input"></select>
+                <span id="env-label" class="ds-label">Environment</span>
+                <div id="env" class="segmented" role="radiogroup" aria-labelledby="env-label"></div>
             </div>
 
             <fieldset id="persons" class="stack" data-endpoint="/find/persons" data-command="find persons">
@@ -48,10 +48,6 @@
                     <input id="kql" name="kql" type="text" class="ds-input monospace"
                            placeholder='personstatus:"bosatt" AND sivilstand:"gift"'>
                 </div>
-                <fieldset class="ds-fieldset">
-                    <legend class="ds-label">Columns</legend>
-                    <div class="columns" data-columns="persons"></div>
-                </fieldset>
             </fieldset>
 
             <fieldset id="organizations" class="stack" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
@@ -75,10 +71,13 @@
                 </fieldset>
 
                 <fieldset class="stack" data-by="unit-type">
-                    <div class="ds-field">
-                        <label for="unit-type" class="ds-label">Unit type</label>
-                        <div data-field="description">Ctrl+click to pick several.</div>
-                        <select id="unit-type" name="unit-type" class="ds-input" multiple size="5"></select>
+                    <div class="picklist-field">
+                        <span id="unit-type-label" class="ds-label">Unit type</span>
+                        <div class="picklist" data-picklist="unit-type">
+                            <div class="chips"></div>
+                            <input type="search" class="ds-input" placeholder="Search unit types" aria-labelledby="unit-type-label">
+                            <div class="options" role="group" aria-labelledby="unit-type-label"></div>
+                        </div>
                     </div>
                     <div class="pair">
                         <div class="ds-field">
@@ -111,31 +110,55 @@
                     <label for="organizations-count" class="ds-label">Count</label>
                     <input id="organizations-count" name="count" type="number" class="ds-input" min="1" max="1000" value="10">
                 </div>
-                <div class="ds-field">
-                    <label for="person-role" class="ds-label">Person role <span class="subtle">(optional)</span></label>
-                    <div data-field="description">Empty gives the leader. Several give one person with all of them.
-                        With a unit type, only the roles its organizations have in Tenor are listed.</div>
-                    <select id="person-role" name="person-role" class="ds-input" multiple size="5"></select>
-                </div>
-                <fieldset class="ds-fieldset">
-                    <legend class="ds-label">Columns</legend>
-                    <div class="columns" data-columns="organizations"></div>
-                </fieldset>
             </fieldset>
-
-            <div class="ds-field">
-                <input id="json" type="checkbox" class="ds-input">
-                <label for="json" class="ds-label">Everything as JSON instead of columns</label>
-            </div>
 
             <button id="find" type="submit" class="ds-button" data-fullwidth="true">
                 <span class="label">Find</span>
             </button>
 
             <div>
-                <div class="ds-paragraph subtle" data-size="sm">Same as</div>
+                <details id="more" class="ds-details more">
+                    <summary>More options <span id="more-summary" class="subtle"></span></summary>
+                    <div class="stack">
+                        <fieldset data-mode="persons" class="ds-fieldset">
+                            <legend class="ds-label">Columns</legend>
+                            <div class="columns" data-columns="persons"></div>
+                        </fieldset>
+
+                        <fieldset data-mode="organizations" class="stack" disabled hidden>
+                            <div class="picklist-field">
+                                <span id="person-role-label" class="ds-label">Person role <span class="subtle">(optional)</span></span>
+                                <div data-field="description">Empty gives the leader. Several give one person with all of them.
+                                    With a unit type, only the roles its organizations have in Tenor are listed.</div>
+                                <div class="picklist" data-picklist="person-role">
+                                    <div class="chips"></div>
+                                    <input type="search" class="ds-input" placeholder="Search person roles" aria-labelledby="person-role-label">
+                                    <div class="options" role="group" aria-labelledby="person-role-label"></div>
+                                </div>
+                            </div>
+                            <fieldset class="ds-fieldset">
+                                <legend class="ds-label">Columns</legend>
+                                <div class="columns" data-columns="organizations"></div>
+                            </fieldset>
+                        </fieldset>
+
+                        <div class="ds-field">
+                            <input id="json" type="checkbox" class="ds-input">
+                            <label for="json" class="ds-label">Everything as JSON instead of columns</label>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            <div>
+                <div class="command-header">
+                    <span class="ds-paragraph subtle" data-size="sm">Same as</span>
+                    <button id="copy-command" type="button" class="ds-button" data-variant="tertiary" data-size="sm">Copy</button>
+                </div>
                 <code id="command" class="command" data-color-scheme="dark"></code>
             </div>
+
+            <button id="reset" type="button" class="ds-button reset" data-variant="tertiary" data-size="sm">Reset the form</button>
         </form>
 
         <section class="ds-card result-card">
@@ -147,7 +170,15 @@
             <div id="error" class="ds-alert" role="alert" hidden></div>
             <div class="empty">
                 <span class="turtle" aria-hidden="true">🐢</span>
-                <p class="ds-paragraph subtle" data-size="sm">Nothing found yet</p>
+                <p class="ds-paragraph subtle" data-size="sm">Nothing found yet. Try one of these:</p>
+                <div class="presets">
+                    <button type="button" class="ds-button" data-variant="secondary" data-size="sm"
+                            data-mode="persons" data-count="5">5 persons who are bosatt</button>
+                    <button type="button" class="ds-button" data-variant="secondary" data-size="sm"
+                            data-mode="organizations" data-unit-type="AS" data-count="5">5 AS with their leader</button>
+                    <button type="button" class="ds-button" data-variant="secondary" data-size="sm"
+                            data-mode="organizations" data-unit-type="ENK" data-count="5">5 ENK with their leader</button>
+                </div>
             </div>
             <div class="result">
                 <table id="table" class="ds-table" data-size="sm" data-zebra="true" data-sticky-header="true" data-hover="true" hidden>
@@ -158,5 +189,7 @@
             </div>
         </section>
     </main>
+
+    <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

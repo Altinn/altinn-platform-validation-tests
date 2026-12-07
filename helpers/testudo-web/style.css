@@ -217,14 +217,50 @@ fieldset {
     pointer-events: none;
 }
 
-/* Designsystemet only styles single selects: one line high, with a chevron. */
-select.ds-input[multiple] {
-    width: 100%;
-    height: auto;
-    padding-inline-end: var(--dsc-input-padding-inline);
-    background-image: none;
+/* Unit types and person roles: a search field over a list of checkboxes,
+   with a chip for each one that is checked. */
+
+.picklist-field,
+.picklist {
+    display: grid;
+    gap: var(--ds-size-2);
 }
 
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-size-1);
+}
+
+.chips:empty {
+    display: none;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-size-1);
+    padding: var(--ds-size-1) var(--ds-size-2) var(--ds-size-1) var(--ds-size-3);
+    border: 0;
+    border-radius: var(--ds-border-radius-full);
+    background: var(--ds-color-accent-surface-tinted);
+    color: var(--ds-color-accent-text-default);
+    font: inherit;
+    font-size: var(--ds-font-size-2);
+    cursor: pointer;
+}
+
+.chip::after {
+    content: "×";
+    font-size: 1.1em;
+    line-height: 1;
+}
+
+.chip:hover {
+    background: var(--ds-color-accent-surface-hover);
+}
+
+.options,
 .columns {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
@@ -236,11 +272,43 @@ select.ds-input[multiple] {
     border-radius: var(--ds-border-radius-md);
 }
 
-.columns label {
+.options {
+    display: grid;
+    gap: var(--ds-size-1);
+    max-height: 12rem;
+    overflow-y: auto;
+    padding: var(--ds-size-2) var(--ds-size-3);
+    border: 1px solid var(--ds-color-neutral-border-subtle);
+    border-radius: var(--ds-border-radius-md);
+}
+
+.options .ds-label,
+.columns .ds-label {
     overflow-wrap: anywhere;
 }
 
+/* The options that are seldom changed, folded under the Find button. */
+
+.more {
+    border-radius: var(--ds-border-radius-md);
+}
+
+.more summary span {
+    margin-inline-start: var(--ds-size-2);
+    font-weight: normal;
+}
+
+.reset {
+    align-self: flex-start;
+}
+
 /* The testudo command, as on a terminal. */
+
+.command-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
 
 .command {
     display: block;
@@ -302,6 +370,50 @@ select.ds-input[multiple] {
     white-space: nowrap;
 }
 
+/* A click on a value copies it, and on a column name the whole column. */
+
+.result td {
+    cursor: copy;
+}
+
+.column-copy {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: copy;
+}
+
+.column-copy:hover {
+    text-decoration: underline;
+}
+
+.result td.copied {
+    animation: copied 0.8s ease-out;
+}
+
+@keyframes copied {
+    from {
+        background: var(--ds-color-brand2-surface-active);
+    }
+}
+
+.toast {
+    position: fixed;
+    bottom: var(--ds-size-6);
+    left: 50%;
+    max-width: calc(100vw - 2rem);
+    padding: var(--ds-size-2) var(--ds-size-4);
+    border-radius: var(--ds-border-radius-full);
+    background: var(--ds-color-neutral-text-default);
+    color: var(--ds-color-neutral-background-default);
+    box-shadow: var(--ds-shadow-lg);
+    overflow-wrap: anywhere;
+    transform: translateX(-50%);
+    animation: appear 0.2s ease-out;
+}
+
 .result pre {
     margin: 0;
     padding: var(--ds-size-4);
@@ -335,8 +447,15 @@ body:has(#find[aria-busy="true"]) .turtle {
     animation: walk 0.8s ease-in-out infinite alternate;
 }
 
-body:has(#find[aria-busy="true"]) .empty p {
+body:has(#find[aria-busy="true"]) :is(.empty p, .presets) {
     visibility: hidden;
+}
+
+.presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--ds-size-2);
 }
 
 @keyframes walk {
