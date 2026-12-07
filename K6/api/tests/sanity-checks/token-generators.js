@@ -7,6 +7,9 @@ import {
     MaskinportenTokenBuilder,
     PlatformTokenBuilder,
     PlatformTokenGenerator,
+    SystemUserTokenBuilder,
+    SystemUserTokenGenerator,
+    uuidv4,
 } from "../../../common-imports.js";
 import { getOptions, requireEnv } from "../../../helpers.js";
 import { AltinnScopes, CreateScopeString } from "../../../scopes.js";
@@ -16,6 +19,7 @@ import { AltinnScopes, CreateScopeString } from "../../../scopes.js";
 export const options = getOptions([
     { token_generator: EnterpriseTokenGenerator.TAGS.getToken.token_generator },
     { token_generator: PlatformTokenGenerator.TAGS.getToken.token_generator },
+    { token_generator: SystemUserTokenGenerator.TAGS.getToken.token_generator },
     { token_generator: MaskinportenAccessTokenGenerator.TAGS.getToken.token_generator, },
 ]);
 
@@ -38,6 +42,7 @@ export function setup() {
 
 export default async function () {
     const ORG = "ttd";
+    const SYSTEM_USER_ORG_NO = "313175650";
     // Maskinporten takes the requested scopes space-separated in the grant.
     const scopes = CreateScopeString([
         AltinnScopes.ACCESSMANAGEMENT.ENDUSER.REQUESTS.WRITE,
@@ -74,6 +79,25 @@ export default async function () {
     group("Enterprise token", () => {
         check(enterpriseGenerator.getToken(), {
             "got an enterprise token": (token) => token.length > 0,
+        });
+    });
+
+    // The token generator does not look the system user up, so any id gets a
+    // token. Whether it may reach anything is up to the API that receives it.
+    const systemUserGenerator = new SystemUserTokenGenerator(
+        new SystemUserTokenBuilder()
+            .withEnvironment(__ENV.ENVIRONMENT)
+            .withSystemUserId(uuidv4())
+            .withSystemUserOrganizationNumber(SYSTEM_USER_ORG_NO)
+            .withScopes(scopes)
+            .build(),
+    );
+
+    await systemUserGenerator.ensureToken();
+
+    group("System user token", () => {
+        check(systemUserGenerator.getToken(), {
+            "got a system user token": (token) => token.length > 0,
         });
     });
 

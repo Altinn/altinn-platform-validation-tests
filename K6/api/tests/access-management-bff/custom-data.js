@@ -74,7 +74,7 @@ export const accessPackagesForOrgs = [
     { accessPackage: "folkeregister", id: "5b51658e-f716-401c-9fc2-fe70bbe70f48" },
     { accessPackage: "statsforvalter-skole-og-opplearing", id: "c1242df4-6af1-4e0b-b022-73c1099f5297" },
     { accessPackage: "renovasjon", id: "5eb07bdc-5c3c-4c85-add3-5405b214b8a3" },
-    { accessPackage: "mine-sider-kommune", id: "600bf1be-61f6-423c-9a13-df93ee3214a5" },
+    { accessPackage: "kommunale-tjenester", id: "600bf1be-61f6-423c-9a13-df93ee3214a5" },
     { accessPackage: "naeringsmidler-drikkevarer-og-tobakk", id: "65c7bbe7-aeb4-4f18-b0b0-1b1b83bd24d1" },
     { accessPackage: "servering", id: "6710a7a0-78f9-47e3-bfa6-0d875869befd" },
     { accessPackage: "avfall-behandle-gjenvinne", id: "6dcffdde-cc5c-4b57-a5a2-cc5ae6ad44fc" },

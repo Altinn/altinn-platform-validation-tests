@@ -13,7 +13,8 @@ import { withRetries } from "../../common/retry.js";
  * parameters. Use {@link UpdateSingleRightsQueryBuilder}.
  * @param {Array<string>|null} [body] Keys of the rights to keep.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {boolean} True if the rights were updated.
+ * @returns {string|null} The response from the Access Management API, which the
+ * BFF passes on as a string. Null if the request failed.
  */
 export function UpdateSingleRights(
     singleRightClient,
@@ -30,7 +31,8 @@ export function UpdateSingleRights(
         "UpdateSingleRights",
     );
 
-    let updated = false;
+    /** @type {string|null} */
+    let response = null;
 
     const succeed = check(res, {
         "UpdateSingleRights - status code is 200": (r) =>
@@ -40,10 +42,29 @@ export function UpdateSingleRights(
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
-        return updated;
+        return response;
     }
 
-    updated = true;
+    check(res, {
+        "UpdateSingleRights - body is valid": (r) => {
+            try {
+                const parsed = JSON.parse(r.body);
+                if (typeof parsed !== "string") {
+                    console.log("Response body is not a string");
+                    console.log(r.body);
+                    return false;
+                }
+                response = parsed;
 
-    return updated;
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return response;
 }

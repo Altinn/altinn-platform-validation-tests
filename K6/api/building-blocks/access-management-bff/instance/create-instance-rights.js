@@ -15,7 +15,8 @@ import { withRetries } from "../../common/retry.js";
  * @param {InstanceRightsDelegationDto|null} [body] The person and the rights
  * to delegate. Use {@link InstanceRightsDelegationDtoBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {boolean} True if the rights were delegated.
+ * @returns {string|null} The response from the Access Management API, which the
+ * BFF passes on as a string. Null if the request failed.
  */
 export function CreateInstanceRights(
     instanceClient,
@@ -28,7 +29,8 @@ export function CreateInstanceRights(
         "CreateInstanceRights",
     );
 
-    let delegated = false;
+    /** @type {string|null} */
+    let response = null;
 
     const succeed = check(res, {
         "CreateInstanceRights - status code is 200": (r) =>
@@ -38,10 +40,29 @@ export function CreateInstanceRights(
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
-        return delegated;
+        return response;
     }
 
-    delegated = true;
+    check(res, {
+        "CreateInstanceRights - body is valid": (r) => {
+            try {
+                const parsed = JSON.parse(r.body);
+                if (typeof parsed !== "string") {
+                    console.log("Response body is not a string");
+                    console.log(r.body);
+                    return false;
+                }
+                response = parsed;
 
-    return delegated;
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return response;
 }
