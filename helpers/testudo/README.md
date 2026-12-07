@@ -164,6 +164,7 @@ Fetching 3 person(s) from Tenor with KQL: (personstatus:"bosatt") AND (foedselsd
 | --- | --- | --- |
 | `--count` | `1` | Number of persons, at most 1000. |
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
+| `--dead` | | Finds persons who are dead instead, of any age: personstatus `doed` in Tenor, and with a `dateOfDeath` in Register. Cannot be used with `--kql`. |
 | `--kql` | bosatt, 18 or older | Your own Tenor KQL for Folkeregisteret, for example `personstatus:"bosatt" AND sivilstand:"gift"`. |
 | `--name` | | Prints the name next to the fødselsnummer in text output. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
@@ -177,6 +178,7 @@ Fetching 3 person(s) from Tenor with KQL: (personstatus:"bosatt") AND (foedselsd
 | `partyId` | Party id. |
 | `partyUuid` | Party uuid. |
 | `displayName`, `firstName`, `lastName` | Name, as Register has it. |
+| `dateOfDeath` | Date of death in Register. With this column, persons who are alive are left out. |
 
 The default is `personIdentifier,userId,partyId,partyUuid`.
 
@@ -270,7 +272,7 @@ an endpoint, and its flags are query parameters with the same names:
 
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
-| `GET /find/persons` | `testudo find persons` | `count`, `kql`, `name`, `json`, `env`, `format`, `columns` |
+| `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `name`, `json`, `env`, `format`, `columns` |
 | `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `json`, `env`, `format`, `columns` |
 
 ```bash
@@ -492,6 +494,13 @@ that the ones in a file still exist and have the same ids:
 ```bash
 testudo find organizations --orgno 313490114,312495333 --env at23 --format csv \
   --columns organizationIdentifier,partyId,partyUuid,ssn
+```
+
+**Dead persons.** For tests of what happens with a user who has died:
+
+```bash
+testudo find persons --dead --count 5 --env at23 --format csv \
+  --columns personIdentifier,userId,partyUuid,dateOfDeath
 ```
 
 **Persons with something special.** Write your own KQL for Folkeregisteret.
