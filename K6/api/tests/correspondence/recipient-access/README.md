@@ -8,6 +8,9 @@ level 3 for system users.
 
 - `system-user-reads-correspondence.js`: a system user with the access package
   finds the dialog and downloads the attachment through the dialog's link.
+- `system-user-without-access-package.js`: a system user with another access
+  package does not find the dialog, and is refused the dialog and the
+  attachment.
 
 The organisations are the customers in
 `authentication/change-request-system-user/end-users-<env>.csv`. The system

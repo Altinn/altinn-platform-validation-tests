@@ -4,3 +4,7 @@ test_definitions:
   - test_file: system-user-reads-correspondence.js
     contexts:
       - environment: at23
+
+  - test_file: system-user-without-access-package.js
+    contexts:
+      - environment: at23

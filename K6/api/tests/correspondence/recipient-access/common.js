@@ -4,7 +4,7 @@ import { CorrespondenceClient } from "../../../../clients/correspondence/index.j
 import { DialogSearchParamsBuilder } from "../../../../clients/dialogporten/enduser/dialogs-search-params-builder.js";
 import { EnduserApiClient } from "../../../../clients/dialogporten/enduser/index.js";
 import { SystemUserTokenBuilder, SystemUserTokenGenerator } from "../../../../common-imports.js";
-import { lazy, retry } from "../../../../helpers.js";
+import { getOptions, lazy, retry } from "../../../../helpers.js";
 import { AltinnScopes, CreateScopeString, DigDirScopes } from "../../../../scopes.js";
 import { GetCorrespondence, UploadCorrespondences } from "../../../building-blocks/correspondence/correspondence/index.js";
 import { GetDialogs } from "../../../building-blocks/dialogporten/enduser/index.js";
@@ -166,6 +166,23 @@ function waitForPublishedDialog(correspondenceId) {
     });
 
     return dialogId;
+}
+
+/**
+ * Builds options for a test where the reader is meant to be refused.
+ *
+ * Every check has to pass, like in the other correspondence tests, but the
+ * refusals are failed requests to k6, so http_req_failed is not held to zero.
+ *
+ * @param {{ [key: string]: string }[]} labels Request labels.
+ * @returns Options for a refusal test.
+ */
+export function getRefusalOptions(labels) {
+    const options = getOptions(labels);
+
+    options.thresholds.checks = ["rate>=1.0"];
+
+    return options;
 }
 
 /**

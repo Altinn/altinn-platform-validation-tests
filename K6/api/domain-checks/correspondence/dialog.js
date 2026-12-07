@@ -1,6 +1,6 @@
 import { check } from "k6";
 
-import { V1EndUserDialogsQueriesGet_Dialog } from "../../../clients/dialogporten/enduser/types.js";
+import { PaginatedListOfV1EndUserDialogsQueriesSearch_Dialog, V1EndUserDialogsQueriesGet_Dialog } from "../../../clients/dialogporten/enduser/types.js";
 
 /**
  * What the dialog Correspondence created for a correspondence should say.
@@ -107,7 +107,31 @@ function CheckDownloadedAttachment(response, expectedSizeBytes) {
     return success;
 }
 
+/**
+ * Checks that a dialog search did not list the dialog for a correspondence.
+ *
+ * @param {PaginatedListOfV1EndUserDialogsQueriesSearch_Dialog|null} dialogs The search result.
+ * @param {string} dialogId The dialog the sender sees on the correspondence.
+ * @returns {boolean} True if the search answered and the dialog was not in it.
+ */
+function CheckDialogNotListed(dialogs, dialogId) {
+    const success = check(dialogs, {
+        "CheckDialogNotListed - Search answered": (d) => Array.isArray(d?.items),
+        "CheckDialogNotListed - Dialog is not listed": (d) =>
+            !(d?.items ?? []).some((item) => item.id === dialogId),
+    });
+
+    if (!success) {
+        console.error(
+            `CheckDialogNotListed - expected ${dialogId} to be left out, got ${JSON.stringify((dialogs?.items ?? []).map((item) => item.id))}`,
+        );
+    }
+
+    return success;
+}
+
 export const CorrespondenceDialogDomainChecks = {
+    CheckDialogNotListed,
     CheckDialogForCorrespondence,
     CheckAttachmentLinksToCorrespondence,
     CheckDownloadedAttachment,
