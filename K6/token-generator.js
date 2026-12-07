@@ -72,6 +72,8 @@ const config = {
  * @property {string} [scopes] Space separated scopes.
  * @property {string} [systemUserId] Identifier of the system user the token acts as.
  * @property {string} [systemUserOrg] Organisation number of the organisation that holds the system user.
+ * @property {string} [orgNo] Organisation number of the vendor whose system the token is for, which becomes the consumer.
+ * @property {string} [clientId] Client id the system was registered with.
  * @property {string|number} [ttl] Lifetime in seconds.
  */
 
@@ -569,6 +571,7 @@ export class PlatformTokenBuilder {
  *
  * `withEnvironment` → `env`, `withScopes` → `scopes`, `withSystemUserId` →
  * `systemUserId`, `withSystemUserOrganizationNumber` → `systemUserOrg`,
+ * `withConsumerOrganizationNumber` → `orgNo`, `withClientId` → `clientId`,
  * `withTtl` → `ttl`.
  *
  * Starts out with `env` from `__ENV.ENVIRONMENT` and `ttl` 3600, like the
@@ -577,7 +580,9 @@ export class PlatformTokenBuilder {
  * The token is the Altinn token a vendor's system gets once Maskinporten has
  * issued it a system user token and it has been exchanged, with authentication
  * level 3. The token generator does not look the system user up, so what the
- * token may reach is decided by the API that receives it.
+ * token may reach is decided by the API that receives it. Left out, the consumer
+ * defaults to Digdir and the client id to a random one, so set both to the
+ * system's vendor and client id for a token like the one the exchange issues.
  */
 export class SystemUserTokenBuilder {
     constructor() {
@@ -619,6 +624,24 @@ export class SystemUserTokenBuilder {
      */
     withSystemUserOrganizationNumber(orgNo) {
         this.options.systemUserOrg = orgNo;
+        return this;
+    }
+
+    /**
+     * @param {string} orgNo Organisation number of the vendor whose system the token is for.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withConsumerOrganizationNumber(orgNo) {
+        this.options.orgNo = orgNo;
+        return this;
+    }
+
+    /**
+     * @param {string} clientId Client id the system was registered with.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withClientId(clientId) {
+        this.options.clientId = clientId;
         return this;
     }
 

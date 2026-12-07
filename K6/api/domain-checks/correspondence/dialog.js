@@ -41,44 +41,32 @@ function CheckDialogForCorrespondence(dialog, expected) {
 }
 
 /**
- * Finds the link the dialog gives for downloading an attachment.
- *
- * @param {V1EndUserDialogsQueriesGet_Dialog|null} dialog The dialog as an end user reads it.
- * @returns {string|undefined} The first attachment url, or undefined when the dialog has none.
- */
-function FindAttachmentUrl(dialog) {
-    return dialog?.attachments?.[0]?.urls?.[0]?.url;
-}
-
-/**
- * Checks that the reader may open the dialog's attachment, and that its link
- * points at the attachment in Correspondence.
+ * Checks that the reader may open the dialog's attachment, and that its link is
+ * the download url for the attachment in Correspondence.
  *
  * Dialogporten replaces the url with "urn:dialogporten:unauthorized" when the
  * reader may not open it, so the link only says where it goes when the
  * attachment is authorized.
  *
  * @param {V1EndUserDialogsQueriesGet_Dialog|null} dialog The dialog as an end user reads it.
- * @param {string} correspondenceId The correspondence the attachment belongs to.
- * @param {string} attachmentId The attachment that was uploaded with it.
- * @returns {boolean} True if the attachment is authorized and links to Correspondence.
+ * @param {string} expectedUrl The Correspondence download url for the attachment that was uploaded.
+ * @returns {boolean} True if the attachment is authorized and links to it.
  */
-function CheckAttachmentLinksToCorrespondence(dialog, correspondenceId, attachmentId) {
-    const expectedPath = `/correspondence/api/v1/correspondence/${correspondenceId}/attachment/${attachmentId}/download`;
-    const url = FindAttachmentUrl(dialog);
+function CheckAttachmentLinksToCorrespondence(dialog, expectedUrl) {
+    const url = dialog?.attachments?.[0]?.urls?.[0]?.url;
 
     const success = check(dialog, {
         "CheckAttachmentLinksToCorrespondence - Dialog has one attachment": (d) =>
             d?.attachments?.length === 1,
         "CheckAttachmentLinksToCorrespondence - Reader may open the attachment": (d) =>
             d?.attachments?.[0]?.isAuthorized === true,
-        "CheckAttachmentLinksToCorrespondence - Link points at the attachment in Correspondence": () =>
-            typeof url === "string" && url.endsWith(expectedPath),
+        "CheckAttachmentLinksToCorrespondence - Link is the attachment's download url in Correspondence": () =>
+            url === expectedUrl,
     });
 
     if (!success) {
         console.error(
-            `CheckAttachmentLinksToCorrespondence - expected a link ending in ${expectedPath}, got ${JSON.stringify(dialog?.attachments)}`,
+            `CheckAttachmentLinksToCorrespondence - expected a link to ${expectedUrl}, got ${JSON.stringify(dialog?.attachments)}`,
         );
     }
 
@@ -88,19 +76,22 @@ function CheckAttachmentLinksToCorrespondence(dialog, correspondenceId, attachme
 /**
  * Checks that a downloaded attachment is the one that was uploaded.
  *
- * @param {import("k6/http").RefinedResponse<"text">|null} response The download response.
- * @param {number} expectedSizeBytes Size of the uploaded attachment.
+ * @param {import("k6/http").RefinedResponse<"binary">|null} response The download response, read as binary.
+ * @param {number} expectedSizeBytes Size of the uploaded attachment in bytes.
  * @returns {boolean} True if the downloaded attachment has the uploaded size.
  */
 function CheckDownloadedAttachment(response, expectedSizeBytes) {
+    const body = response?.body;
+    const sizeBytes = body instanceof ArrayBuffer ? body.byteLength : undefined;
+
     const success = check(response, {
-        "CheckDownloadedAttachment - Attachment has the uploaded size": (r) =>
-            typeof r?.body === "string" && r.body.length === expectedSizeBytes,
+        "CheckDownloadedAttachment - Attachment has the uploaded size": () =>
+            sizeBytes === expectedSizeBytes,
     });
 
     if (!success) {
         console.error(
-            `CheckDownloadedAttachment - expected ${expectedSizeBytes} bytes, got ${typeof response?.body === "string" ? response.body.length : "no body"}`,
+            `CheckDownloadedAttachment - expected ${expectedSizeBytes} bytes, got ${sizeBytes ?? "no binary body"}`,
         );
     }
 
