@@ -29,6 +29,61 @@ var UnitTypes = []string{
 	"UTLA", "UTLANS", "VIFE", "VPFO",
 }
 
+// UnitTypeNames are the names of the unit types in UnitTypes, from
+// Enhetsregisteret's list of organisasjonsformer
+// (https://data.brreg.no/enhetsregisteret/api/organisasjonsformer). IS,
+// NOKUS, REV, UTLANS and VIFE are not in that list, so theirs are the
+// descriptions in Access Management (EntityVariantConstants.cs in
+// altinn-auth).
+var UnitTypeNames = map[string]string{
+	"ADOS":   "Administrativ enhet - offentlig sektor",
+	"ANNA":   "Annen juridisk person",
+	"ANS":    "Ansvarlig selskap med solidarisk ansvar",
+	"AS":     "Aksjeselskap",
+	"ASA":    "Allmennaksjeselskap",
+	"BA":     "Selskap med begrenset ansvar",
+	"BBL":    "Boligbyggelag",
+	"BO":     "Andre bo",
+	"BRL":    "Borettslag",
+	"DA":     "Ansvarlig selskap med delt ansvar",
+	"ENK":    "Enkeltpersonforetak",
+	"ESEK":   "Eierseksjonssameie",
+	"FKF":    "Fylkeskommunalt foretak",
+	"FLI":    "Forening/lag/innretning",
+	"FYLK":   "Fylkeskommune",
+	"GFS":    "Gjensidig forsikringsselskap",
+	"IKJP":   "Andre ikke-juridiske personer",
+	"IKS":    "Interkommunalt selskap",
+	"IS":     "Et samarbeidsarrangement der en eller flere aktører driver næringsvirksomhet for felles regning og risiko",
+	"KBO":    "Konkursbo",
+	"KF":     "Kommunalt foretak",
+	"KIRK":   "Den norske kirke",
+	"KOMM":   "Kommune",
+	"KS":     "Kommandittselskap",
+	"KTRF":   "Kontorfellesskap",
+	"NOKUS":  "Norskkontrollert utenlandsk selskap",
+	"NUF":    "Norskregistrert utenlandsk foretak",
+	"OPMV":   "Særskilt oppdelt enhet, jf. mval. § 2-2",
+	"ORGL":   "Organisasjonsledd",
+	"PERS":   "Andre enkeltpersoner som registreres i tilknyttet register",
+	"PK":     "Pensjonskasse",
+	"PRE":    "Partrederi",
+	"REV":    "Enkeltpersoner som registreres i Revisorregisteret",
+	"SA":     "Samvirkeforetak",
+	"SAM":    "Tingsrettslig sameie",
+	"SE":     "Europeisk selskap",
+	"SF":     "Statsforetak",
+	"SPA":    "Sparebank",
+	"STAT":   "Staten",
+	"STI":    "Stiftelse",
+	"SÆR":    "Annet foretak iflg. særskilt lov",
+	"TVAM":   "Tvangsregistrert for MVA",
+	"UTLA":   "Utenlandsk enhet",
+	"UTLANS": "Utenlandsk ansvarlig selskap",
+	"VIFE":   "Virksomhet drevet i fellesskap, jf mval § 12, 4.le",
+	"VPFO":   "Verdipapirfond",
+}
+
 // DefaultUnitType is the unit type fetched when none is chosen.
 const DefaultUnitType = "AS"
 

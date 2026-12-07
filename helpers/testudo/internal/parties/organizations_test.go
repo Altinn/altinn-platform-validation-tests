@@ -488,6 +488,19 @@ func TestFindUnitType(t *testing.T) {
 	}
 }
 
+// TestUnitTypeNames checks that every unit type has a name, and that there
+// are no names for others.
+func TestUnitTypeNames(t *testing.T) {
+	for _, unitType := range UnitTypes {
+		if UnitTypeNames[unitType] == "" {
+			t.Errorf("%s has no name", unitType)
+		}
+	}
+	if len(UnitTypeNames) != len(UnitTypes) {
+		t.Errorf("%d names for %d unit types", len(UnitTypeNames), len(UnitTypes))
+	}
+}
+
 func TestLeader(t *testing.T) {
 	parse := func(s string) []rollegruppe {
 		var g []rollegruppe

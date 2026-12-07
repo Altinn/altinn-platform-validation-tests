@@ -166,9 +166,14 @@ type commandOptions struct {
 // organizationOptions are the choices for testudo find organizations.
 type organizationOptions struct {
 	commandOptions
-	UnitTypes   []string `json:"unitTypes"`
-	PersonRoles []string `json:"personRoles"`
-	Roles       []string `json:"roles"`
+	UnitTypes       []string          `json:"unitTypes"`
+	UnitTypeNames   map[string]string `json:"unitTypeNames"`
+	DefaultUnitType string            `json:"defaultUnitType"`
+	PersonRoles     []string          `json:"personRoles"`
+	// PersonRolesByUnitType are the person roles organizations of each unit
+	// type have in Tenor, so the page only offers those.
+	PersonRolesByUnitType map[string][]string `json:"personRolesByUnitType"`
+	Roles                 []string            `json:"roles"`
 }
 
 // options is GET /options: the environments, columns and lists the web page
@@ -196,9 +201,12 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 				Columns:        columnNames(organizationColumns),
 				DefaultColumns: defaultOrganizationColumns,
 			},
-			UnitTypes:   parties.UnitTypes,
-			PersonRoles: personRoles,
-			Roles:       roles,
+			UnitTypes:             parties.UnitTypes,
+			UnitTypeNames:         parties.UnitTypeNames,
+			DefaultUnitType:       parties.DefaultUnitType,
+			PersonRoles:           personRoles,
+			PersonRolesByUnitType: parties.PersonRolesByUnitType,
+			Roles:                 roles,
 		},
 	})
 }

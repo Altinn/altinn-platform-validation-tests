@@ -310,7 +310,10 @@ func TestServeOptions(t *testing.T) {
 	org := options.Organizations
 	if !slices.Equal(org.Columns, columnNames(organizationColumns)) ||
 		!slices.Equal(org.DefaultColumns, defaultOrganizationColumns) ||
-		!slices.Contains(org.UnitTypes, "ENK") || !slices.Contains(org.PersonRoles, "styreleder") ||
+		!slices.Contains(org.UnitTypes, "ENK") || org.UnitTypeNames["ENK"] != "Enkeltpersonforetak" ||
+		org.DefaultUnitType != "AS" ||
+		!slices.Contains(org.PersonRoles, "styreleder") ||
+		!slices.Contains(org.PersonRolesByUnitType["ENK"], "innehaver") ||
 		!slices.Equal(org.Roles, []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) {
 		t.Errorf("organizations = %+v", org)
 	}

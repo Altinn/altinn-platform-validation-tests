@@ -331,8 +331,12 @@ origins get no `Access-Control-Allow-Origin`, but `--cors-origin` does not
 stop anyone from calling the API; see the note below.
 
 The page builds its form from `GET /options`, which gives the environments,
-the columns of each command and the lists for `unit-type`, `person-role` and
-`role`, as JSON.
+the columns of each command and the lists for `unit-type` (with the name of
+each unit type), `person-role` and `role`, as JSON. It also gives the person
+roles that organizations of each unit type have in Tenor, so the page only
+offers those for the chosen unit types. That table is in
+`internal/parties/personroles_by_unit_type.go`, made from a sample of each unit
+type in Tenor, see [Development](#development).
 
 > [!NOTE]
 > The server answers anyone who can reach it, with your keys. Keep the default
@@ -719,6 +723,16 @@ make fmt      # formats the code
 
 `TestGenerate` in `internal/k6manifest/` runs k6, and fails when it is not on
 PATH. Install k6 before you run the tests.
+
+`internal/parties/personroles_by_unit_type.go`, the person roles of each unit
+type for the web page, is made from Tenor. Make it again when a unit type or a
+person role is added, which `TestPersonRolesByUnitType` notices. It reads up to
+500 organizations of each unit type, with the Maskinporten key in
+`~/.testudo.yaml`:
+
+```bash
+go test ./internal/parties -run TestGeneratePersonRolesByUnitType -generate -timeout 30m
+```
 
 Editors that use gopls see the full build, and leave `commands_slim.go` out. To
 work on the slim build, set `"buildFlags": ["-tags=slim"]` in the gopls
