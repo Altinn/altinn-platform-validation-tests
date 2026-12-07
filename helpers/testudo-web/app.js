@@ -7,10 +7,12 @@
 //               parameters it gives, and keeping it for the next visit
 //   command.js  the testudo command that does the same as the form
 //   result.js   the result: the table or JSON, errors, Copy and Download
+//   detail.js   the detail panel: everything about one row, looked up again
 //   csv.js      parses the CSV from testudo serve
 //   clipboard.js copies text, and says so in a toast
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
+import { setUpDetail } from "./detail.js";
 import { applyPreset, currentSearch, setBusy, setUpForm } from "./form.js";
 import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
 
@@ -29,14 +31,18 @@ async function init() {
         showError(`Could not load the form: ${err.message}`, "danger");
         return;
     }
-    setUpForm(options, find);
+    const fromLink = setUpForm(options, find);
     setUpResult();
+    setUpDetail();
     for (const button of document.querySelectorAll(".presets button")) {
         const preset = /** @type {HTMLButtonElement} */ (button).dataset;
         button.addEventListener("click", () => {
             applyPreset({ mode: preset.mode, count: preset.count, unitType: preset.unitType });
             find();
         });
+    }
+    if (fromLink) {
+        find();
     }
 }
 

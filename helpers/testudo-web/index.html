@@ -153,7 +153,10 @@
             <div>
                 <div class="command-header">
                     <span class="ds-paragraph subtle" data-size="sm">Same as</span>
-                    <button id="copy-command" type="button" class="ds-button" data-variant="tertiary" data-size="sm">Copy</button>
+                    <span>
+                        <button id="copy-link" type="button" class="ds-button" data-variant="tertiary" data-size="sm">Copy link</button>
+                        <button id="copy-command" type="button" class="ds-button" data-variant="tertiary" data-size="sm">Copy</button>
+                    </span>
                 </div>
                 <code id="command" class="command" data-color-scheme="dark"></code>
             </div>
@@ -189,6 +192,27 @@
             </div>
         </section>
     </main>
+
+    <dialog id="detail" class="detail" aria-labelledby="detail-title">
+        <div class="detail-header">
+            <div>
+                <h2 id="detail-title" class="ds-heading" data-size="xs"></h2>
+                <p id="detail-subtitle" class="ds-paragraph subtle monospace" data-size="sm"></p>
+            </div>
+            <button id="detail-close" type="button" class="ds-button" data-variant="tertiary" data-size="sm" aria-label="Close">✕</button>
+        </div>
+        <div id="detail-body" class="detail-body"></div>
+        <div class="detail-footer">
+            <div class="command-header">
+                <span class="ds-paragraph subtle" data-size="sm">Same as</span>
+                <span>
+                    <button id="detail-copy-json" type="button" class="ds-button" data-variant="tertiary" data-size="sm">Copy JSON</button>
+                    <button id="detail-copy-command" type="button" class="ds-button" data-variant="tertiary" data-size="sm">Copy</button>
+                </span>
+            </div>
+            <code id="detail-command" class="command" data-color-scheme="dark"></code>
+        </div>
+    </dialog>
 
     <div id="toast" class="toast" role="status" hidden></div>
 </body>

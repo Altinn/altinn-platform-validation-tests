@@ -3,6 +3,7 @@
 
 import { copyText } from "./clipboard.js";
 import { parseCSV } from "./csv.js";
+import { openDetail } from "./detail.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
@@ -40,6 +41,7 @@ export function showSearching() {
 export function showResult(search, body, seconds) {
     const isJSON = search.params.get("format") === "json";
     result = {
+        search,
         body,
         type: isJSON ? "application/json" : "text/csv",
         filename: `${search.mode}-${search.params.get("env")}.${isJSON ? "json" : "csv"}`,
@@ -48,7 +50,7 @@ export function showResult(search, body, seconds) {
     const count = isJSON ? showJSON(body) : showTable(parseCSV(body));
     statusText.textContent = `${count} ${search.mode} in ${seconds} s`;
     if (!isJSON && count > 0) {
-        statusText.textContent += ". Click a value or a column name to copy it.";
+        statusText.textContent += ". Click a value or a column name to copy it, or › to see everything about a row.";
     }
     const asked = search.params.get("count");
     if (asked && count < Number(asked)) {
@@ -86,7 +88,8 @@ export function clearResult() {
 }
 
 /**
- * Shows the CSV rows as a table.
+ * Shows the CSV rows as a table, with a button first in each row that opens
+ * the detail panel.
  *
  * @param {string[][]} rows The rows, the header first.
  * @returns {number} The number of rows, without the header.
@@ -94,6 +97,9 @@ export function clearResult() {
 function showTable(rows) {
     const [header = [], ...body] = rows;
     const headRow = table.tHead.insertRow();
+    const detailHeader = document.createElement("th");
+    detailHeader.append(Object.assign(document.createElement("span"), { className: "ds-sr-only", textContent: "Details" }));
+    headRow.append(detailHeader);
     for (const name of header) {
         const th = document.createElement("th");
         const button = document.createElement("button");
@@ -103,6 +109,12 @@ function showTable(rows) {
     }
     for (const values of body) {
         const tr = table.tBodies[0].insertRow();
+        const open = document.createElement("button");
+        Object.assign(open, { type: "button", className: "detail-open", textContent: "›", title: "See everything about it" });
+        open.ariaLabel = `See everything about ${values[header.indexOf("displayName")] || values[0]}`;
+        const openCell = tr.insertCell();
+        openCell.className = "detail-cell";
+        openCell.append(open);
         for (const value of values) {
             tr.insertCell().textContent = value;
         }
@@ -126,12 +138,20 @@ function showJSON(body) {
 
 /**
  * Copies a value when a cell is clicked, and all the values of a column when
- * its name is clicked, one per line.
+ * its name is clicked, one per line. The button first in a row opens the
+ * detail panel.
  *
  * @param {MouseEvent} event The click.
  */
 function copyFromTable(event) {
     const target = /** @type {HTMLElement} */ (event.target);
+    const openButton = target.closest(".detail-open");
+    if (openButton) {
+        const names = [...table.tHead.rows[0].cells].slice(1).map((th) => th.textContent);
+        const cells = [...openButton.closest("tr").cells].slice(1);
+        openDetail(result.search, Object.fromEntries(names.map((name, i) => [name, cells[i].textContent])));
+        return;
+    }
     const columnButton = target.closest(".column-copy");
     if (columnButton) {
         const index = /** @type {HTMLTableCellElement} */ (columnButton.parentElement).cellIndex;
@@ -140,7 +160,7 @@ function copyFromTable(event) {
         return;
     }
     const cell = target.closest("td");
-    if (cell && cell.textContent !== "") {
+    if (cell && !cell.classList.contains("detail-cell") && cell.textContent !== "") {
         copyText(cell.textContent, cell.textContent);
         cell.classList.remove("copied");
         void cell.offsetWidth;

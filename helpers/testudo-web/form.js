@@ -2,7 +2,8 @@
 // that apply to what is chosen, and turns it into the query parameters of
 // the endpoint. Only what is shown is sent, since a disabled field is left
 // out of the form data. The form is kept in the browser, so it is as it was
-// the next time the page opens.
+// the next time the page opens, and in the address of the page, so a link to
+// it opens the same search.
 
 import { copyText } from "./clipboard.js";
 import { commandLine } from "./command.js";
@@ -24,13 +25,15 @@ let defaultUnitType = "";
 let defaultEnv = "";
 
 /**
- * Fills the form with the choices, puts back what was chosen last time, and
- * wires up its events.
+ * Fills the form with the choices, puts back what was chosen last time or
+ * what the link asks for, and wires up its events.
  *
  * @param {object} options The choices from GET /options.
  * @param {function(): void} onSubmit Called when the form is sent.
+ * @returns {boolean} Whether the page was opened from a link to a search.
  */
 export function setUpForm(options, onSubmit) {
+    const link = new URLSearchParams(location.search);
     ({ personRolesByUnitType, defaultUnitType } = options.organizations);
     // Unit types are listed by name and person roles alphabetically, in
     // Norwegian order (æ, ø and å last).
@@ -50,6 +53,10 @@ export function setUpForm(options, onSubmit) {
     }
 
     restore();
+    const fromLink = link.has("mode");
+    if (fromLink) {
+        applyLink(link);
+    }
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     moreOptions.addEventListener("toggle", save);
@@ -63,10 +70,12 @@ export function setUpForm(options, onSubmit) {
         }
     });
     document.getElementById("copy-command").addEventListener("click", () => copyText(command.textContent, "the command"));
+    document.getElementById("copy-link").addEventListener("click", () => copyText(location.href, "the link to the search"));
     document.getElementById("reset").addEventListener("click", () => {
         localStorage.removeItem(storageKey);
-        location.reload();
+        location.href = location.pathname;
     });
+    return fromLink;
 }
 
 /**
@@ -273,7 +282,99 @@ function update() {
 
     moreSummary.textContent = describeMoreOptions(mode);
     command.textContent = commandLine(activeFieldset().dataset.command, parameters());
+    history.replaceState(null, "", `?${String(linkParameters(mode, by)).replaceAll("%2C", ",")}`);
     save();
+}
+
+/**
+ * Gives what goes in the address of the page: what to find, how, and the
+ * query parameters, without format when it is the default.
+ *
+ * @param {string} mode persons or organizations.
+ * @param {string} by How organizations are found.
+ * @returns {URLSearchParams} The parameters.
+ */
+function linkParameters(mode, by) {
+    const link = new URLSearchParams({ mode });
+    if (mode === "organizations") {
+        link.set("by", by);
+    }
+    for (const [name, value] of parameters()) {
+        if (!(name === "format" && value === "csv")) {
+            link.append(name, value);
+        }
+    }
+    return link;
+}
+
+/**
+ * Fills the form with what a link asks for. A value the form does not offer
+ * is left as it was.
+ *
+ * @param {URLSearchParams} link The parameters of the link.
+ */
+function applyLink(link) {
+    const mode = link.get("mode") === "organizations" ? "organizations" : "persons";
+    check("mode", mode);
+    if (form.querySelector(`input[name=by][value="${link.get("by")}"]`)) {
+        check("by", link.get("by"));
+    }
+    if (form.querySelector(`input[name=env][value="${link.get("env")}"]`)) {
+        check("env", link.get("env"));
+    }
+    setValue(`${mode}-count`, link.get("count"));
+    for (const id of ["kql", "orgno", "min-subunits", "role"]) {
+        setValue(id, link.get(id) ?? "");
+    }
+    /** @type {HTMLInputElement} */ (document.getElementById("subunits")).checked = link.get("subunits") === "true";
+    jsonBox.checked = link.get("format") === "json";
+    checkExactly(checkboxes("unit-type"), listIn(link, "unit-type"));
+    update();
+    checkExactly(checkboxes("person-role"), listIn(link, "person-role"));
+    if (link.has("columns")) {
+        const columns = [...form.querySelectorAll(`[data-columns="${mode}"] input`)].map((box) => /** @type {HTMLInputElement} */ (box));
+        checkExactly(columns, listIn(link, "columns"));
+    }
+    update();
+}
+
+/**
+ * Sets the value of a field, unless it is missing or a select does not offer
+ * it.
+ *
+ * @param {string} id The id of the field.
+ * @param {string | null} value The value.
+ */
+function setValue(id, value) {
+    const field = /** @type {HTMLInputElement | HTMLSelectElement} */ (document.getElementById(id));
+    if (value === null || (field instanceof HTMLSelectElement && ![...field.options].some((option) => option.value === value))) {
+        return;
+    }
+    field.value = value;
+}
+
+/**
+ * Checks the checkboxes with the values, and unchecks the others.
+ *
+ * @param {HTMLInputElement[]} boxes The checkboxes.
+ * @param {string[]} values The values to check.
+ */
+function checkExactly(boxes, values) {
+    for (const box of boxes) {
+        box.checked = values.includes(box.value);
+    }
+}
+
+/**
+ * Gives the values of a list parameter, which can be comma-separated or
+ * repeated.
+ *
+ * @param {URLSearchParams} link The parameters.
+ * @param {string} name The name of the parameter.
+ * @returns {string[]} The values.
+ */
+function listIn(link, name) {
+    return link.getAll(name).flatMap((value) => value.split(",")).map((value) => value.trim()).filter(Boolean);
 }
 
 /**
