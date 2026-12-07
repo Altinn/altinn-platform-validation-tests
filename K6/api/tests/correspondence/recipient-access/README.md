@@ -11,6 +11,8 @@ level 3 for system users.
 - `system-user-without-access-package.js`: a system user with another access
   package does not find the dialog, and is refused the dialog and the
   attachment.
+- `person-at-level-3.js`: the daglig leder, logged in at level 3, is refused the
+  dialog and the attachment.
 
 The organisations are the customers in
 `authentication/change-request-system-user/end-users-<env>.csv`. The system

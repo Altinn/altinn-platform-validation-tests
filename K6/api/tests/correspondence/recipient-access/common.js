@@ -3,8 +3,8 @@ import { fail, group } from "k6";
 import { CorrespondenceClient } from "../../../../clients/correspondence/index.js";
 import { DialogSearchParamsBuilder } from "../../../../clients/dialogporten/enduser/dialogs-search-params-builder.js";
 import { EnduserApiClient } from "../../../../clients/dialogporten/enduser/index.js";
-import { SystemUserTokenBuilder, SystemUserTokenGenerator } from "../../../../common-imports.js";
-import { getOptions, lazy, retry } from "../../../../helpers.js";
+import { PersonalTokenBuilder, PersonalTokenGenerator, SystemUserTokenBuilder, SystemUserTokenGenerator } from "../../../../common-imports.js";
+import { fetchTestData, getItemFromList, getOptions, lazy, requireEnv, retry } from "../../../../helpers.js";
 import { AltinnScopes, CreateScopeString, DigDirScopes } from "../../../../scopes.js";
 import { GetCorrespondence, UploadCorrespondences } from "../../../building-blocks/correspondence/correspondence/index.js";
 import { GetDialogs } from "../../../building-blocks/dialogporten/enduser/index.js";
@@ -15,6 +15,7 @@ import { buildUploadCorrespondenceForm, getEnterpriseSenderClient } from "../com
 
 /**
  * @typedef {import("../../authentication/change-request-system-user/commons.js").ArrangedSystemUser} ArrangedSystemUser
+ * @typedef {import("../../authentication/commons.js").EndUser} EndUser
  */
 
 /**
@@ -57,6 +58,12 @@ const publishedLabel = { step: "Arrange - wait for the correspondence to be publ
  */
 
 /**
+ * A correspondence sent to an organisation, and the person who reads it.
+ *
+ * @typedef {SentCorrespondence & {customer: EndUser}} CorrespondenceToPerson
+ */
+
+/**
  * What a test arranges.
  *
  * @typedef {object} ArrangeCorrespondenceParams
@@ -96,6 +103,30 @@ export function arrangeCorrespondenceToSystemUser({ systemNamePrefix, grantedAcc
     }
 
     return [{ ...sent, systemUser }];
+}
+
+/**
+ * Sends a customer from the end user fixture a correspondence with an
+ * attachment, for the daglig leder or innehaver to read as a person.
+ *
+ * Call from a test's setup. The correspondence is not removed afterwards, like
+ * in the other correspondence tests.
+ *
+ * @returns {CorrespondenceToPerson[]} A single arranged correspondence, as a list so the test picks from it with getItemFromList.
+ */
+export function arrangeCorrespondenceToPerson() {
+    requireEnv(["ENVIRONMENT", "BASE_URL"]);
+
+    /** @type {EndUser} */
+    const customer = getItemFromList(fetchTestData(`authentication/change-request-system-user/end-users-${__ENV.ENVIRONMENT}.csv`), true);
+
+    const sent = sendCorrespondence(customer.orgNo);
+
+    if (sent === null) {
+        fail("cannot continue: the correspondence was not published with a dialog");
+    }
+
+    return [{ ...sent, customer }];
 }
 
 /**
@@ -223,6 +254,45 @@ export function getSystemUserClients(systemUser) {
             .withEnvironment(__ENV.ENVIRONMENT)
             .withSystemUserId(systemUser.systemUserId)
             .withSystemUserOrganizationNumber(systemUser.customer.orgNo)
+            .withScopes(READER_SCOPES)
+            .build(),
+    );
+
+    return { dialogportenClient, correspondenceClient };
+}
+
+/**
+ * Creates and caches the clients a person reads with.
+ *
+ * @returns {{tokenGenerator: PersonalTokenGenerator, dialogportenClient: EnduserApiClient, correspondenceClient: CorrespondenceClient}} The token generator and the clients behind it.
+ */
+const getCachedPersonClients = lazy(function () {
+    const tokenGenerator = new PersonalTokenGenerator();
+
+    return {
+        tokenGenerator,
+        dialogportenClient: new EnduserApiClient(__ENV.BASE_URL, tokenGenerator),
+        correspondenceClient: new CorrespondenceClient(__ENV.BASE_URL, tokenGenerator),
+    };
+});
+
+/**
+ * Returns the clients authenticated as the person in a customer.
+ *
+ * @param {EndUser} customer The customer whose daglig leder or innehaver reads.
+ * @param {number} authLevel The authentication level the person logged in with.
+ * @returns {{dialogportenClient: EnduserApiClient, correspondenceClient: CorrespondenceClient}} Clients acting as the person.
+ */
+export function getPersonClients(customer, authLevel) {
+    const { tokenGenerator, dialogportenClient, correspondenceClient } = getCachedPersonClients();
+
+    tokenGenerator.setTokenGeneratorOptions(
+        new PersonalTokenBuilder()
+            .withEnvironment(__ENV.ENVIRONMENT)
+            .withPid(customer.userPid)
+            .withUserId(customer.userId)
+            .withPartyUuid(customer.userPartyUuid)
+            .withAuthLevel(authLevel)
             .withScopes(READER_SCOPES)
             .build(),
     );
