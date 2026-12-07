@@ -236,6 +236,10 @@ select.ds-input[multiple] {
     border-radius: var(--ds-border-radius-md);
 }
 
+.columns label {
+    overflow-wrap: anywhere;
+}
+
 /* The testudo command, as on a terminal. */
 
 .command {
