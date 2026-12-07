@@ -11,6 +11,8 @@ const config = {
         "https://altinn-testtools-token-generator.azurewebsites.net/api/GetPersonalToken",
     getPlatformAccessTokenUrl:
         "https://altinn-testtools-token-generator.azurewebsites.net/api/GetPlatformAccessToken",
+    getSystemUserTokenUrl:
+        "https://altinn-testtools-token-generator.azurewebsites.net/api/GetSystemUserToken",
 };
 
 /**
@@ -63,7 +65,18 @@ const config = {
  */
 
 /**
- * @typedef {PersonalTokenOptions|EnterpriseTokenOptions|PlatformTokenOptions} TokenGeneratorOptions
+ * Query parameters the token generator takes for a system user token.
+ *
+ * @typedef {object} SystemUserTokenOptions
+ * @property {string} [env] Environment the token is issued for.
+ * @property {string} [scopes] Space separated scopes.
+ * @property {string} [systemUserId] Identifier of the system user the token acts as.
+ * @property {string} [systemUserOrg] Organisation number of the organisation that holds the system user.
+ * @property {string|number} [ttl] Lifetime in seconds.
+ */
+
+/**
+ * @typedef {PersonalTokenOptions|EnterpriseTokenOptions|PlatformTokenOptions|SystemUserTokenOptions} TokenGeneratorOptions
  */
 
 const PERSONAL_TOKEN_TAGS = {
@@ -90,9 +103,17 @@ const PLATFORM_TOKEN_TAGS = {
     },
 };
 
+const SYSTEM_USER_TOKEN_TAGS = {
+    getToken: {
+        token_generator: "system-user-token-generator",
+        name: config.getSystemUserTokenUrl,
+        action: "get-token",
+    },
+};
+
 /**
- * Base token generator. Shared by the personal, enterprise and platform
- * generators, which differ only in endpoint and tags.
+ * Base token generator. Shared by the personal, enterprise, platform and system
+ * user generators, which differ only in endpoint and tags.
  *
  * Options are sent as query parameters; any option with an `undefined` value is
  * left out. Tokens are cached per option set for the lifetime of the VU.
@@ -544,6 +565,81 @@ export class PlatformTokenBuilder {
 }
 
 /**
+ * System user token builder.
+ *
+ * `withEnvironment` → `env`, `withScopes` → `scopes`, `withSystemUserId` →
+ * `systemUserId`, `withSystemUserOrganizationNumber` → `systemUserOrg`,
+ * `withTtl` → `ttl`.
+ *
+ * Starts out with `env` from `__ENV.ENVIRONMENT` and `ttl` 3600, like the
+ * personal and enterprise builders.
+ *
+ * The token is the Altinn token a vendor's system gets once Maskinporten has
+ * issued it a system user token and it has been exchanged, with authentication
+ * level 3. The token generator does not look the system user up, so what the
+ * token may reach is decided by the API that receives it.
+ */
+export class SystemUserTokenBuilder {
+    constructor() {
+        this.options = /** @type {SystemUserTokenOptions} */ ({});
+        this.options.env = __ENV.ENVIRONMENT;
+        this.options.ttl = 3600;
+    }
+
+    /**
+     * @param {string} environment Environment the token is issued for.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withEnvironment(environment) {
+        this.options.env = environment;
+        return this;
+    }
+
+    /**
+     * @param {string} scopes Space separated scopes.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withScopes(scopes) {
+        this.options.scopes = scopes;
+        return this;
+    }
+
+    /**
+     * @param {string} systemUserId Identifier of the system user the token acts as.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withSystemUserId(systemUserId) {
+        this.options.systemUserId = systemUserId;
+        return this;
+    }
+
+    /**
+     * @param {string} orgNo Organisation number of the organisation that holds the system user.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withSystemUserOrganizationNumber(orgNo) {
+        this.options.systemUserOrg = orgNo;
+        return this;
+    }
+
+    /**
+     * @param {string|number} ttl Lifetime in seconds.
+     * @returns {SystemUserTokenBuilder} This builder, for chaining.
+     */
+    withTtl(ttl) {
+        this.options.ttl = ttl;
+        return this;
+    }
+
+    /**
+     * @returns {SystemUserTokenOptions} The built options, to pass to the generator.
+     */
+    build() {
+        return { ...this.options };
+    }
+}
+
+/**
  * Personal token generator.
  */
 export class PersonalTokenGenerator extends BaseTokenGenerator {
@@ -621,5 +717,32 @@ export class PlatformTokenGenerator extends BaseTokenGenerator {
      */
     static get TAGS() {
         return PLATFORM_TOKEN_TAGS;
+    }
+}
+
+/**
+ * System user token generator.
+ */
+export class SystemUserTokenGenerator extends BaseTokenGenerator {
+    /**
+     * @param {TokenGeneratorOptions} [options] - Built options from the matching builder.
+     * @param {string} [username] - Basic auth username; defaults to __ENV.TOKEN_GENERATOR_USERNAME.
+     * @param {string} [password] - Basic auth password; defaults to __ENV.TOKEN_GENERATOR_PASSWORD.
+     */
+    constructor(options, username, password) {
+        super({
+            endpoint: config.getSystemUserTokenUrl,
+            tags: SYSTEM_USER_TOKEN_TAGS.getToken,
+            options,
+            username,
+            password,
+        });
+    }
+
+    /**
+     * @returns {typeof SYSTEM_USER_TOKEN_TAGS} The tags this generator puts on its requests, for use in threshold labels.
+     */
+    static get TAGS() {
+        return SYSTEM_USER_TOKEN_TAGS;
     }
 }

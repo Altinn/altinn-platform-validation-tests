@@ -610,7 +610,7 @@ func TestFindPersonsAndOrganizationsLimitCount(t *testing.T) {
 	}
 
 	for _, count := range []int{0, -1, MaxCount + 1, math.MaxInt} {
-		_, err := FindPersons(context.Background(), c, reg, "", count, "at23", &bytes.Buffer{})
+		_, err := FindPersons(context.Background(), c, reg, "", false, count, "at23", &bytes.Buffer{})
 		if !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "count must be between 1 and 1000") {
 			t.Errorf("persons, count %d: err = %v", count, err)
 		}

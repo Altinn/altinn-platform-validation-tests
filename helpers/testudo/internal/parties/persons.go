@@ -45,17 +45,30 @@ func DefaultPersonKQL(now time.Time) string {
 	)
 }
 
+// DeadPersonKQL gives persons with personstatus doed.
+func DeadPersonKQL() string {
+	return tenor.Eq(tenor.FregPersonstatus, tenor.PersonstatusDoed)
+}
+
 // FindPersons fetches count persons who match kql and exist both in Tenor and
-// in Register for env. Empty kql gives DefaultPersonKQL. Persons who do not
-// exist in Register are replaced with new ones from Tenor, in up to
-// maxRegisterRounds rounds, and how many were replaced is written to log.
-func FindPersons(ctx context.Context, c *tenor.Client, reg *register.Client, kql string, count int, env string, log io.Writer) ([]Person, error) {
+// in Register for env. Empty kql gives DefaultPersonKQL, or DeadPersonKQL
+// with dead. With dead, kql must be empty, and only persons who are dead in
+// Register too (dateOfDeath) are kept. Persons who do not exist in Register,
+// or with dead are alive there, are replaced with new ones from Tenor, in up
+// to maxRegisterRounds rounds, and how many were replaced is written to log.
+func FindPersons(ctx context.Context, c *tenor.Client, reg *register.Client, kql string, dead bool, count int, env string, log io.Writer) ([]Person, error) {
 	if count < 1 || count > MaxCount {
 		return nil, fmt.Errorf("%w: count must be between 1 and %d, got %d", errs.Invalid, MaxCount, count)
 	}
+	if dead && kql != "" {
+		return nil, fmt.Errorf("%w: dead persons cannot be fetched with your own KQL", errs.Invalid)
+	}
+	if dead {
+		kql = DeadPersonKQL()
+	}
 	seen := map[string]bool{}
 	persons := make([]Person, 0, count)
-	notInRegister := 0
+	notInRegister, aliveInRegister := 0, 0
 	for round := 0; round < maxRegisterRounds && len(persons) < count; round++ {
 		candidates, err := fetchPersons(ctx, c, kql, count-len(persons))
 		if err != nil {
@@ -86,6 +99,10 @@ func FindPersons(ctx context.Context, c *tenor.Client, reg *register.Client, kql
 				notInRegister++
 				continue
 			}
+			if dead && party.DateOfDeath == "" {
+				aliveInRegister++
+				continue
+			}
 			persons = append(persons, Person{Kildedata: k.kildedata, Party: party})
 			if len(persons) == count {
 				break
@@ -94,6 +111,9 @@ func FindPersons(ctx context.Context, c *tenor.Client, reg *register.Client, kql
 	}
 	if notInRegister > 0 {
 		fmt.Fprintf(log, "Register (%s): %d persons from Tenor do not exist and were replaced.\n", env, notInRegister)
+	}
+	if aliveInRegister > 0 {
+		fmt.Fprintf(log, "Register (%s): %d persons who are dead in Tenor have no date of death in Register and were replaced.\n", env, aliveInRegister)
 	}
 	return persons, nil
 }

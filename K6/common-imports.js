@@ -10,6 +10,8 @@ export {
     PersonalTokenGenerator,
     PlatformTokenBuilder,
     PlatformTokenGenerator,
+    SystemUserTokenBuilder,
+    SystemUserTokenGenerator,
 } from "./token-generator.js";
 export {
     randomIntBetween,
