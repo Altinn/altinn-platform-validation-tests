@@ -7,7 +7,8 @@ Correspondence. The resource's policy grants read on the access package
 level 3 for system users.
 
 - `system-user-reads-correspondence.js`: a system user with the access package
-  finds the dialog and downloads the attachment through the dialog's link.
+  finds the dialog, checks that the dialog links to the attachment's download
+  url in Correspondence, and downloads the attachment from there.
 - `system-user-without-access-package.js`: a system user with another access
   package does not find the dialog, and is refused the dialog and the
   attachment.
@@ -17,10 +18,14 @@ The organisations are the customers in
 user tests register a system, have the customer approve a system user on it,
 and remove both again in the teardown. The system user token comes from the
 token generator's `GetSystemUserToken`, which issues level 3 like Maskinporten.
+The token names the vendor and the client id the system was registered with,
+like a token from the exchange, but the Maskinporten lookup of the system user
+and the exchange itself are not tested here.
 
 The setup waits until the sender sees the correspondence published with a
 dialog. The dialog turns up before the correspondence is published, and until
-then Correspondence answers the recipient with 404. The correspondences are not
+then Correspondence answers the recipient with 404. After that wait the reader
+searches once. The correspondences are not
 removed afterwards, like in the other correspondence tests.
 
 Runs in at23, where the tests were verified.

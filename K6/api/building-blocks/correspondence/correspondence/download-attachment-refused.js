@@ -24,13 +24,19 @@ export function DownloadAttachmentRefused(
     attachmentId,
     labels = null,
 ) {
-    const res = withRetries(
-        () => correspondenceClient.DownloadAttachment(
-            correspondenceId,
-            attachmentId,
-            labels,
-        ),
-        "DownloadAttachmentRefused",
+    // The download answers with bytes rather than text, which the retry helper,
+    // written for the json endpoints, has no way to express.
+    const res = /** @type {import("k6/http").RefinedResponse<"binary">} */ (
+        /** @type {unknown} */ (withRetries(
+            () => /** @type {import("k6/http").RefinedResponse<"text">} */ (
+                /** @type {unknown} */ (correspondenceClient.DownloadAttachment(
+                    correspondenceId,
+                    attachmentId,
+                    labels,
+                ))
+            ),
+            "DownloadAttachmentRefused",
+        ))
     );
 
     const refused = check(res, {

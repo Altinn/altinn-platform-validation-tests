@@ -14,7 +14,7 @@ import { withRetries } from "../../common/retry.js";
  * Attachment identifier.
  * @param {{[key: string]: string}|null} [labels]
  * Optional k6 request labels.
- * @returns {import("k6/http").RefinedResponse<"text">|null}
+ * @returns {import("k6/http").RefinedResponse<"binary">|null}
  * Response containing the binary attachment, or null if the request failed.
  */
 export function DownloadAttachment(
@@ -23,13 +23,19 @@ export function DownloadAttachment(
     attachmentId,
     labels = null,
 ) {
-    const res = withRetries(
-        () => correspondenceClient.DownloadAttachment(
-            correspondenceId,
-            attachmentId,
-            labels,
-        ),
-        "DownloadAttachment",
+    // The download answers with bytes rather than text, which the retry helper,
+    // written for the json endpoints, has no way to express.
+    const res = /** @type {import("k6/http").RefinedResponse<"binary">} */ (
+        /** @type {unknown} */ (withRetries(
+            () => /** @type {import("k6/http").RefinedResponse<"text">} */ (
+                /** @type {unknown} */ (correspondenceClient.DownloadAttachment(
+                    correspondenceId,
+                    attachmentId,
+                    labels,
+                ))
+            ),
+            "DownloadAttachment",
+        ))
     );
 
     const succeed = check(res, {

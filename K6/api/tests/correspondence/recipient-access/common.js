@@ -1,7 +1,7 @@
 import { fail, group } from "k6";
 
 import { CorrespondenceClient } from "../../../../clients/correspondence/index.js";
-import { DialogSearchParamsBuilder } from "../../../../clients/dialogporten/enduser/dialogs-search-params-builder.js";
+import { DialogSearchParams, DialogSearchParamsBuilder } from "../../../../clients/dialogporten/enduser/dialogs-search-params-builder.js";
 import { EnduserApiClient } from "../../../../clients/dialogporten/enduser/index.js";
 import { SystemUserTokenBuilder, SystemUserTokenGenerator } from "../../../../common-imports.js";
 import { getOptions, lazy, retry } from "../../../../helpers.js";
@@ -11,7 +11,7 @@ import { GetDialogs } from "../../../building-blocks/dialogporten/enduser/index.
 import { AttachmentDomainChecks } from "../../../domain-checks/correspondence/attachment.js";
 import { CorrespondenceDomainChecks } from "../../../domain-checks/correspondence/correspondence.js";
 import { arrangeApprovedSystemUser, cleanupArranged, pickVendor } from "../../authentication/change-request-system-user/commons.js";
-import { buildUploadCorrespondenceForm, getEnterpriseSenderClient } from "../commons.js";
+import { buildUploadCorrespondenceForm, getCorrespondenceTestConfiguration, getEnterpriseSenderClient } from "../commons.js";
 
 /**
  * @typedef {import("../../authentication/change-request-system-user/commons.js").ArrangedSystemUser} ArrangedSystemUser
@@ -70,8 +70,9 @@ const publishedLabel = { step: "Arrange - wait for the correspondence to be publ
  *
  * Call from a test's setup. The system user is registered by a vendor and
  * approved by the customer through the same flow the authentication tests use.
- * A send that breaks removes the system user again before it stops the run,
- * since k6 skips the teardown when the setup gives up.
+ * A send that breaks, by failing or by throwing, removes the system user again
+ * before it stops the run, since k6 skips the teardown when the setup gives up
+ * and the sweep cannot remove a system that still has an approved system user.
  *
  * The correspondence is not removed afterwards, like in the other correspondence
  * tests.
@@ -80,6 +81,10 @@ const publishedLabel = { step: "Arrange - wait for the correspondence to be publ
  * @returns {CorrespondenceToSystemUser[]} A single arranged correspondence, as a list so the test picks from it with getItemFromList.
  */
 export function arrangeCorrespondenceToSystemUser({ systemNamePrefix, grantedAccessPackage }) {
+    // Throws when the configuration is missing, so it goes before anything is
+    // created rather than inside the send.
+    getCorrespondenceTestConfiguration();
+
     const [systemUser] = arrangeApprovedSystemUser({
         systemNamePrefix,
         vendorOrgNo: pickVendor(),
@@ -87,7 +92,18 @@ export function arrangeCorrespondenceToSystemUser({ systemNamePrefix, grantedAcc
         grantedAccessPackages: [grantedAccessPackage],
     });
 
-    const sent = sendCorrespondence(systemUser.customer.orgNo);
+    /** @type {SentCorrespondence|null} */
+    let sent;
+
+    try {
+        sent = sendCorrespondence(systemUser.customer.orgNo);
+    } catch (err) {
+        // The token generator throws on anything but 200, and withRetries does
+        // not catch it.
+        cleanupArranged([systemUser]);
+
+        throw err;
+    }
 
     if (sent === null) {
         cleanupArranged([systemUser]);
@@ -212,6 +228,9 @@ const getCachedSystemUserClients = lazy(function () {
 /**
  * Returns the clients authenticated as a system user.
  *
+ * The token names the vendor and the client id the system was registered with,
+ * the way a token from the Maskinporten exchange does.
+ *
  * @param {ArrangedSystemUser} systemUser The system user to act as.
  * @returns {{dialogportenClient: EnduserApiClient, correspondenceClient: CorrespondenceClient}} Clients acting as the system user.
  */
@@ -223,6 +242,8 @@ export function getSystemUserClients(systemUser) {
             .withEnvironment(__ENV.ENVIRONMENT)
             .withSystemUserId(systemUser.systemUserId)
             .withSystemUserOrganizationNumber(systemUser.customer.orgNo)
+            .withConsumerOrganizationNumber(systemUser.vendorOrgNo)
+            .withClientId(systemUser.clientId)
             .withScopes(READER_SCOPES)
             .build(),
     );
@@ -231,31 +252,46 @@ export function getSystemUserClients(systemUser) {
 }
 
 /**
- * Waits for the dialog Correspondence creates for a correspondence.
+ * Builds the search for the dialog Correspondence created for a correspondence.
  *
- * Correspondence creates the dialog in the background after the send, so the
- * first searches can come back empty.
+ * @param {string} recipientOrgNo Organisation number of the recipient.
+ * @param {string} sendersReference The sender's reference the dialog carries.
+ * @returns {DialogSearchParams} The search parameters.
+ */
+export function dialogSearchFor(recipientOrgNo, sendersReference) {
+    return new DialogSearchParamsBuilder()
+        .withParties([recipientOrgNo])
+        .withExternalReference(sendersReference)
+        .build();
+}
+
+/**
+ * Finds the dialog Correspondence created for a correspondence, as the reader
+ * sees it.
+ *
+ * Searches once. The setup has already waited until the sender sees the
+ * correspondence published with a dialog, and in every run so far the reader's
+ * search found it on the first try, so a search that comes back empty is a
+ * finding rather than a lag to wait out.
  *
  * @param {EnduserApiClient} dialogportenClient Client acting as the reader.
  * @param {string} recipientOrgNo Organisation number of the recipient.
  * @param {string} sendersReference The sender's reference the dialog carries.
  * @param {{[key: string]: string}} label Request label.
- * @returns {string|undefined} Identifier of the dialog, or undefined when it did not turn up.
+ * @returns {string|undefined} Identifier of the dialog, or undefined when the search did not list it.
  */
-export function waitForDialog(dialogportenClient, recipientOrgNo, sendersReference, label) {
-    const searchParams = new DialogSearchParamsBuilder()
-        .withParties([recipientOrgNo])
-        .withExternalReference(sendersReference)
-        .build();
+export function findDialog(dialogportenClient, recipientOrgNo, sendersReference, label) {
+    return GetDialogs(dialogportenClient, dialogSearchFor(recipientOrgNo, sendersReference), label)?.items?.[0]?.id;
+}
 
-    /** @type {string|undefined} */
-    let dialogId;
-
-    retry(() => {
-        dialogId = GetDialogs(dialogportenClient, searchParams, label)?.items?.[0]?.id;
-
-        return dialogId !== undefined;
-    }, { retries: 12, intervalSeconds: 5, testscenario: "waitForDialog" });
-
-    return dialogId;
+/**
+ * The url Correspondence downloads an attachment from, which the dialog's link
+ * for the attachment should be.
+ *
+ * @param {string} correspondenceId The correspondence the attachment belongs to.
+ * @param {string} attachmentId The attachment that was uploaded with it.
+ * @returns {string} The download url.
+ */
+export function attachmentDownloadUrl(correspondenceId, attachmentId) {
+    return `${__ENV.BASE_URL}/correspondence/api/v1/correspondence/${correspondenceId}/attachment/${attachmentId}/download`;
 }
