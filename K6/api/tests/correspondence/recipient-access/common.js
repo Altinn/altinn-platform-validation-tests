@@ -37,6 +37,12 @@ const READER_SCOPES = CreateScopeString([
     AltinnScopes.CORRESPONDENCE.READ,
 ]);
 
+/**
+ * Whether to draw a random customer. RANDOMIZE=false picks a fixed one, so a run
+ * can be reproduced, the same way the system user arrange does.
+ */
+const randomize = (__ENV.RANDOMIZE ?? "true") === "true";
+
 const sendLabel = { step: "Arrange - send the correspondence" };
 const publishedLabel = { step: "Arrange - wait for the correspondence to be published" };
 
@@ -134,7 +140,10 @@ export function arrangeCorrespondenceToPerson() {
     requireEnv(["ENVIRONMENT", "BASE_URL"]);
 
     /** @type {EndUser} */
-    const customer = getItemFromList(fetchTestData(`authentication/change-request-system-user/end-users-${__ENV.ENVIRONMENT}.csv`), true);
+    const customer = getItemFromList(fetchTestData(`authentication/change-request-system-user/end-users-${__ENV.ENVIRONMENT}.csv`), randomize);
+
+    // Logged so a failing run can be traced back to its row.
+    console.log(`arrangeCorrespondenceToPerson - drew customer ${customer.orgNo}`);
 
     const sent = sendCorrespondence(customer.orgNo);
 

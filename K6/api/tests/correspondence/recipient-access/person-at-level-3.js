@@ -1,23 +1,32 @@
 import { group } from "k6";
 
 import { getItemFromList } from "../../../../helpers.js";
-import { DownloadAttachmentRefused } from "../../../building-blocks/correspondence/correspondence/index.js";
-import { GetDialogRefused } from "../../../building-blocks/dialogporten/enduser/index.js";
-import { arrangeCorrespondenceToPerson, getPersonClients, getRefusalOptions } from "./common.js";
+import { DownloadAttachment, DownloadAttachmentRefused } from "../../../building-blocks/correspondence/correspondence/index.js";
+import { GetDialog, GetDialogRefused } from "../../../building-blocks/dialogporten/enduser/index.js";
+import { CorrespondenceDialogDomainChecks } from "../../../domain-checks/correspondence/dialog.js";
+import { getCorrespondenceTestConfiguration } from "../commons.js";
+import { arrangeCorrespondenceToPerson, attachmentDownloadUrl, getPersonClients, getRefusalOptions } from "./common.js";
 
 /**
  * @typedef {import("./common.js").CorrespondenceToPerson} CorrespondenceToPerson
  */
 
 /**
- * One below the level bruno-correspondence requires for persons.
+ * The level bruno-correspondence requires for persons.
  */
-const AUTH_LEVEL = 3;
+const REQUIRED_AUTH_LEVEL = 4;
 
-const dialogLabel = { step: "Get the dialog" };
-const downloadLabel = { step: "Download the attachment" };
+/**
+ * One below it, the level a system user gets in with.
+ */
+const LOWER_AUTH_LEVEL = 3;
 
-export const options = getRefusalOptions([dialogLabel, downloadLabel]);
+const allowedDialogLabel = { step: "Get the dialog at level 4" };
+const allowedDownloadLabel = { step: "Download the attachment at level 4" };
+const refusedDialogLabel = { step: "Get the dialog at level 3" };
+const refusedDownloadLabel = { step: "Download the attachment at level 3" };
+
+export const options = getRefusalOptions([allowedDialogLabel, allowedDownloadLabel, refusedDialogLabel, refusedDownloadLabel]);
 
 /**
  * Sends an organisation a correspondence with an attachment.
@@ -33,20 +42,51 @@ export function setup() {
  * requires level 4.
  *
  * The person is daglig leder or innehaver, so they hold the access package the
- * resource grants read on. What keeps them out is the authentication level, the
- * same level a system user gets in with.
+ * resource grants read on. The same person first reads the correspondence at
+ * level 4, so the refusal at level 3 can only be down to the authentication
+ * level, not to the row or the token missing something the PDP needs.
  *
  * @param {CorrespondenceToPerson[]} arranged What the setup arranged.
  */
 export default function (arranged) {
-    const { customer, correspondenceId, attachmentId, dialogId } = getItemFromList(arranged);
-    const { dialogportenClient, correspondenceClient } = getPersonClients(customer, AUTH_LEVEL);
+    const { customer, correspondenceId, attachmentId, dialogId, sendersReference } = getItemFromList(arranged);
+    const configuration = getCorrespondenceTestConfiguration();
 
-    group("The person cannot open the dialog", function () {
-        GetDialogRefused(dialogportenClient, 403, dialogId, dialogLabel);
+    const readAtRequiredLevel = group("At level 4 the person opens the dialog and downloads the attachment", function () {
+        const { dialogportenClient, correspondenceClient } = getPersonClients(customer, REQUIRED_AUTH_LEVEL);
+
+        const dialog = GetDialog(dialogportenClient, dialogId, allowedDialogLabel);
+
+        const dialogIsRight = CorrespondenceDialogDomainChecks.CheckDialogForCorrespondence(dialog, {
+            dialogId,
+            resourceId: configuration.resourceId,
+            recipientOrgNo: customer.orgNo,
+            sendersReference,
+        });
+        const linkIsRight = CorrespondenceDialogDomainChecks.CheckAttachmentLinksToCorrespondence(
+            dialog,
+            attachmentDownloadUrl(correspondenceId, attachmentId),
+        );
+
+        const downloaded = DownloadAttachment(correspondenceClient, correspondenceId, attachmentId, allowedDownloadLabel);
+
+        return CorrespondenceDialogDomainChecks.CheckDownloadedAttachment(downloaded, configuration.attachmentSizeBytes) &&
+            dialogIsRight &&
+            linkIsRight;
     });
 
-    group("The person cannot download the attachment", function () {
-        DownloadAttachmentRefused(correspondenceClient, 401, correspondenceId, attachmentId, downloadLabel);
+    // Without the control a refusal below says nothing about the level.
+    if (!readAtRequiredLevel) {
+        return;
+    }
+
+    const { dialogportenClient, correspondenceClient } = getPersonClients(customer, LOWER_AUTH_LEVEL);
+
+    group("At level 3 the person cannot open the dialog", function () {
+        GetDialogRefused(dialogportenClient, 403, dialogId, refusedDialogLabel);
+    });
+
+    group("At level 3 the person cannot download the attachment", function () {
+        DownloadAttachmentRefused(correspondenceClient, 401, correspondenceId, attachmentId, refusedDownloadLabel);
     });
 }
