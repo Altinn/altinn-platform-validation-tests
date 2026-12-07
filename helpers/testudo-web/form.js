@@ -66,7 +66,7 @@ export function currentSearch() {
  */
 export function setBusy(busy) {
     findButton.disabled = busy;
-    findButton.querySelector(".spinner-border").hidden = !busy;
+    findButton.ariaBusy = String(busy);
     findButton.querySelector(".label").textContent = busy ? "Finding…" : "Find";
 }
 
@@ -102,12 +102,12 @@ function fillColumns(mode, options) {
     for (const name of options.columns) {
         const id = `${mode}-column-${name}`;
         const div = document.createElement("div");
-        div.className = "form-check";
+        div.className = "ds-field";
         const input = document.createElement("input");
-        Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "form-check-input" });
+        Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "ds-input" });
         input.checked = options.defaultColumns.includes(name);
         const label = document.createElement("label");
-        Object.assign(label, { htmlFor: id, className: "form-check-label", textContent: name });
+        Object.assign(label, { htmlFor: id, className: "ds-label", textContent: name });
         div.append(input, label);
         container.append(div);
     }

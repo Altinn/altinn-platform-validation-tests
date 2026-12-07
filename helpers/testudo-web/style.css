@@ -1,24 +1,123 @@
-/* What Bootstrap does not do for the testudo page. */
+/* What Designsystemet does not do for the testudo page. */
+
+/* The theme names Inter without a fallback, and the page does not load it. */
+:root {
+    --ds-font-family: Inter, system-ui, sans-serif;
+}
+
+body {
+    margin: 0;
+    background: var(--ds-color-neutral-background-tinted);
+    font-family: var(--ds-font-family);
+}
+
+fieldset:not(.ds-fieldset) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--ds-size-4);
+    padding: var(--ds-size-3) var(--ds-size-5);
+    border-bottom: 1px solid var(--ds-color-neutral-border-subtle);
+    background: var(--ds-color-neutral-background-default);
+}
+
+.layout {
+    display: grid;
+    gap: var(--ds-size-5);
+    align-items: start;
+    padding: var(--ds-size-5);
+}
+
+@media (min-width: 62rem) {
+    .layout {
+        grid-template-columns: minmax(24rem, 1fr) 2fr;
+    }
+}
+
+.stack:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-size-5);
+}
+
+.inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-size-2) var(--ds-size-6);
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--ds-size-4);
+    align-items: end;
+}
+
+/* Designsystemet only styles single selects: one line high, with a chevron. */
+select.ds-input[multiple] {
+    width: 100%;
+    height: auto;
+    padding-inline-end: var(--dsc-input-padding-inline);
+    background-image: none;
+}
+
+.subtle {
+    color: var(--ds-color-neutral-text-subtle);
+}
+
+.monospace {
+    font-family: ui-monospace, monospace;
+}
 
 .columns {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--ds-size-1) var(--ds-size-3);
     max-height: 14rem;
     overflow-y: auto;
-    padding: 0.5rem 0.75rem;
-    border: var(--bs-border-width) solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    background: var(--bs-body-bg);
-    font-size: 0.875rem;
+    padding: var(--ds-size-2) var(--ds-size-3);
+    border: 1px solid var(--ds-color-neutral-border-default);
+    border-radius: var(--ds-border-radius-md);
+    background: var(--ds-color-neutral-background-default);
 }
 
 .command {
     display: block;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--bs-border-radius);
-    background: var(--bs-tertiary-bg);
+    margin-top: var(--ds-size-1);
+    padding: var(--ds-size-2) var(--ds-size-3);
+    border-radius: var(--ds-border-radius-md);
+    background: var(--ds-color-neutral-surface-tinted);
     white-space: pre-wrap;
     word-break: break-all;
+}
+
+.result-card {
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+}
+
+.result-header {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-size-2);
+    padding: var(--ds-size-3) var(--ds-size-4);
+    border-bottom: 1px solid var(--ds-color-neutral-border-subtle);
+}
+
+.result-header #status {
+    margin-right: auto;
+}
+
+#error {
+    margin: var(--ds-size-4);
 }
 
 .result {
@@ -26,12 +125,16 @@
     overflow: auto;
 }
 
-.result thead th {
-    position: sticky;
-    top: 0;
+.result table {
+    width: 100%;
+}
+
+.result th,
+.result td {
     white-space: nowrap;
 }
 
-.result td {
-    white-space: nowrap;
+.result pre {
+    margin: 0;
+    padding: var(--ds-size-4);
 }

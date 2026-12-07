@@ -56,11 +56,11 @@ export function showResult(search, body, seconds) {
  * Shows an error above the result.
  *
  * @param {string} message The message.
- * @param {string} level A Bootstrap alert level, warning or danger.
+ * @param {string} level The color of the alert, warning or danger.
  * @param {string} [status] The new status line, if it should change.
  */
 export function showError(message, level, status) {
-    errorBox.className = `alert alert-${level} m-3`;
+    errorBox.dataset.color = level;
     errorBox.textContent = message;
     errorBox.hidden = false;
     if (status !== undefined) {

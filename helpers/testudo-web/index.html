@@ -5,150 +5,158 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>testudo</title>
     <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          href="https://cdn.jsdelivr.net/npm/@digdir/designsystemet-css@1.24.1/dist/src/index.css"
+          integrity="sha384-ZhYp/bciQIDqD2O/UMa1sn3kKt2en6Rgpl+xh8Qd247KA21gpykPrv0B9B7fr8ld"
+          crossorigin="anonymous">
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/@digdir/designsystemet-css@1.24.1/dist/theme/designsystemet.css"
+          integrity="sha384-5c8RK1eapLePn6/oW3bBnXnhggiIOF++4CTnKcYLtPOYtq1P9ATUc2DM8RtPaUYz"
           crossorigin="anonymous">
     <link rel="stylesheet" href="style.css">
     <script type="module" src="app.js"></script>
 </head>
-<body class="bg-body-tertiary">
-    <nav class="navbar bg-dark" data-bs-theme="dark">
-        <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">🐢 testudo</span>
-            <span class="navbar-text small">Test persons and organizations from Tenor that exist in Register</span>
-        </div>
-    </nav>
+<body data-color-scheme="auto">
+    <header class="header">
+        <span class="ds-heading" data-size="xs">🐢 testudo</span>
+        <span class="ds-paragraph subtle" data-size="sm">Test persons and organizations from Tenor that exist in Register</span>
+    </header>
 
-    <main class="container-fluid py-3">
-        <div class="row g-3">
-            <div class="col-lg-4">
-                <form id="find-form" class="card card-body" novalidate>
-                    <div class="btn-group w-100 mb-3" role="group" aria-label="What to find">
-                        <input type="radio" class="btn-check" name="mode" id="mode-persons" value="persons" checked>
-                        <label class="btn btn-outline-primary" for="mode-persons">Persons</label>
-                        <input type="radio" class="btn-check" name="mode" id="mode-organizations" value="organizations">
-                        <label class="btn btn-outline-primary" for="mode-organizations">Organizations</label>
+    <main class="layout">
+        <form id="find-form" class="ds-card stack" novalidate>
+            <fieldset class="ds-fieldset">
+                <legend class="ds-label">What to find</legend>
+                <div class="inline">
+                    <div class="ds-field">
+                        <input type="radio" class="ds-input" name="mode" id="mode-persons" value="persons" checked>
+                        <label class="ds-label" for="mode-persons">Persons</label>
                     </div>
-
-                    <div class="mb-3">
-                        <label for="env" class="form-label">Environment</label>
-                        <select id="env" name="env" class="form-select"></select>
-                    </div>
-
-                    <fieldset id="persons" data-endpoint="/find/persons" data-command="find persons">
-                        <div class="mb-3">
-                            <label for="persons-count" class="form-label">Count</label>
-                            <input id="persons-count" name="count" type="number" class="form-control" min="1" max="1000" value="5">
-                        </div>
-                        <div class="mb-3">
-                            <label for="kql" class="form-label">Tenor KQL <span class="text-body-secondary">(optional)</span></label>
-                            <input id="kql" name="kql" type="text" class="form-control font-monospace"
-                                   placeholder='personstatus:"bosatt" AND sivilstand:"gift"'>
-                            <div class="form-text">Empty finds persons who are bosatt and 18 or older.</div>
-                        </div>
-                        <div class="mb-3">
-                            <span class="form-label d-block">Columns</span>
-                            <div class="columns" data-columns="persons"></div>
-                        </div>
-                    </fieldset>
-
-                    <fieldset id="organizations" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
-                        <div class="mb-3">
-                            <span class="form-label d-block">Find by</span>
-                            <div class="btn-group btn-group-sm w-100" role="group" aria-label="Find organizations by">
-                                <input type="radio" class="btn-check" name="by" id="by-unit-type" value="unit-type" checked>
-                                <label class="btn btn-outline-secondary" for="by-unit-type">Unit type</label>
-                                <input type="radio" class="btn-check" name="by" id="by-orgno" value="orgno">
-                                <label class="btn btn-outline-secondary" for="by-orgno">Org. numbers</label>
-                                <input type="radio" class="btn-check" name="by" id="by-role" value="role">
-                                <label class="btn btn-outline-secondary" for="by-role">Tilrettelegger</label>
-                            </div>
-                        </div>
-
-                        <fieldset data-by="unit-type">
-                            <div class="mb-3">
-                                <label for="unit-type" class="form-label">Unit type</label>
-                                <select id="unit-type" name="unit-type" class="form-select" multiple size="5"></select>
-                                <div class="form-text">Ctrl+click to pick several.</div>
-                            </div>
-                            <div class="row mb-3">
-                                <div class="col-6 d-flex align-items-end">
-                                    <div class="form-check">
-                                        <input id="subunits" name="subunits" type="checkbox" class="form-check-input" value="true">
-                                        <label for="subunits" class="form-check-label">Underenheter</label>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <label for="min-subunits" class="form-label">Min. underenheter</label>
-                                    <input id="min-subunits" name="min-subunits" type="number" class="form-control" min="0">
-                                </div>
-                            </div>
-                        </fieldset>
-
-                        <fieldset data-by="orgno" disabled hidden>
-                            <div class="mb-3">
-                                <label for="orgno" class="form-label">Organization numbers</label>
-                                <input id="orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="313490114,312495333">
-                                <div class="form-text">Comma-separated. Fetches one of each, so count is not used.</div>
-                            </div>
-                        </fieldset>
-
-                        <fieldset data-by="role" disabled hidden>
-                            <div class="mb-3">
-                                <label for="role" class="form-label">Tilrettelegger for at least one client</label>
-                                <select id="role" name="role" class="form-select"></select>
-                            </div>
-                        </fieldset>
-
-                        <div class="mb-3">
-                            <label for="organizations-count" class="form-label">Count</label>
-                            <input id="organizations-count" name="count" type="number" class="form-control" min="1" max="1000" value="10">
-                        </div>
-                        <div class="mb-3">
-                            <label for="person-role" class="form-label">Person role <span class="text-body-secondary">(optional)</span></label>
-                            <select id="person-role" name="person-role" class="form-select" multiple size="5"></select>
-                            <div class="form-text">Empty gives the leader. Several give one person with all of them.
-                                With a unit type, only the roles its organizations have in Tenor are listed.</div>
-                        </div>
-                        <div class="mb-3">
-                            <span class="form-label d-block">Columns</span>
-                            <div class="columns" data-columns="organizations"></div>
-                        </div>
-                    </fieldset>
-
-                    <div class="form-check mb-3">
-                        <input id="json" type="checkbox" class="form-check-input">
-                        <label for="json" class="form-check-label">Everything as JSON instead of columns</label>
-                    </div>
-
-                    <button id="find" type="submit" class="btn btn-primary w-100">
-                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true" hidden></span>
-                        <span class="label">Find</span>
-                    </button>
-
-                    <div class="small text-body-secondary mt-3 mb-1">Same as</div>
-                    <code id="command" class="command"></code>
-                </form>
-            </div>
-
-            <div class="col-lg-8">
-                <div class="card">
-                    <div class="card-header d-flex align-items-center gap-2">
-                        <span id="status" class="me-auto text-body-secondary">Choose what to find and press Find.</span>
-                        <button id="copy" type="button" class="btn btn-sm btn-outline-secondary" disabled>Copy</button>
-                        <button id="download" type="button" class="btn btn-sm btn-outline-secondary" disabled>Download</button>
-                    </div>
-                    <div id="error" class="alert m-3" role="alert" hidden></div>
-                    <div class="table-responsive result">
-                        <table id="table" class="table table-sm table-striped table-hover mb-0" hidden>
-                            <thead class="table-light"></thead>
-                            <tbody class="font-monospace"></tbody>
-                        </table>
-                        <pre id="raw" class="m-0 p-3" hidden></pre>
+                    <div class="ds-field">
+                        <input type="radio" class="ds-input" name="mode" id="mode-organizations" value="organizations">
+                        <label class="ds-label" for="mode-organizations">Organizations</label>
                     </div>
                 </div>
+            </fieldset>
+
+            <div class="ds-field">
+                <label for="env" class="ds-label">Environment</label>
+                <select id="env" name="env" class="ds-input"></select>
             </div>
-        </div>
+
+            <fieldset id="persons" class="stack" data-endpoint="/find/persons" data-command="find persons">
+                <div class="ds-field">
+                    <label for="persons-count" class="ds-label">Count</label>
+                    <input id="persons-count" name="count" type="number" class="ds-input" min="1" max="1000" value="5">
+                </div>
+                <div class="ds-field">
+                    <label for="kql" class="ds-label">Tenor KQL <span class="subtle">(optional)</span></label>
+                    <div data-field="description">Empty finds persons who are bosatt and 18 or older.</div>
+                    <input id="kql" name="kql" type="text" class="ds-input monospace"
+                           placeholder='personstatus:"bosatt" AND sivilstand:"gift"'>
+                </div>
+                <fieldset class="ds-fieldset">
+                    <legend class="ds-label">Columns</legend>
+                    <div class="columns" data-columns="persons"></div>
+                </fieldset>
+            </fieldset>
+
+            <fieldset id="organizations" class="stack" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
+                <fieldset class="ds-fieldset">
+                    <legend class="ds-label">Find by</legend>
+                    <div class="inline">
+                        <div class="ds-field">
+                            <input type="radio" class="ds-input" name="by" id="by-unit-type" value="unit-type" checked>
+                            <label class="ds-label" for="by-unit-type">Unit type</label>
+                        </div>
+                        <div class="ds-field">
+                            <input type="radio" class="ds-input" name="by" id="by-orgno" value="orgno">
+                            <label class="ds-label" for="by-orgno">Org. numbers</label>
+                        </div>
+                        <div class="ds-field">
+                            <input type="radio" class="ds-input" name="by" id="by-role" value="role">
+                            <label class="ds-label" for="by-role">Tilrettelegger</label>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="stack" data-by="unit-type">
+                    <div class="ds-field">
+                        <label for="unit-type" class="ds-label">Unit type</label>
+                        <div data-field="description">Ctrl+click to pick several.</div>
+                        <select id="unit-type" name="unit-type" class="ds-input" multiple size="5"></select>
+                    </div>
+                    <div class="pair">
+                        <div class="ds-field">
+                            <input id="subunits" name="subunits" type="checkbox" class="ds-input" value="true">
+                            <label for="subunits" class="ds-label">Underenheter</label>
+                        </div>
+                        <div class="ds-field">
+                            <label for="min-subunits" class="ds-label">Min. underenheter</label>
+                            <input id="min-subunits" name="min-subunits" type="number" class="ds-input" min="0">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset data-by="orgno" disabled hidden>
+                    <div class="ds-field">
+                        <label for="orgno" class="ds-label">Organization numbers</label>
+                        <div data-field="description">Comma-separated. Fetches one of each, so count is not used.</div>
+                        <input id="orgno" name="orgno" type="text" class="ds-input monospace" placeholder="313490114,312495333">
+                    </div>
+                </fieldset>
+
+                <fieldset data-by="role" disabled hidden>
+                    <div class="ds-field">
+                        <label for="role" class="ds-label">Tilrettelegger for at least one client</label>
+                        <select id="role" name="role" class="ds-input"></select>
+                    </div>
+                </fieldset>
+
+                <div class="ds-field">
+                    <label for="organizations-count" class="ds-label">Count</label>
+                    <input id="organizations-count" name="count" type="number" class="ds-input" min="1" max="1000" value="10">
+                </div>
+                <div class="ds-field">
+                    <label for="person-role" class="ds-label">Person role <span class="subtle">(optional)</span></label>
+                    <div data-field="description">Empty gives the leader. Several give one person with all of them.
+                        With a unit type, only the roles its organizations have in Tenor are listed.</div>
+                    <select id="person-role" name="person-role" class="ds-input" multiple size="5"></select>
+                </div>
+                <fieldset class="ds-fieldset">
+                    <legend class="ds-label">Columns</legend>
+                    <div class="columns" data-columns="organizations"></div>
+                </fieldset>
+            </fieldset>
+
+            <div class="ds-field">
+                <input id="json" type="checkbox" class="ds-input">
+                <label for="json" class="ds-label">Everything as JSON instead of columns</label>
+            </div>
+
+            <button id="find" type="submit" class="ds-button" data-fullwidth="true">
+                <span class="label">Find</span>
+            </button>
+
+            <div>
+                <div class="ds-paragraph subtle" data-size="sm">Same as</div>
+                <code id="command" class="command"></code>
+            </div>
+        </form>
+
+        <section class="ds-card result-card">
+            <div class="result-header">
+                <span id="status" class="ds-paragraph subtle">Choose what to find and press Find.</span>
+                <button id="copy" type="button" class="ds-button" data-variant="secondary" data-size="sm" disabled>Copy</button>
+                <button id="download" type="button" class="ds-button" data-variant="secondary" data-size="sm" disabled>Download</button>
+            </div>
+            <div id="error" class="ds-alert" role="alert" hidden></div>
+            <div class="result">
+                <table id="table" class="ds-table" data-size="sm" data-zebra="true" data-sticky-header="true" data-hover="true" hidden>
+                    <thead></thead>
+                    <tbody class="monospace"></tbody>
+                </table>
+                <pre id="raw" hidden></pre>
+            </div>
+        </section>
     </main>
 </body>
 </html>
