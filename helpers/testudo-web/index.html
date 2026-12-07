@@ -9,32 +9,27 @@
           integrity="sha384-ZhYp/bciQIDqD2O/UMa1sn3kKt2en6Rgpl+xh8Qd247KA21gpykPrv0B9B7fr8ld"
           crossorigin="anonymous">
     <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/@digdir/designsystemet-css@1.24.1/dist/theme/designsystemet.css"
-          integrity="sha384-5c8RK1eapLePn6/oW3bBnXnhggiIOF++4CTnKcYLtPOYtq1P9ATUc2DM8RtPaUYz"
+          href="https://cdn.jsdelivr.net/npm/@digdir/designsystemet-theme@1.11.0/brand/digdir.css"
+          integrity="sha384-jTkmx+pLlX9juifDBM+DtRSIHeTpqtVldcjc1ZSeuIliGn2rA8hHZ1yKHTAmG0WQ"
           crossorigin="anonymous">
     <link rel="stylesheet" href="style.css">
     <script type="module" src="app.js"></script>
 </head>
 <body data-color-scheme="auto">
     <header class="header">
-        <span class="ds-heading" data-size="xs">🐢 testudo</span>
-        <span class="ds-paragraph subtle" data-size="sm">Test persons and organizations from Tenor that exist in Register</span>
+        <span class="logo" aria-hidden="true">🐢</span>
+        <div>
+            <h1 class="ds-heading" data-size="sm">testudo</h1>
+            <p class="ds-paragraph subtle" data-size="sm">Test persons and organizations from Tenor that exist in Register</p>
+        </div>
     </header>
 
     <main class="layout">
         <form id="find-form" class="ds-card stack" novalidate>
-            <fieldset class="ds-fieldset">
-                <legend class="ds-label">What to find</legend>
-                <div class="inline">
-                    <div class="ds-field">
-                        <input type="radio" class="ds-input" name="mode" id="mode-persons" value="persons" checked>
-                        <label class="ds-label" for="mode-persons">Persons</label>
-                    </div>
-                    <div class="ds-field">
-                        <input type="radio" class="ds-input" name="mode" id="mode-organizations" value="organizations">
-                        <label class="ds-label" for="mode-organizations">Organizations</label>
-                    </div>
-                </div>
+            <fieldset class="segmented">
+                <legend class="ds-sr-only">What to find</legend>
+                <label><input type="radio" name="mode" value="persons" checked>Persons</label>
+                <label><input type="radio" name="mode" value="organizations">Organizations</label>
             </fieldset>
 
             <div class="ds-field">
@@ -60,23 +55,15 @@
             </fieldset>
 
             <fieldset id="organizations" class="stack" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
-                <fieldset class="ds-fieldset">
-                    <legend class="ds-label">Find by</legend>
-                    <div class="inline">
-                        <div class="ds-field">
-                            <input type="radio" class="ds-input" name="by" id="by-unit-type" value="unit-type" checked>
-                            <label class="ds-label" for="by-unit-type">Unit type</label>
-                        </div>
-                        <div class="ds-field">
-                            <input type="radio" class="ds-input" name="by" id="by-orgno" value="orgno">
-                            <label class="ds-label" for="by-orgno">Org. numbers</label>
-                        </div>
-                        <div class="ds-field">
-                            <input type="radio" class="ds-input" name="by" id="by-role" value="role">
-                            <label class="ds-label" for="by-role">Tilrettelegger</label>
-                        </div>
-                    </div>
-                </fieldset>
+                <div class="ds-field">
+                    <span class="ds-label">Find by</span>
+                    <fieldset class="segmented">
+                        <legend class="ds-sr-only">Find by</legend>
+                        <label><input type="radio" name="by" value="unit-type" checked>Unit type</label>
+                        <label><input type="radio" name="by" value="orgno">Org. numbers</label>
+                        <label><input type="radio" name="by" value="role">Tilrettelegger</label>
+                    </fieldset>
+                </div>
 
                 <fieldset class="stack" data-by="unit-type">
                     <div class="ds-field">
@@ -138,7 +125,7 @@
 
             <div>
                 <div class="ds-paragraph subtle" data-size="sm">Same as</div>
-                <code id="command" class="command"></code>
+                <code id="command" class="command" data-color-scheme="dark"></code>
             </div>
         </form>
 
@@ -149,6 +136,10 @@
                 <button id="download" type="button" class="ds-button" data-variant="secondary" data-size="sm" disabled>Download</button>
             </div>
             <div id="error" class="ds-alert" role="alert" hidden></div>
+            <div class="empty">
+                <span class="turtle" aria-hidden="true">🐢</span>
+                <p class="ds-paragraph subtle" data-size="sm">Nothing found yet</p>
+            </div>
             <div class="result">
                 <table id="table" class="ds-table" data-size="sm" data-zebra="true" data-sticky-header="true" data-hover="true" hidden>
                     <thead></thead>

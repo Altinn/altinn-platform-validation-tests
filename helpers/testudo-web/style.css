@@ -1,44 +1,91 @@
-/* What Designsystemet does not do for the testudo page. */
+/* What Designsystemet does not do for the testudo page. The colors are the
+   tokens of the Digdir theme: accent blue, with the coral (brand1) and yellow
+   (brand2) of Digdir for the details. */
 
 /* The theme names Inter without a fallback, and the page does not load it. */
 :root {
     --ds-font-family: Inter, system-ui, sans-serif;
+    --radius: var(--ds-border-radius-lg);
 }
 
 body {
     margin: 0;
-    background: var(--ds-color-neutral-background-tinted);
+    min-height: 100vh;
     font-family: var(--ds-font-family);
+    background:
+        radial-gradient(60rem 30rem at 100% 0, var(--ds-color-brand1-background-tinted), transparent 70%),
+        radial-gradient(50rem 30rem at 0 0, var(--ds-color-accent-background-tinted), transparent 70%),
+        var(--ds-color-neutral-background-default);
+    background-attachment: fixed;
 }
 
-fieldset:not(.ds-fieldset) {
+h1,
+p {
+    margin: 0;
+}
+
+fieldset {
     margin: 0;
     padding: 0;
     border: 0;
     min-width: 0;
 }
 
+/* The header: the stripe in the colors of Digdir, and the turtle. */
+
 .header {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: var(--ds-size-4);
-    padding: var(--ds-size-3) var(--ds-size-5);
-    border-bottom: 1px solid var(--ds-color-neutral-border-subtle);
-    background: var(--ds-color-neutral-background-default);
+    padding: var(--ds-size-6) var(--ds-size-8) var(--ds-size-2);
 }
+
+.header::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 4px;
+    background: linear-gradient(90deg,
+        var(--ds-color-accent-base-default) 0 40%,
+        var(--ds-color-brand3-base-default) 40% 65%,
+        var(--ds-color-brand1-base-default) 65% 85%,
+        var(--ds-color-brand2-base-default) 85%);
+}
+
+.logo {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius);
+    background: var(--ds-color-brand2-surface-tinted);
+    font-size: 1.75rem;
+    transform: rotate(-6deg);
+}
+
+.header .ds-heading {
+    letter-spacing: -0.02em;
+}
+
+/* The two columns, and the cards in them. */
 
 .layout {
     display: grid;
-    gap: var(--ds-size-5);
+    gap: var(--ds-size-6);
     align-items: start;
-    padding: var(--ds-size-5);
+    padding: var(--ds-size-6) var(--ds-size-8) var(--ds-size-8);
 }
 
 @media (min-width: 62rem) {
     .layout {
-        grid-template-columns: minmax(24rem, 1fr) 2fr;
+        grid-template-columns: minmax(26rem, 1fr) 2fr;
     }
+}
+
+.layout > .ds-card {
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: var(--ds-shadow-md);
 }
 
 .stack:not([hidden]) {
@@ -47,25 +94,11 @@ fieldset:not(.ds-fieldset) {
     gap: var(--ds-size-5);
 }
 
-.inline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ds-size-2) var(--ds-size-6);
-}
-
 .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--ds-size-4);
     align-items: end;
-}
-
-/* Designsystemet only styles single selects: one line high, with a chevron. */
-select.ds-input[multiple] {
-    width: 100%;
-    height: auto;
-    padding-inline-end: var(--dsc-input-padding-inline);
-    background-image: none;
 }
 
 .subtle {
@@ -76,6 +109,58 @@ select.ds-input[multiple] {
     font-family: ui-monospace, monospace;
 }
 
+/* Persons or organizations, and how to find them: radio buttons that look
+   like a segmented switch. */
+
+.segmented {
+    display: flex;
+    gap: var(--ds-size-1);
+    padding: var(--ds-size-1);
+    border-radius: var(--radius);
+    background: var(--ds-color-neutral-surface-tinted);
+}
+
+.segmented label {
+    flex: auto;
+    padding: var(--ds-size-2);
+    border-radius: calc(var(--radius) - var(--ds-size-1));
+    color: var(--ds-color-neutral-text-subtle);
+    font-weight: var(--ds-font-weight-medium);
+    text-align: center;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.segmented label:hover {
+    color: var(--ds-color-neutral-text-default);
+}
+
+.segmented label:has(:checked) {
+    background: var(--ds-color-accent-base-default);
+    color: var(--ds-color-accent-base-contrast-default);
+    box-shadow: var(--ds-shadow-sm);
+}
+
+.segmented label:has(:focus-visible) {
+    outline: var(--ds-border-width-focus) solid var(--ds-color-focus-outer);
+    outline-offset: 2px;
+}
+
+.segmented input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Designsystemet only styles single selects: one line high, with a chevron. */
+select.ds-input[multiple] {
+    width: 100%;
+    height: auto;
+    padding-inline-end: var(--dsc-input-padding-inline);
+    background-image: none;
+}
+
 .columns {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
@@ -83,20 +168,30 @@ select.ds-input[multiple] {
     max-height: 14rem;
     overflow-y: auto;
     padding: var(--ds-size-2) var(--ds-size-3);
-    border: 1px solid var(--ds-color-neutral-border-default);
+    border: 1px solid var(--ds-color-neutral-border-subtle);
     border-radius: var(--ds-border-radius-md);
-    background: var(--ds-color-neutral-background-default);
 }
+
+/* The testudo command, as on a terminal. */
 
 .command {
     display: block;
     margin-top: var(--ds-size-1);
-    padding: var(--ds-size-2) var(--ds-size-3);
+    padding: var(--ds-size-3) var(--ds-size-4);
     border-radius: var(--ds-border-radius-md);
-    background: var(--ds-color-neutral-surface-tinted);
+    background: var(--ds-color-neutral-background-default);
+    color: var(--ds-color-neutral-text-default);
+    font-size: var(--ds-font-size-2);
     white-space: pre-wrap;
     word-break: break-all;
 }
+
+.command::before {
+    content: "$ ";
+    color: var(--ds-color-brand2-base-default);
+}
+
+/* The result. */
 
 .result-card {
     padding: 0;
@@ -108,7 +203,7 @@ select.ds-input[multiple] {
     display: flex;
     align-items: center;
     gap: var(--ds-size-2);
-    padding: var(--ds-size-3) var(--ds-size-4);
+    padding: var(--ds-size-4) var(--ds-size-5);
     border-bottom: 1px solid var(--ds-color-neutral-border-subtle);
 }
 
@@ -121,12 +216,17 @@ select.ds-input[multiple] {
 }
 
 .result {
-    max-height: calc(100vh - 10rem);
+    max-height: calc(100vh - 12rem);
     overflow: auto;
 }
 
 .result table {
     width: 100%;
+    animation: appear 0.3s ease-out;
+}
+
+.result thead th {
+    background: var(--ds-color-accent-surface-tinted);
 }
 
 .result th,
@@ -137,4 +237,60 @@ select.ds-input[multiple] {
 .result pre {
     margin: 0;
     padding: var(--ds-size-4);
+    animation: appear 0.3s ease-out;
+}
+
+/* Before the first result: a turtle, which walks while testudo searches. */
+
+.empty {
+    display: none;
+    justify-items: center;
+    gap: var(--ds-size-3);
+    padding: var(--ds-size-18) var(--ds-size-4);
+}
+
+.result-card:has(#table[hidden]):has(#raw[hidden]):has(#error[hidden]) .empty {
+    display: grid;
+}
+
+.turtle {
+    display: grid;
+    place-items: center;
+    width: 6rem;
+    height: 6rem;
+    border-radius: 50%;
+    background: var(--ds-color-brand2-surface-tinted);
+    font-size: 3rem;
+}
+
+body:has(#find[aria-busy="true"]) .turtle {
+    animation: walk 0.8s ease-in-out infinite alternate;
+}
+
+body:has(#find[aria-busy="true"]) .empty p {
+    visibility: hidden;
+}
+
+@keyframes walk {
+    from {
+        transform: translateX(-1.5rem) rotate(-4deg);
+    }
+    to {
+        transform: translateX(1.5rem) rotate(4deg);
+    }
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before {
+        animation: none !important;
+        transition: none !important;
+    }
 }

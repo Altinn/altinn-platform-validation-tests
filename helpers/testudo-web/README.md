@@ -5,9 +5,9 @@ test persons and organizations, the result as a table (or JSON) with Copy and
 Download, and the `testudo find` command that does the same.
 
 It is plain HTML, JavaScript and CSS, with the CSS of
-[Designsystemet](https://designsystemet.no) from a CDN, and has no build step:
-the files in this folder are what the browser gets. It is
-independent of testudo, and can be served by any static web server.
+[Designsystemet](https://designsystemet.no) and its Digdir theme from a CDN,
+and has no build step: the files in this folder are what the browser gets. It
+is independent of testudo, and can be served by any static web server.
 
 | File | Contents |
 | --- | --- |
