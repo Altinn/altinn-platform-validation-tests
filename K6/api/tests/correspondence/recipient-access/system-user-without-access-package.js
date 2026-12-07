@@ -1,11 +1,10 @@
 import { group } from "k6";
 
-import { DialogSearchParamsBuilder } from "../../../../clients/dialogporten/enduser/dialogs-search-params-builder.js";
 import { getItemFromList } from "../../../../helpers.js";
 import { DownloadAttachmentRefused } from "../../../building-blocks/correspondence/correspondence/index.js";
 import { GetDialogRefused, GetDialogs } from "../../../building-blocks/dialogporten/enduser/index.js";
 import { CorrespondenceDialogDomainChecks } from "../../../domain-checks/correspondence/dialog.js";
-import { arrangeCorrespondenceToSystemUser, cleanupCorrespondenceToSystemUser, getRefusalOptions, getSystemUserClients } from "./common.js";
+import { arrangeCorrespondenceToSystemUser, cleanupCorrespondenceToSystemUser, dialogSearchFor, getRefusalOptions, getSystemUserClients } from "./common.js";
 
 /**
  * @typedef {import("./common.js").CorrespondenceToSystemUser} CorrespondenceToSystemUser
@@ -42,7 +41,8 @@ export function setup() {
  * sent to its organisation.
  *
  * The setup has seen the dialog as the sender, so the system user not finding
- * it says it is kept out, not that the dialog is missing.
+ * it says it is kept out, not that the dialog is missing. The search is the
+ * same single search the read test finds the dialog with.
  *
  * @param {CorrespondenceToSystemUser[]} arranged What the setup arranged.
  */
@@ -51,12 +51,7 @@ export default function (arranged) {
     const { dialogportenClient, correspondenceClient } = getSystemUserClients(systemUser);
 
     group("The system user does not find the correspondence in Dialogporten", function () {
-        const searchParams = new DialogSearchParamsBuilder()
-            .withParties([systemUser.customer.orgNo])
-            .withExternalReference(sendersReference)
-            .build();
-
-        const dialogs = GetDialogs(dialogportenClient, searchParams, searchLabel);
+        const dialogs = GetDialogs(dialogportenClient, dialogSearchFor(systemUser.customer.orgNo, sendersReference), searchLabel);
 
         CorrespondenceDialogDomainChecks.CheckDialogNotListed(dialogs, dialogId);
     });

@@ -5,7 +5,7 @@ import { DownloadAttachment } from "../../../building-blocks/correspondence/corr
 import { GetDialog } from "../../../building-blocks/dialogporten/enduser/index.js";
 import { CorrespondenceDialogDomainChecks } from "../../../domain-checks/correspondence/dialog.js";
 import { getCorrespondenceOptions, getCorrespondenceTestConfiguration } from "../commons.js";
-import { ACCESS_PACKAGE, arrangeCorrespondenceToSystemUser, cleanupCorrespondenceToSystemUser, getSystemUserClients, waitForDialog } from "./common.js";
+import { ACCESS_PACKAGE, arrangeCorrespondenceToSystemUser, attachmentDownloadUrl, cleanupCorrespondenceToSystemUser, findDialog, getSystemUserClients } from "./common.js";
 
 /**
  * @typedef {import("./common.js").CorrespondenceToSystemUser} CorrespondenceToSystemUser
@@ -34,8 +34,9 @@ export function setup() {
 /**
  * Test: a system user reads a correspondence sent to its organisation.
  *
- * The system user finds the correspondence in Dialogporten, and downloads the
- * attachment from Correspondence through the link the dialog gives. It gets in
+ * The system user finds the correspondence in Dialogporten. The dialog's link
+ * for the attachment has to be the attachment's download url in Correspondence,
+ * and the system user downloads the attachment from there. It gets in
  * through the access package its organisation granted it, with the
  * authentication level 3 every system user token has, while persons need level
  * 4 on the same resource.
@@ -49,7 +50,7 @@ export default function (arranged) {
     const { dialogportenClient, correspondenceClient } = getSystemUserClients(systemUser);
 
     const dialog = group("The system user finds the correspondence in Dialogporten", function () {
-        const foundId = waitForDialog(dialogportenClient, recipientOrgNo, sendersReference, searchLabel);
+        const foundId = findDialog(dialogportenClient, recipientOrgNo, sendersReference, searchLabel);
 
         if (foundId === undefined) {
             return null;
@@ -67,11 +68,11 @@ export default function (arranged) {
         return found;
     });
 
-    if (!CorrespondenceDialogDomainChecks.CheckAttachmentLinksToCorrespondence(dialog, correspondenceId, attachmentId)) {
+    if (!CorrespondenceDialogDomainChecks.CheckAttachmentLinksToCorrespondence(dialog, attachmentDownloadUrl(correspondenceId, attachmentId))) {
         return;
     }
 
-    group("The system user downloads the attachment through the dialog's link", function () {
+    group("The system user downloads the attachment the dialog links to", function () {
         const downloaded = DownloadAttachment(correspondenceClient, correspondenceId, attachmentId, downloadLabel);
 
         CorrespondenceDialogDomainChecks.CheckDownloadedAttachment(downloaded, configuration.attachmentSizeBytes);
