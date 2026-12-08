@@ -19,9 +19,39 @@ import (
 )
 
 var (
-	generate = flag.Bool("generate", false, "make personroles_by_unit_type.go from Tenor, with the Maskinporten key in ~/.testudo.yaml")
-	sample   = flag.Int("sample", 500, "organizations of each unit type to read with -generate")
+	generate = flag.Bool("generate", false, "make personroles_by_unit_type.go or personroles_by_organization_role.go from Tenor, with the Maskinporten key in ~/.testudo.yaml")
+	sample   = flag.Int("sample", 500, "organizations of each unit type, or holders of each organization role, to read with -generate")
 )
+
+// generateTenorClient is a Tenor client for the generators, with the
+// Maskinporten key in ~/.testudo.yaml.
+func generateTenorClient(t *testing.T) *tenor.Client {
+	t.Helper()
+	if err := config.Load(""); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := maskinporten.ConfigFrom(config.For(""))
+	if err != nil {
+		t.Fatal(config.WithHint(err))
+	}
+	mp, err := maskinporten.NewClient(cfg, tenor.Scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tenor.NewClient(tenor.DefaultBaseURL, mp)
+}
+
+// writeGenerated formats the Go source and writes it to the file.
+func writeGenerated(t *testing.T, name string, source []byte) {
+	t.Helper()
+	src, err := format.Source(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // TestPersonRolesByUnitType checks that personroles_by_unit_type.go has every
 // unit type in UnitTypes and only roles in PersonRoles, so a unit type or role
@@ -55,18 +85,7 @@ func TestGeneratePersonRolesByUnitType(t *testing.T) {
 	if !*generate {
 		t.Skip("only with -generate")
 	}
-	if err := config.Load(""); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := maskinporten.ConfigFrom(config.For(""))
-	if err != nil {
-		t.Fatal(config.WithHint(err))
-	}
-	mp, err := maskinporten.NewClient(cfg, tenor.Scope)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := tenor.NewClient(tenor.DefaultBaseURL, mp)
+	c := generateTenorClient(t)
 	ctx := context.Background()
 
 	type tally struct {
@@ -119,14 +138,7 @@ func TestGeneratePersonRolesByUnitType(t *testing.T) {
 		fmt.Fprintf(&out, "\t// %d of %d\n\t%q: {%s},\n", tl.read, tl.total, unitType, strings.Join(names, ", "))
 	}
 	fmt.Fprintf(&out, "}\n")
-
-	src, err := format.Source(out.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile("personroles_by_unit_type.go", src, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeGenerated(t, "personroles_by_unit_type.go", out.Bytes())
 }
 
 // personRoleCodesIn gives the codes in PersonRoles that a person holds in the

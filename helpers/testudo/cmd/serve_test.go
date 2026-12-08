@@ -392,7 +392,9 @@ func TestServeOptions(t *testing.T) {
 		!slices.Contains(org.PersonRoles, "styreleder") ||
 		!slices.Contains(org.PersonRolesByUnitType["ENK"], "innehaver") ||
 		!slices.Equal(org.OrganizationRoles[:3], []string{"revisor", "regnskapsforer", "forretningsforer"}) ||
-		!slices.Contains(org.OrganizationRoles, "konkursdebitor") {
+		!slices.Contains(org.OrganizationRoles, "konkursdebitor") ||
+		len(org.PersonRolesByOrganizationRole) != len(parties.OrganizationRoles) ||
+		!slices.Contains(org.PersonRolesByOrganizationRole["revisor"], "daglig-leder") {
 		t.Errorf("organizations = %+v", org)
 	}
 	if !slices.Equal(options.Roles.Columns, columnNames(roleColumns)) ||

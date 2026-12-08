@@ -15,12 +15,14 @@ const jsonBox = document.getElementById("json");
 const command = document.getElementById("command");
 const unitTypeSelect = document.getElementById("unit-type");
 const personRoleSelect = document.getElementById("person-role");
+const organizationRoleSelect = document.getElementById("organization-role");
 const vergeSelect = document.getElementById("verge");
 
 // From GET /options: all the person roles, and the ones organizations of each
-// unit type have.
+// unit type, and the holders of each organization role, have.
 let personRoles = [];
 let personRolesByUnitType = {};
+let personRolesByOrganizationRole = {};
 
 // What to find: persons, organizations or roles. It is also the id of the
 // fieldset with the fields for it.
@@ -33,7 +35,7 @@ let mode = modes[0];
  * @param {function(): void} onSubmit Called when the form is sent.
  */
 export function setUpForm(options, onSubmit) {
-    ({ personRolesByUnitType } = options.organizations);
+    ({ personRolesByUnitType, personRolesByOrganizationRole } = options.organizations);
     // Unit types are listed by name and person roles alphabetically, in
     // Norwegian order (æ, ø and å last).
     personRoles = options.organizations.personRoles.toSorted((a, b) => a.localeCompare(b, "nb"));
@@ -225,13 +227,13 @@ function update() {
 }
 
 /**
- * Lists only the person roles that organizations of the chosen unit types
- * have, so the form does not offer a role that will never be found. With no
- * unit type chosen, a person role searches every unit type that has it, so
- * the roles of all unit types are listed. With organization numbers or an
- * organization role the unit types are not known, so all roles are listed. A
- * chosen role that is no longer listed is dropped, since it would still be
- * sent.
+ * Lists only the person roles that organizations of the chosen unit types,
+ * or the holders of the chosen organization role, have, so the form does not
+ * offer a role that will never be found. With no unit type chosen, a person
+ * role searches every unit type that has it, so the roles of all unit types
+ * are listed. With organization numbers the organizations are not known, so
+ * all roles are listed. A chosen role that is no longer listed is dropped,
+ * since it would still be sent.
  *
  * @param {string} by How organizations are found: unit-type, orgno or organization-role.
  */
@@ -241,6 +243,9 @@ function listPersonRoles(by) {
         const chosen = [...unitTypeSelect.selectedOptions].map((option) => option.value);
         const unitTypes = chosen.length > 0 ? chosen : Object.keys(personRolesByUnitType);
         const found = new Set(unitTypes.flatMap((unitType) => personRolesByUnitType[unitType] ?? personRoles));
+        roles = personRoles.filter((role) => found.has(role));
+    } else if (by === "organization-role") {
+        const found = new Set(personRolesByOrganizationRole[organizationRoleSelect.value] ?? personRoles);
         roles = personRoles.filter((role) => found.has(role));
     }
 

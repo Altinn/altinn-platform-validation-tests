@@ -187,6 +187,9 @@ type organizationOptions struct {
 	// type have in Tenor, so the page only offers those.
 	PersonRolesByUnitType map[string][]string `json:"personRolesByUnitType"`
 	OrganizationRoles     []string            `json:"organizationRoles"`
+	// PersonRolesByOrganizationRole are the person roles the holders of each
+	// organization role have in Tenor, so the page only offers those.
+	PersonRolesByOrganizationRole map[string][]string `json:"personRolesByOrganizationRole"`
 }
 
 // options is GET /options: the environments, columns and lists the web page
@@ -221,12 +224,13 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 				Columns:        columnNames(organizationColumns),
 				DefaultColumns: defaultOrganizationColumns,
 			},
-			UnitTypes:             parties.UnitTypes,
-			UnitTypeNames:         parties.UnitTypeNames,
-			DefaultUnitType:       parties.DefaultUnitType,
-			PersonRoles:           personRoles,
-			PersonRolesByUnitType: parties.PersonRolesByUnitType,
-			OrganizationRoles:     organizationRoles,
+			UnitTypes:                     parties.UnitTypes,
+			UnitTypeNames:                 parties.UnitTypeNames,
+			DefaultUnitType:               parties.DefaultUnitType,
+			PersonRoles:                   personRoles,
+			PersonRolesByUnitType:         parties.PersonRolesByUnitType,
+			OrganizationRoles:             organizationRoles,
+			PersonRolesByOrganizationRole: parties.PersonRolesByOrganizationRole,
 		},
 		Roles: commandOptions{
 			Columns:        columnNames(roleColumns),

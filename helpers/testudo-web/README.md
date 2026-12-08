@@ -14,7 +14,8 @@ every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
 does. Organization role finds revisorer, regnskapsførere and the other
 organizations that hold an
-[organization role](../testudo/README.md#organization-roles), and Exactly these
+[organization role](../testudo/README.md#organization-roles), and then Person
+role lists only the roles the holders of that role have in Tenor. Exactly these
 roles under Person role gives a person with the chosen roles and no others, as
 `--exact-person-roles` does.
 

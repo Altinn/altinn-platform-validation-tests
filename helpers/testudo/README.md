@@ -585,10 +585,12 @@ stop anyone from calling the API; see the note below.
 The page builds its form from `GET /options`, which gives the environments,
 the columns of each command and the lists for `unit-type` (with the name of
 each unit type), `person-role`, `organization-role` and `verge`, as JSON. It also gives the person
-roles that organizations of each unit type have in Tenor, so the page only
-offers those for the chosen unit types. That table is in
-`internal/parties/personroles_by_unit_type.go`, made from a sample of each unit
-type in Tenor, see [Development](#development).
+roles that organizations of each unit type, and the holders of each
+organization role, have in Tenor, so the page only offers those for the chosen
+unit types or organization role. The tables are in
+`internal/parties/personroles_by_unit_type.go` and
+`personroles_by_organization_role.go`, made from samples in Tenor, see
+[Development](#development).
 
 > [!NOTE]
 > The server answers anyone who can reach it, with your keys. Keep the default
@@ -1016,6 +1018,18 @@ added, which `TestPersonRolesByUnitType` notices. It reads up to
 
 ```bash
 go test ./internal/parties -run TestGeneratePersonRolesByUnitType -generate -timeout 30m
+```
+
+`internal/parties/personroles_by_organization_role.go`, the person roles of the
+holders of each organization role, is made the same way, so the web page offers
+only those roles for the chosen organization role. It finds up to 500 holders
+of each role through the enheter the role is in, as `--organization-role`
+does, and reads the hovedenhet of a holder that is an underenhet. Make it again
+when an organization role or a person role is added, which
+`TestPersonRolesByOrganizationRole` notices:
+
+```bash
+go test ./internal/parties -run TestGeneratePersonRolesByOrganizationRole -generate -timeout 30m
 ```
 
 Editors that use gopls see the full build, and leave `commands_slim.go` out. To
