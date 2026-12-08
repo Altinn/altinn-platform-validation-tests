@@ -190,6 +190,11 @@
                 <span id="status" class="status">Velg hva du vil finne, og trykk Finn.</span>
                 <button id="copy" type="button" class="ds-button" data-variant="tertiary" data-size="sm" disabled>Kopier</button>
                 <button id="download" type="button" class="ds-button" data-variant="secondary" data-size="sm" disabled>Last ned</button>
+                <!-- What was searched for, and a note when the form no longer says the same. -->
+                <div class="search-summary" hidden>
+                    <span id="search-summary" class="summary-tags"></span>
+                    <span id="stale-note" class="stale-note" hidden>Skjemaet er endret – trykk Finn for å oppdatere.</span>
+                </div>
             </div>
             <div id="error" class="ds-alert" role="alert" hidden></div>
             <div class="result">

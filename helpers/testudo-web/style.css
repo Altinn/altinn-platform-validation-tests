@@ -718,3 +718,36 @@ select[multiple].ds-input {
 .special-sources {
     margin-top: 14px;
 }
+
+/* What was searched for, under the number found. */
+.results-head {
+    flex-wrap: wrap;
+}
+
+.search-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.summary-tags {
+    display: contents;
+}
+
+/* The form says something else now: the summary fades, and a note says so. */
+.search-summary.stale .ds-tag {
+    opacity: 0.45;
+    text-decoration: line-through;
+}
+
+.stale-note {
+    color: var(--ds-color-warning-text-default);
+    font-size: var(--t-small);
+    font-weight: 500;
+}
+
+.results:has(.search-summary.stale) .result {
+    opacity: 0.55;
+}

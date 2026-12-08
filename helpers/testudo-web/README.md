@@ -18,6 +18,12 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
+Over the result, tags say what was searched for: the environment and only
+what was chosen, e.g. tt02, Organisasjonsform: AS, ENK and Personrolle:
+styreleder. When the form, the environment or the tab no longer says the same,
+the tags are struck through and faded with the result, and a note says to press
+Finn.
+
 Under Virksomheter the table shows each organization with the person it was
 found with: Organisasjonsnummer, Navn, Rolle and Fødselsnummer. Rolle i annen
 enhet adds the role and the enhet it is registered in (Registrert hos), and
@@ -74,7 +80,8 @@ avgivere, persons with many samtykker (from the consent tests in
 altinn-access-management-frontend), system users, an app that takes a system
 user, and a virksomhet with many fullmaktshavere. They are given by
 fødselsnummer and organization number, the identifiers people log in and
-search with, not by party IDs or UUIDs. Each shows its test
+search with, not by party IDs or UUIDs, and the persons with their names and
+whom to choose as avgiver. Each shows its test
 data for the environment chosen in the top bar, links to the pages in Altinn
 to test, and the test or issue the data comes from. The data drifts, so the
 source is where to check it.

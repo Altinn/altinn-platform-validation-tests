@@ -18,9 +18,22 @@
 // be shared.
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
-import { currentSearch, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
-import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
+import { currentSearch, isSearchMode, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
+import { clearResult, setStale, setUpResult, showError, showResult, showSearching, showSummary } from "./result.js";
 import { renderSpecialCases } from "./special.js";
+
+// The last search, as searchKey gives it, or null before the first.
+let lastSearch = null;
+
+/**
+ * Gives what tells two searches apart: what is searched for, and how.
+ *
+ * @param {{mode: string, params: URLSearchParams}} search The search.
+ * @returns {string} The key.
+ */
+function searchKey(search) {
+    return `${search.mode}?${search.params}`;
+}
 
 init();
 
@@ -44,6 +57,22 @@ async function init() {
     const env = document.getElementById("env");
     renderSpecialCases(specialCases, env.value);
     env.addEventListener("change", () => renderSpecialCases(specialCases, env.value));
+
+    // The result is marked as out of date when the form, the environment or
+    // the tab no longer says what it was searched with. The tabs change after
+    // their click handlers, so the check waits a moment.
+    const checkStale = () => setTimeout(() => {
+        if (lastSearch !== null && isSearchMode()) {
+            setStale(searchKey(currentSearch()) !== lastSearch);
+        }
+    });
+    document.getElementById("find-form").addEventListener("input", checkStale);
+    document.getElementById("find-form").addEventListener("change", checkStale);
+    env.addEventListener("change", checkStale);
+    for (const link of document.querySelectorAll("a[data-mode]")) {
+        link.addEventListener("click", checkStale);
+    }
+    window.addEventListener("popstate", checkStale);
 
     const linked = new URLSearchParams(location.search);
     if (linked.get("orgno")) {
@@ -93,7 +122,9 @@ function updateAddress(search) {
  */
 async function find() {
     const search = currentSearch();
+    lastSearch = searchKey(search);
     clearResult();
+    showSummary(search.summary);
     setBusy(true);
     showSearching();
     updateAddress(search);

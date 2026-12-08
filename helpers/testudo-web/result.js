@@ -13,6 +13,9 @@ const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
 const table = document.getElementById("table");
 const raw = document.getElementById("raw");
+const summaryBox = document.querySelector(".search-summary");
+const summaryTags = document.getElementById("search-summary");
+const staleNote = document.getElementById("stale-note");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
 
@@ -89,6 +92,35 @@ export function showError(message, level, status) {
     if (status !== undefined) {
         statusText.textContent = status;
     }
+}
+
+/**
+ * Shows what was searched for over the result, as tags.
+ *
+ * @param {string[]} parts The parts of the search, from currentSearch.
+ */
+export function showSummary(parts) {
+    summaryTags.replaceChildren(...parts.map((part) => {
+        const tag = document.createElement("span");
+        tag.className = "ds-tag";
+        tag.dataset.color = "neutral";
+        tag.dataset.size = "sm";
+        tag.textContent = part;
+        return tag;
+    }));
+    summaryBox.hidden = false;
+    setStale(false);
+}
+
+/**
+ * Marks the summary and the result as out of date when the form says
+ * something else than the search they are from.
+ *
+ * @param {boolean} stale Whether the form has changed since the search.
+ */
+export function setStale(stale) {
+    summaryBox.classList.toggle("stale", stale);
+    staleNote.hidden = !stale;
 }
 
 /**

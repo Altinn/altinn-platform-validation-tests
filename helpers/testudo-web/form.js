@@ -127,12 +127,67 @@ export function setUpForm(options, onSubmit) {
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams, vergeRelation: string}} persons or organizations, the path of the endpoint, its query parameters, and for persons whether they are verges (is) or have one (has).
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams, vergeRelation: string, summary: string[]}} persons or organizations, the path of the endpoint, its query parameters, for persons whether they are verges (is) or have one (has), and what is searched for in words.
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
     const vergeRelation = mode === "persons" ? vergeRelationChosen() : "";
-    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters(), vergeRelation };
+    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters(), vergeRelation, summary: describeSearch() };
+}
+
+/**
+ * Tells whether a search form is shown, so there is a search to make; it is
+ * not on Spesial-caser.
+ *
+ * @returns {boolean} Whether Personer or Virksomheter is chosen.
+ */
+export function isSearchMode() {
+    return Boolean(activeFieldset());
+}
+
+/**
+ * Says what the form searches for, in the words of the form, for the
+ * summary over the result: the environment, then only what is chosen, e.g.
+ * "Personrolle: styreleder". The count is left out, since the result says
+ * how many were found.
+ *
+ * @returns {string[]} The parts.
+ */
+function describeSearch() {
+    const parts = [currentEnv()];
+    const chosen = (/** @type {HTMLSelectElement} */ select) => [...select.selectedOptions].map((option) => option.value).join(", ");
+    if (mode === "persons") {
+        const kind = form.elements["person-kind"];
+        parts.push(kind.selectedOptions[0].text);
+        if (vergeRelationChosen()) {
+            parts.push(`Vergerolle: ${chosen(vergeSelect)}`);
+        } else if (!form.elements.kql.disabled && form.elements.kql.value) {
+            parts.push(`KQL: ${form.elements.kql.value}`);
+        }
+        return parts;
+    }
+    const by = form.elements.by.value;
+    if (by === "orgno") {
+        parts.push(`Org.nummer: ${form.elements.orgno.value}`);
+    } else if (by === "organization-role") {
+        parts.push(`Rolle i annen enhet: ${form.elements["organization-role"].value}`);
+    } else {
+        const unitTypes = chosen(unitTypeSelect);
+        parts.push(unitTypes ? `Organisasjonsform: ${unitTypes}` : personRoleSelect.selectedOptions.length > 0 ? "Alle organisasjonsformer med rollen" : "Organisasjonsform: AS");
+        if (form.elements.subunits.checked) {
+            parts.push("Underenheter");
+        }
+        if (form.elements["min-subunits"].value) {
+            parts.push(`Minst ${form.elements["min-subunits"].value} underenheter`);
+        }
+    }
+    if (personRoleSelect.selectedOptions.length > 0) {
+        parts.push(`Personrolle: ${chosen(personRoleSelect)}`);
+        if (form.elements["exact-person-roles"].checked) {
+            parts.push("Akkurat disse rollene");
+        }
+    }
+    return parts;
 }
 
 /**

@@ -49,15 +49,29 @@ function person(pid, name, count) {
 }
 
 /**
- * A person who gets consent requests of one kind from the tests.
+ * Who to log in as, with the name, so the person is easy to find.
+ *
+ * @param {string} pid The fødselsnummer.
+ * @param {string} name The name in Register.
+ * @returns {Fact[]} The facts.
+ */
+function login(pid, name) {
+    return [{ label: "Logg inn som", value: pid, copy: true }, { label: "Navn", value: name }];
+}
+
+/**
+ * A person who gets consent requests of one kind from the tests. The person
+ * gives the consent on their own behalf, so they choose themselves as
+ * avgiver.
  *
  * @param {string} pid The fødselsnummer, to log in with.
+ * @param {string} name The name in Register.
  * @param {string} kind What kind of consent requests.
  * @param {string} [note] More about the person.
  * @returns {Subject} The subject.
  */
-function consentPerson(pid, kind, note) {
-    return { title: kind, facts: [{ label: "Logg inn som", value: pid, copy: true }], note };
+function consentPerson(pid, name, kind, note) {
+    return { title: kind, facts: [...login(pid, name), { label: "Velg avgiver", value: name }], note };
 }
 
 /** @type {SpecialCase[]} */
@@ -108,25 +122,27 @@ export const specialCases = [
         summary: "Personer som får nye samtykkeforespørsler hver ukedag fra Playwright-testene i tilgangsstyring.",
         use: "Aktive samtykker og samtykkeloggen, med samtykker av ulike typer, godkjente og avviste.",
         subjects: Object.fromEntries(["at22", "at23", "tt02"].map((env) => [env, [
-            consentPerson("10829996974", "Standard samtykke"),
-            consentPerson("15811148722", "Samtykke med krav"),
-            consentPerson("10916898504", "Fullmakt til å utføre en tjeneste"),
-            consentPerson("28818798565", "Lånesøknad"),
-            consentPerson("13874899199", "Enkelt samtykke, med metadata"),
-            consentPerson("54927600946", "Avviste samtykker", "D-nummer."),
+            consentPerson("10829996974", "IVRIG FOLDBYGG", "Standard samtykke"),
+            consentPerson("15811148722", "OPPFYLLENDE KRAGE", "Samtykke med krav"),
+            consentPerson("10916898504", "TOÅRIG FLYPLASS", "Fullmakt til å utføre en tjeneste"),
+            consentPerson("28818798565", "SART SVERM", "Lånesøknad"),
+            consentPerson("13874899199", "LYSTIG TORSDAG", "Enkelt samtykke, med metadata"),
+            consentPerson("54927600946", "SKYFRI SYKKEL", "Avviste samtykker", "D-nummer."),
             {
                 title: "Samtykke fra virksomhet til virksomhet",
                 facts: [
+                    ...login("12867198324", "GJESTFRI BASS"),
+                    { label: "Velg avgiver", value: "SAKTE USYMMETRISK ISBJØRN SA" },
                     { label: "Org.nr.", value: "314250184", copy: true },
-                    { label: "Logg inn som", value: "12867198324", copy: true },
                 ],
                 note: "Godkjenner med rollen Utfyller/innsender.",
             },
             {
                 title: "eBevis, via Maskinporten",
                 facts: [
+                    ...login("09917096101", "UVIRKSOM HALVØY"),
+                    { label: "Velg avgiver", value: "ALMINNELIG UNDERFUNDIG PUMA" },
                     { label: "Org.nr.", value: "312530422", copy: true },
-                    { label: "Logg inn som", value: "09917096101", copy: true },
                 ],
             },
         ]])),
@@ -151,7 +167,7 @@ export const specialCases = [
                     title: "DYREBAR FIRKANTET TIGER AS – kunde med 120 endringsforespørsler",
                     facts: [
                         { label: "Org.nr.", value: "313490114", copy: true },
-                        { label: "Logg inn som", value: "03874998779", copy: true },
+                        ...login("03874998779", "MARITIM HANDELSMANN"),
                         { label: "System", value: "312605031_PaginationChangeRequests" },
                     ],
                     note: "Daglig leder kan godkjenne. 120 ventende endringsforespørsler, så lista har tre sider.",
@@ -170,7 +186,7 @@ export const specialCases = [
                     title: "DYREBAR FIRKANTET TIGER AS – kunde med 120 endringsforespørsler",
                     facts: [
                         { label: "Org.nr.", value: "313490114", copy: true },
-                        { label: "Logg inn som", value: "03874998779", copy: true },
+                        ...login("03874998779", "MARITIM HANDELSMANN"),
                         { label: "System", value: "312605031_PaginationChangeRequests" },
                     ],
                     note: "Daglig leder kan godkjenne. 120 ventende endringsforespørsler, så lista har tre sider.",
@@ -182,7 +198,7 @@ export const specialCases = [
                     facts: [
                         { label: "System", value: "314242726_bruno-systembruker-som-tilgangsstyrer" },
                         { label: "Eier", value: "314242726", copy: true },
-                        { label: "Logg inn som", value: "30856499983", copy: true },
+                        ...login("30856499983", "OPPRIKTIG KAMEL"),
                     ],
                     note: "Eies av regnskapsføreren ULASTELIG RETTFERDIG TIGER AS. Logg inn som daglig leder.",
                 },
@@ -217,7 +233,7 @@ export const specialCases = [
                     title: "Kunde som godkjenner systembrukeren",
                     facts: [
                         { label: "Org.nr.", value: "313490114", copy: true },
-                        { label: "Logg inn som", value: "03874998779", copy: true },
+                        ...login("03874998779", "MARITIM HANDELSMANN"),
                     ],
                     note: "Testen trekker en kunde fra samme liste; dette er den første.",
                 },
@@ -239,7 +255,7 @@ export const specialCases = [
             title: "KORREKT LIKEGYLDIG TIGER AS",
             facts: [
                 { label: "Org.nr.", value: "311715666", copy: true },
-                { label: "Logg inn som", value: "24855497162", copy: true },
+                ...login("24855497162", "SNÅL FORMIDDAG"),
                 { label: "Fullmakter", value: "Skatt næring 100, Posttjenester 10, Byggesøknad 5, Plansak 3, Skattegrunnlag 2, Bærekraft 1" },
             ],
             note: "Logg inn som daglig leder og velg virksomheten.",
