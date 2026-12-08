@@ -69,6 +69,31 @@ The macOS binaries are not signed. A file downloaded with a browser is
 quarantined, and macOS refuses to run it; remove the quarantine with
 `xattr -d com.apple.quarantine testudo-darwin-arm64`.
 
+### Update warning
+
+A binary from one of the releases tells you when a newer build of its release
+is out. Before any command runs, it asks GitHub which commit the release's tag
+points to now. If that is not the commit the binary was built from, it prints a
+warning on stderr, with the `gh release download` command that gets the new
+build, and then runs the command as usual:
+
+```text
+Warning: this testudo is not the latest testudo-slim-latest. The latest is built from 1a2b3c4 (2026-12-07); this one is built from 9f8e7d6 (2026-12-01).
+Download the latest with: gh release download testudo-slim-latest --repo Altinn/altinn-platform-validation-tests --pattern testudo-linux-amd64 --clobber
+```
+
+- GitHub is asked at most once an hour. The answer is kept in a `testudo`
+  folder in your user cache folder (`~/.cache` on Linux, `~/Library/Caches` on
+  macOS, `%LocalAppData%` on Windows).
+- If GitHub does not answer within two seconds, or answers with an error,
+  there is no warning, and GitHub is not asked again for an hour.
+- Shell completion does not check.
+- Set `TESTUDO_NO_UPDATE_CHECK=1` to turn the check off.
+
+Your own builds (`make build`, `make install`, `go install`, `go run`) are not
+from a release, so they never check. `testudo version` shows the release a
+binary is from.
+
 ### Build
 
 You need Go 1.27 or newer. With an older Go, the `go` command downloads 1.27 by
@@ -652,10 +677,12 @@ A key the config file format does not have, for example a typo such as
 
 ## version
 
-Shows which build of testudo you have: the variant, the commit it was built
-from, when that commit was made, and the Go version and platform it was built
-for. The variant is `slim` for the slim build and `full` for the full build
-(see [Download](#download)).
+Shows which build of testudo you have: the variant, the release it is from,
+the commit it was built from, when that commit was made, and the Go version and
+platform it was built for. The variant is `slim` for the slim build and `full`
+for the full build (see [Download](#download)). The release line is only there
+for a binary from a release; it is the release the
+[update warning](#update-warning) compares with.
 
 ```bash
 testudo version
@@ -664,6 +691,7 @@ testudo version --json
 
 ```text
 variant:     slim
+release:     testudo-slim-latest
 commit:      19963b6680dbcbb1328e5a459a827fcf1590384d
 commit time: 2026-11-26T11:37:50Z
 go:          go1.27.2
