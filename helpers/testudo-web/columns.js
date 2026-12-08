@@ -48,26 +48,49 @@ export function isVergeColumn(name) {
 
 /**
  * Gives what the page calls a column. A search for verges finds pairs of a
- * verge and a ward (vergehaver): the person asked for, the verge or the
- * ward, gets the plain names, and the other one is named as Verge or
- * Vergehaver.
+ * verge and a ward (vergehaver), so the columns say which of them they are
+ * about: Verge or Har verge.
  *
  * @param {string} name testudo's name for the column.
- * @param {string} [vergeRelation] is for persons who are verges, has for persons who have one, or empty.
+ * @param {boolean} [verges] Whether verges were found.
  * @returns {string} The name to show.
  */
-export function columnLabel(name, vergeRelation = "") {
+export function columnLabel(name, verges = false) {
     const ward = name.startsWith("ward");
-    if (!vergeRelation || (isVergeColumn(name) && !ward)) {
+    if (!verges || (isVergeColumn(name) && !ward)) {
         return labels[name] ?? name;
     }
     // e.g. wardDisplayName is the ward's displayName.
     const own = ward ? name[4].toLowerCase() + name.slice(5) : name;
-    const label = labels[own] ?? own;
-    if (vergeRelation === "is") {
-        return ward ? `Vergehaver: ${label}` : label;
+    return `${ward ? "Har verge" : "Verge"}: ${labels[own] ?? own}`;
+}
+
+/**
+ * Gives the columns of the table: which of testudo's columns each shows, and
+ * its name and icon. Columns for export only are left out. When verges were
+ * found, the fødselsnummer and name of the verge are one column, Verge, and
+ * those of the ward another, Har verge, written "fødselsnummer, name".
+ *
+ * @param {string} mode persons or organizations.
+ * @param {string[]} header testudo's names for the columns, in order.
+ * @param {boolean} verges Whether verges were found.
+ * @returns {Array<{label: string, icon?: string, columns: number[]}>} The columns, with the indexes of testudo's columns they show.
+ */
+export function tableColumns(mode, header, verges) {
+    const shown = header.flatMap((name, i) => shownInTable(mode, name) ? [i] : []);
+    if (!verges) {
+        return shown.map((i) => ({ label: columnLabel(header[i]), columns: [i] }));
     }
-    return ward ? label : `Verge: ${label}`;
+    const pairs = [
+        { label: "Verge", icon: "shield-check", names: ["personIdentifier", "displayName"] },
+        { label: "Har verge", icon: "person", names: ["wardPersonIdentifier", "wardDisplayName"] },
+    ];
+    const combined = pairs
+        .map(({ label, icon, names }) => ({ label, icon, columns: shown.filter((i) => names.includes(header[i])) }))
+        .filter((column) => column.columns.length > 0);
+    const used = combined.flatMap((column) => column.columns);
+    const rest = shown.filter((i) => !used.includes(i)).map((i) => ({ label: columnLabel(header[i], true), columns: [i] }));
+    return [...combined, ...rest];
 }
 
 /**

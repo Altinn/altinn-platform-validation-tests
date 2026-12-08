@@ -18,13 +18,14 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
-Under Personer, Verge chooses Er verge, for persons who are a verge, or Har
-verge, for persons who have one. Both find pairs of a verge and a ward
-(vergehaver) with [--verge](../testudo/README.md#verges), which needs a verge
-role, so `skatteetaten-skatt` is chosen if no role is; the table shows the
-person asked for first, by the plain column names, and the other one as
-Verge or Vergehaver. The ward columns are checked for this, and can only be
-checked with Er verge or Har verge, since they are empty without them. Under Virksomheter, no unit type
+Under Personer, the toggles Er verge, for persons who are a verge, and Har
+verge, for persons who have one, can be on one at a time, or neither. Both
+find pairs of a verge and a ward (vergehaver) with
+[--verge](../testudo/README.md#verges), which needs a verge role, so
+`skatteetaten-skatt` is chosen if no role is. The table shows the pair as two
+columns, Verge and Har verge, each with an icon and "fødselsnummer, name". The
+ward columns are checked for this, and can only be checked with Er verge or
+Har verge, since they are empty without them. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
@@ -64,6 +65,7 @@ independent of testudo, and can be served by any static web server.
 | `command.js` | The `testudo find` command that does the same as the form. |
 | `result.js` | The result: the status line, the table or JSON, the roles in an organization when its row is opened, errors, Copy and Download. |
 | `roles.js` | The roles in an organization as cards, from `GET /find/roles` in JSON. |
+| `icons.js` | Icons from Bootstrap Icons, inlined as SVG. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |

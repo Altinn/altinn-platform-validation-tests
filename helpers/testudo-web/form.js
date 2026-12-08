@@ -60,8 +60,8 @@ export function setUpForm(options, onSubmit) {
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
 
-    for (const radio of form.elements["verge-relation"]) {
-        radio.addEventListener("change", chooseVergeRelation);
+    for (const box of form.querySelectorAll("input[name=verge-relation]")) {
+        box.addEventListener("change", () => chooseVergeRelation(box));
     }
     form.addEventListener("input", update);
     form.addEventListener("change", update);
@@ -105,17 +105,25 @@ export function currentSearch() {
  * @returns {string} is, has, or empty for any person.
  */
 function vergeRelationChosen() {
-    return form.elements["verge-relation"].value;
+    return form.querySelector("input[name=verge-relation]:checked")?.value ?? "";
 }
 
 /**
- * Sets up the form for Er verge, Har verge or neither. Both find the same
- * pairs of a verge and a ward with --verge, so a role is chosen if none is,
- * and the ward columns are checked. Without verges the ward columns have no
- * values, and testudo leaves out rows with empty columns, so they are
+ * Sets up the form for Er verge, Har verge or neither. They are toggles, at
+ * most one on, so a click on the one that is on turns it off. Both find the
+ * same pairs of a verge and a ward with --verge, so a role is chosen if none
+ * is, and the ward columns are checked. Without verges the ward columns have
+ * no values, and testudo leaves out rows with empty columns, so they are
  * unchecked.
+ *
+ * @param {HTMLInputElement} box The toggle that was clicked.
  */
-function chooseVergeRelation() {
+function chooseVergeRelation(box) {
+    for (const other of form.querySelectorAll("input[name=verge-relation]")) {
+        if (other !== box) {
+            other.checked = false;
+        }
+    }
     const relation = vergeRelationChosen();
     if (relation && vergeSelect.selectedOptions.length === 0) {
         for (const option of vergeSelect.options) {

@@ -2,8 +2,9 @@
 // Download. An organization in the table opens to the roles in it, as cards.
 // Data from Register is written with textContent, never as HTML.
 
-import { columnLabel, shownInTable } from "./columns.js";
+import { tableColumns } from "./columns.js";
 import { parseCSV } from "./csv.js";
+import { icon } from "./icons.js";
 import { renderRoles } from "./roles.js";
 
 const statusText = document.getElementById("status");
@@ -107,8 +108,8 @@ export function clearResult() {
  * organization opens to the roles in it when its row is clicked; found by
  * organization number, they are all open from the start. That needs the
  * organizationIdentifier column. Columns for export only are left out; Copy
- * and Download have them. For persons with a verge, the ward columns come
- * first, since the ward is the person asked for.
+ * and Download have them. When verges were found, the verge and the ward
+ * are a column each.
  *
  * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string[][]} rows The rows, the header first.
@@ -117,17 +118,17 @@ export function clearResult() {
 function showTable(search, rows) {
     const [header = [], ...body] = rows;
     const orgnoColumn = search.mode === "organizations" ? header.indexOf("organizationIdentifier") : -1;
-    const shown = header.flatMap((name, i) => shownInTable(search.mode, name) ? [i] : []);
-    if (search.vergeRelation === "has") {
-        shown.sort((a, b) => Number(!header[a].startsWith("ward")) - Number(!header[b].startsWith("ward")));
-    }
+    const columns = tableColumns(search.mode, header, Boolean(search.vergeRelation));
     const headRow = table.tHead.insertRow();
     if (orgnoColumn >= 0) {
         headRow.append(document.createElement("th"));
     }
-    for (const name of shown.map((i) => header[i])) {
+    for (const column of columns) {
         const th = document.createElement("th");
-        th.textContent = columnLabel(name, search.vergeRelation);
+        if (column.icon) {
+            th.append(icon(column.icon), " ");
+        }
+        th.append(column.label);
         headRow.append(th);
     }
     // The cards look up in the environment the organizations were found in,
@@ -143,8 +144,8 @@ function showTable(search, rows) {
                 toggle.click();
             }
         }
-        for (const i of shown) {
-            tr.insertCell().textContent = values[i];
+        for (const column of columns) {
+            tr.insertCell().textContent = column.columns.map((i) => values[i]).filter(Boolean).join(", ");
         }
     }
     table.hidden = false;
