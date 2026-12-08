@@ -1,0 +1,105 @@
+import { check } from "k6";
+
+import { V1EndUserDialogsQueriesGet_Dialog } from "../../../clients/dialogporten/enduser/types.js";
+
+/**
+ * What the dialog Correspondence created for a correspondence should say.
+ *
+ * @typedef {object} ExpectedCorrespondenceDialog
+ * @property {string} dialogId The dialog the sender sees on the correspondence.
+ * @property {string} resourceId The correspondence resource the correspondence was sent on.
+ * @property {string} recipientOrgNo Organisation number of the recipient.
+ * @property {string} sendersReference The sender's reference, which Correspondence carries over as the dialog's external reference.
+ */
+
+/**
+ * Checks that a dialog is the one Correspondence created for a correspondence.
+ *
+ * @param {V1EndUserDialogsQueriesGet_Dialog|null} dialog The dialog as an end user reads it.
+ * @param {ExpectedCorrespondenceDialog} expected What the correspondence was sent with.
+ * @returns {boolean} True if the dialog belongs to the correspondence.
+ */
+function CheckDialogForCorrespondence(dialog, expected) {
+    const success = check(dialog, {
+        "CheckDialogForCorrespondence - Dialog is the one the sender sees": (d) =>
+            d?.id === expected.dialogId,
+        "CheckDialogForCorrespondence - Dialog is on the correspondence resource": (d) =>
+            d?.serviceResource === `urn:altinn:resource:${expected.resourceId}`,
+        "CheckDialogForCorrespondence - Dialog belongs to the recipient": (d) =>
+            d?.party === `urn:altinn:organization:identifier-no:${expected.recipientOrgNo}`,
+        "CheckDialogForCorrespondence - Dialog carries the sender's reference": (d) =>
+            d?.externalReference === expected.sendersReference,
+    });
+
+    if (!success) {
+        console.error(
+            `CheckDialogForCorrespondence - expected ${JSON.stringify(expected)}, got id ${dialog?.id}, serviceResource ${dialog?.serviceResource}, party ${dialog?.party}, externalReference ${dialog?.externalReference}`,
+        );
+    }
+
+    return success;
+}
+
+/**
+ * Checks that the reader may open the dialog's attachment, and that its link is
+ * the download url for the attachment in Correspondence.
+ *
+ * Dialogporten replaces the url with "urn:dialogporten:unauthorized" when the
+ * reader may not open it, so the link only says where it goes when the
+ * attachment is authorized.
+ *
+ * @param {V1EndUserDialogsQueriesGet_Dialog|null} dialog The dialog as an end user reads it.
+ * @param {string} expectedUrl The Correspondence download url for the attachment that was uploaded.
+ * @returns {boolean} True if the attachment is authorized and links to it.
+ */
+function CheckAttachmentLinksToCorrespondence(dialog, expectedUrl) {
+    const url = dialog?.attachments?.[0]?.urls?.[0]?.url;
+
+    const success = check(dialog, {
+        "CheckAttachmentLinksToCorrespondence - Dialog has one attachment": (d) =>
+            d?.attachments?.length === 1,
+        "CheckAttachmentLinksToCorrespondence - Reader may open the attachment": (d) =>
+            d?.attachments?.[0]?.isAuthorized === true,
+        "CheckAttachmentLinksToCorrespondence - Link is the attachment's download url in Correspondence": () =>
+            url === expectedUrl,
+    });
+
+    if (!success) {
+        console.error(
+            `CheckAttachmentLinksToCorrespondence - expected a link to ${expectedUrl}, got ${JSON.stringify(dialog?.attachments)}`,
+        );
+    }
+
+    return success;
+}
+
+/**
+ * Checks that a downloaded attachment is the one that was uploaded.
+ *
+ * @param {import("k6/http").RefinedResponse<"binary">|null} response The download response, read as binary.
+ * @param {number} expectedSizeBytes Size of the uploaded attachment in bytes.
+ * @returns {boolean} True if the downloaded attachment has the uploaded size.
+ */
+function CheckDownloadedAttachment(response, expectedSizeBytes) {
+    const body = response?.body;
+    const sizeBytes = body instanceof ArrayBuffer ? body.byteLength : undefined;
+
+    const success = check(response, {
+        "CheckDownloadedAttachment - Attachment has the uploaded size": () =>
+            sizeBytes === expectedSizeBytes,
+    });
+
+    if (!success) {
+        console.error(
+            `CheckDownloadedAttachment - expected ${expectedSizeBytes} bytes, got ${sizeBytes ?? "no binary body"}`,
+        );
+    }
+
+    return success;
+}
+
+export const CorrespondenceDialogDomainChecks = {
+    CheckDialogForCorrespondence,
+    CheckAttachmentLinksToCorrespondence,
+    CheckDownloadedAttachment,
+};
