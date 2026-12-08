@@ -123,7 +123,7 @@ func TestFindOrganizationsRequiresDagligLederInRegister(t *testing.T) {
 		v[0].PersonRole != "daglig-leder" || v[0].Person.PersonIdentifier != tenortest.LeaderSSN(1) || v[0].Person.PartyID != 701 {
 		t.Fatalf("organizations = %+v", v)
 	}
-	if !strings.Contains(log.String(), "Register (at22): 1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
+	if !strings.Contains(log.String(), "Register (at22): 1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
 		t.Errorf("log = %q", log.String())
 	}
 }
@@ -192,7 +192,7 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	})
 	var log bytes.Buffer
 	v, err = FindOrganizations(context.Background(), c, withoutHovedenhet, OrganizationQuery{Count: 3, Subunits: true, Env: "at23"}, &log)
-	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
+	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
 		t.Errorf("without hovedenhet in Register: organizations = %+v, err = %v, log = %q", v, err, log.String())
 	}
 }
@@ -349,15 +349,15 @@ func TestFindOrganizationsWithPersonRoles(t *testing.T) {
 }
 
 // The roles are passed on to underenheter, which get the person from the
-// hovedenhet, and to tilretteleggere. Their hovedenheter and tilretteleggere
-// only have a daglig leder.
+// hovedenhet, and to organization role holders. Their hovedenheter and the enheter
+// they hold the role in only have a daglig leder.
 func TestFindOrganizationsWithPersonRolesPassedOn(t *testing.T) {
 	for name, q := range map[string]OrganizationQuery{
-		"subunits":        {Count: 3, Subunits: true},
-		"tilretteleggere": {Count: 3, Role: "revisor"},
+		"subunits":                  {Count: 3, Subunits: true},
+		"organization role holders": {Count: 3, OrganizationRole: "revisor"},
 	} {
 		c := tenortest.SubunitClient(t)
-		if q.Role != "" {
+		if q.OrganizationRole != "" {
 			c = tenortest.AuditorClient(t)
 		}
 		q.PersonRoles = []string{"daglig-leder"}

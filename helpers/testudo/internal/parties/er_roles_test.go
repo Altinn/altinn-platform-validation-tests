@@ -31,7 +31,7 @@ func TestFindOrganizationRoles(t *testing.T) {
 
 	var log bytes.Buffer
 	organizationNumbers := []string{tenortest.RolesOrganization, tenortest.RolesMissing, tenortest.RolesOrganization}
-	organizations, err := FindOrganizationRoles(context.Background(), tenortest.RolesClient(t), reg, organizationNumbers, "at23", &log)
+	organizations, err := FindErRoles(context.Background(), tenortest.RolesClient(t), reg, organizationNumbers, "at23", &log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +51,8 @@ func TestFindOrganizationRoles(t *testing.T) {
 		o.Party == nil || o.Party.PartyUUID != "o-1" {
 		t.Errorf("organization = %+v", o)
 	}
-	if RoleCount(organizations) != 7 {
-		t.Errorf("RoleCount = %d, want 7", RoleCount(organizations))
+	if ErRoleCount(organizations) != 7 {
+		t.Errorf("RoleCount = %d, want 7", ErRoleCount(organizations))
 	}
 
 	type row struct{ group, role, personRole, holderType, identifier, name string }
@@ -68,7 +68,7 @@ func TestFindOrganizationRoles(t *testing.T) {
 		{"SIGN", "SIGN", "", "", "", ""},
 	}
 	var got []row
-	var roles []OrganizationRole
+	var roles []ErRole
 	for _, g := range o.Groups {
 		for _, r := range g.Roles {
 			got = append(got, row{g.Code, r.Code, r.PersonRole, r.Holder.PartyType, r.Holder.Identifier, r.Holder.Name})
@@ -112,7 +112,7 @@ func TestFindOrganizationRoles(t *testing.T) {
 
 func TestFindOrganizationRolesNoneInTenor(t *testing.T) {
 	var log bytes.Buffer
-	organizations, err := FindOrganizationRoles(context.Background(), tenortest.RolesClient(t), registertest.Empty(t), []string{tenortest.RolesMissing}, "at23", &log)
+	organizations, err := FindErRoles(context.Background(), tenortest.RolesClient(t), registertest.Empty(t), []string{tenortest.RolesMissing}, "at23", &log)
 	if err != nil || len(organizations) != 0 {
 		t.Errorf("organizations = %+v, err = %v", organizations, err)
 	}
@@ -127,7 +127,7 @@ func TestFindOrganizationRolesCount(t *testing.T) {
 		tooMany[i] = fmt.Sprintf("%09d", i)
 	}
 	for _, organizationNumbers := range [][]string{nil, tooMany} {
-		_, err := FindOrganizationRoles(context.Background(), nil, nil, organizationNumbers, "at23", &bytes.Buffer{})
+		_, err := FindErRoles(context.Background(), nil, nil, organizationNumbers, "at23", &bytes.Buffer{})
 		if !errors.Is(err, errs.Invalid) {
 			t.Errorf("%d organization numbers: err = %v", len(organizationNumbers), err)
 		}

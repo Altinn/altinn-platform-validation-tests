@@ -64,8 +64,8 @@
                                 <label class="btn btn-outline-secondary" for="by-unit-type">Unit type</label>
                                 <input type="radio" class="btn-check" name="by" id="by-orgno" value="orgno">
                                 <label class="btn btn-outline-secondary" for="by-orgno">Org. numbers</label>
-                                <input type="radio" class="btn-check" name="by" id="by-role" value="role">
-                                <label class="btn btn-outline-secondary" for="by-role">Role for clients</label>
+                                <input type="radio" class="btn-check" name="by" id="by-organization-role" value="organization-role">
+                                <label class="btn btn-outline-secondary" for="by-organization-role">Organization role</label>
                             </div>
                         </div>
 
@@ -97,12 +97,12 @@
                             </div>
                         </fieldset>
 
-                        <fieldset data-by="role" disabled hidden>
+                        <fieldset data-by="organization-role" disabled hidden>
                             <div class="mb-3">
-                                <label for="role" class="form-label">Role the organization has for at least one client</label>
-                                <select id="role" name="role" class="form-select"></select>
-                                <div class="form-text">Revisor, regnskapsfører and forretningsfører, and the other roles organizations
-                                    have in Enhetsregisteret. The client columns describe a client it was found through.</div>
+                                <label for="organization-role" class="form-label">Role the organization holds in another enhet</label>
+                                <select id="organization-role" name="organization-role" class="form-select"></select>
+                                <div class="form-text">Revisor, regnskapsfører, eierkommune and the other roles organizations hold in
+                                    Enhetsregisteret. The roleIn columns describe an enhet the role is registered in.</div>
                             </div>
                         </fieldset>
 

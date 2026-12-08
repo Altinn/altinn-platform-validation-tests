@@ -26,13 +26,13 @@ type rolesOptions struct {
 // roleRow is one role with its group and organization: a line in text and a
 // row in CSV.
 type roleRow struct {
-	organization *parties.OrganizationRoles
-	group        *parties.RoleGroup
-	role         *parties.OrganizationRole
+	organization *parties.ErOrganization
+	group        *parties.ErRoleGroup
+	role         *parties.ErRole
 }
 
 // roleRows gives a row per role in the organizations, in order.
-func roleRows(organizations []parties.OrganizationRoles) []roleRow {
+func roleRows(organizations []parties.ErOrganization) []roleRow {
 	var rows []roleRow
 	for i := range organizations {
 		o := &organizations[i]
@@ -197,7 +197,7 @@ func runRoles(ctx context.Context, c *tenor.Client, reg *register.Client, out, l
 	}
 
 	fmt.Fprintf(log, "Fetching the roles in %s from Tenor\n", strings.Join(opts.organizationNumbers, ", "))
-	organizations, err := parties.FindOrganizationRoles(ctx, c, reg, opts.organizationNumbers, opts.env, log)
+	organizations, err := parties.FindErRoles(ctx, c, reg, opts.organizationNumbers, opts.env, log)
 	if err != nil {
 		return err
 	}
@@ -225,7 +225,7 @@ func runRoles(ctx context.Context, c *tenor.Client, reg *register.Client, out, l
 	if len(organizations) == 1 {
 		unit = "organization"
 	}
-	fmt.Fprintf(log, "-> %d roles in %d %s\n", parties.RoleCount(organizations), len(organizations), unit)
+	fmt.Fprintf(log, "-> %d roles in %d %s\n", parties.ErRoleCount(organizations), len(organizations), unit)
 	return nil
 }
 

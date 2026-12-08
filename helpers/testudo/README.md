@@ -244,25 +244,26 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
 | `--unit-type` | `AS` | Comma-separated organisasjonsformer, for example `AS`, `ENK`, `ESEK`, `BRL`, `NUF`, `KBO` or `PRE`. Any hovedenhet Access Management has roles from Enhetsregisteret for, and `ADOS`, whose units come with their hovedenhet, see [ADOS units](#ados-units). `--help` lists all 46. |
 | `--person-role` | the leader | The person has this role in Enhetsregisteret instead, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 25: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. |
-| `--role` | | Finds organizations that have a role for at least one client instead, see [Roles for clients](#roles-for-clients). The `client…` columns describe the client it was found through. |
+| `--organization-role` | | Finds organizations that hold the role in another enhet instead, see [Organization roles](#organization-roles). The `roleIn…` columns describe an enhet the role is registered in. |
 | `--subunits` | | Finds underenheter (`BEDR` and `AAFY`) instead, one per hovedenhet. The person is the hovedenhet's, since underenheter have no persons of their own. |
 | `--min-subunits` | | Only organizations with at least this many underenheter. With `--subunits`, it applies to the hovedenheter. |
 | `--orgno` | | Comma-separated organization numbers to fetch instead of searching. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
 
-`--unit-type`, `--orgno` and `--role` cannot be combined. `--subunits` and
-`--min-subunits` do not work with `--orgno` or `--role`, and `--count` does not
+`--unit-type`, `--orgno` and `--organization-role` cannot be combined. `--subunits` and
+`--min-subunits` do not work with `--orgno` or `--organization-role`, and `--count` does not
 work with `--orgno`. `--subunits` does not work with `--unit-type ADOS`.
 
-### Roles for clients
+### Organization roles
 
-`--role` finds organizations that have a role for another organization, the
-client, in Enhetsregisteret. The names are the ones Access Management uses,
-except for the tilretteleggere:
+`--organization-role` finds organizations that hold a role in Enhetsregisteret
+in another enhet: the organization is the rolleinnehaver, and the role is
+registered on the enhet, which the `roleIn…` columns describe. The names are
+the ones Access Management uses:
 
-| Role | Code | Clients searched |
+| Role | Code | Enheter searched |
 | --- | --- | --- |
-| `revisor`, `regnskapsfoerer`, `forretningsfoerer` | `REVI`, `REGN`, `FFØR` | Those with `revisorerOrgnr`, `regnskapsfoerereOrgnr` or `forretningsfoerereOrgnr`. |
+| `revisor`, `regnskapsforer`, `forretningsforer` | `REVI`, `REGN`, `FFØR` | Those with `revisorerOrgnr`, `regnskapsfoerereOrgnr` or `forretningsfoerereOrgnr`. |
 | `revisoradressat`, `regnskapsforeradressat` | `READ`, `RFAD` | `BRL` and others. The holder is an underenhet, an office of the revisor or regnskapsfører, so the person and the `hovedenhet…` columns are from its hovedenhet. |
 | `konkursdebitor`, `personlige-konkurs` | `KDEB`, `KENK` | `KBO`. The holder is the bankrupt organization: mostly an `AS` for `konkursdebitor`, and an `ENK` for `personlige-konkurs`. |
 | `eierkommune` | `EIKM` | `KF`, `FKF`. |
@@ -272,19 +273,20 @@ except for the tilretteleggere:
 | `saerskilt-oppdelt-enhet` | `OPMV` | `OPMV`. |
 | `stifter` | `STFT` | `ASA`, `AS`. A stifter can also be a person; `--person-role stifter` finds organizations with one. |
 
-Tenor has no field on the holder that says which role it has, so testudo
-searches the clients and reads the holder from their role groups. For the
+Tenor has no field on the rolleinnehaver that says which roles it holds, so
+testudo searches the enheter the role is registered in and reads the
+rolleinnehaver from their role groups. For the
 roles without a field, it searches the unit types where a scan of Tenor found
 the role. `hovedforetak` is left out: the holders are foreign companies (`UTLA`)
 that seldom have a person in Tenor.
 
 ```bash
-testudo find organizations --role konkursdebitor --count 3 --env tt02 --format csv \
-  --columns organizationIdentifier,unitType,type,clientOrganizationIdentifier,clientUnitType
+testudo find organizations --organization-role konkursdebitor --count 3 --env tt02 --format csv \
+  --columns organizationIdentifier,unitType,organizationRole,roleInOrganizationIdentifier,roleInUnitType
 ```
 ```
-Fetching 3 konkursdebitor organizations with the leader from Tenor via the clients (organisasjonsform.kode:"KBO")
-organizationIdentifier,unitType,type,clientOrganizationIdentifier,clientUnitType
+Fetching 3 konkursdebitor organizations with the leader from Tenor via the enheter the role is in (organisasjonsform.kode:"KBO")
+organizationIdentifier,unitType,organizationRole,roleInOrganizationIdentifier,roleInUnitType
 312892677,AS,konkursdebitor,312741016,KBO
 314151755,AS,konkursdebitor,312571188,KBO
 314262158,AS,konkursdebitor,312403595,KBO
@@ -310,14 +312,14 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 | `displayName` | Name. |
 | `partyId`, `partyUuid` | The organization's party id and party uuid. |
 | `unitType` | Organisasjonsform, for example `AS` or `BEDR`. |
-| `type` | The role from `--role`, for example `regnskapsfoerer` or `konkursdebitor`. |
+| `organizationRole` | The role from `--organization-role`, for example `regnskapsforer` or `konkursdebitor`. |
 | `personRole` | The person's role, for example `daglig-leder`, `innehaver`, `styreleder` or `bostyrer`. With several roles in `--person-role` it has them all, for example `"daglig-leder,styreleder"`, quoted since it has a comma. |
 | `ssn` | The person's fødselsnummer. |
 | `userId`, `userPartyId`, `userPartyUuid` | The person's user id, party id and party uuid. |
 | `lastName` | The person's last name. |
 | `hovedenhetOrganizationIdentifier`, `hovedenhetDisplayName`, `hovedenhetPartyId`, `hovedenhetPartyUuid`, `hovedenhetUnitType` | The hovedenhet of an underenhet. Empty for other organizations. |
-| `clientOrganizationIdentifier`, `clientDisplayName`, `clientPartyId`, `clientPartyUuid`, `clientUnitType` | With `--role`, the client the organization was found through: an organization it has the role for. It exists in Register too. Empty without `--role`. |
-| `clientPersonRole`, `clientSsn`, `clientUserId`, `clientUserPartyId`, `clientUserPartyUuid` | With `--role`, the client's leader, as for `personRole`, `ssn` and the rest. testudo prefers a client with a leader, but a row that asks for these columns is left out when the client has none. |
+| `roleInOrganizationIdentifier`, `roleInDisplayName`, `roleInPartyId`, `roleInPartyUuid`, `roleInUnitType` | With `--organization-role`, an enhet the organization holds the role in. It exists in Register too. Empty without `--organization-role`. |
+| `roleInPersonRole`, `roleInSsn`, `roleInUserId`, `roleInUserPartyId`, `roleInUserPartyUuid` | With `--organization-role`, the leader of that enhet, as for `personRole`, `ssn` and the rest. testudo prefers an enhet with a leader, but a row that asks for these columns is left out when the enhet has none. |
 
 The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 
@@ -464,7 +466,7 @@ an endpoint, and its flags are query parameters with the same names:
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
 | `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `verge`, `name`, `json`, `env`, `format`, `columns` |
-| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `json`, `env`, `format`, `columns` |
+| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `organization-role`, `person-role`, `json`, `env`, `format`, `columns` |
 | `GET /find/roles` | `testudo find roles` | `orgno`, `json`, `env`, `format`, `columns` |
 
 ```bash
@@ -527,7 +529,7 @@ stop anyone from calling the API; see the note below.
 
 The page builds its form from `GET /options`, which gives the environments,
 the columns of each command and the lists for `unit-type` (with the name of
-each unit type), `person-role`, `role` and `verge`, as JSON. It also gives the person
+each unit type), `person-role`, `organization-role` and `verge`, as JSON. It also gives the person
 roles that organizations of each unit type have in Tenor, so the page only
 offers those for the chosen unit types. That table is in
 `internal/parties/personroles_by_unit_type.go`, made from a sample of each unit
@@ -638,22 +640,22 @@ testudo find organizations --count 10 --env at23 --person-role daglig-leder,styr
   --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyUuid
 ```
 
-**Tilretteleggere.** Organizations that are regnskapsfører (or revisor, or
-forretningsfører, or have another [role for clients](#roles-for-clients)) for
-at least one client, with their daglig leder:
+**Organization roles.** Organizations that are regnskapsfører (or revisor, or
+forretningsfører, or hold another [organization role](#organization-roles)) in
+at least one enhet, with their daglig leder:
 
 ```bash
-testudo find organizations --count 10 --env at23 --role regnskapsfoerer --format csv \
-  --columns organizationIdentifier,partyUuid,type,ssn,userId,userPartyUuid
+testudo find organizations --count 10 --env at23 --organization-role regnskapsforer --format csv \
+  --columns organizationIdentifier,partyUuid,organizationRole,ssn,userId,userPartyUuid
 ```
 
-Add the client and its leader, for tests where the daglig leder of the
-tilrettelegger acts for one of its clients, or where the client gives the
-tilrettelegger access first:
+Add the enhet the role is in and its leader, for tests where the daglig leder
+of the regnskapsfører acts for that enhet, or where the enhet gives the
+regnskapsfører access first:
 
 ```bash
-testudo find organizations --count 10 --env at23 --role regnskapsfoerer --format csv \
-  --columns organizationIdentifier,partyUuid,ssn,userId,userPartyId,userPartyUuid,clientOrganizationIdentifier,clientPartyUuid,clientSsn,clientUserId,clientUserPartyId,clientUserPartyUuid
+testudo find organizations --count 10 --env at23 --organization-role regnskapsforer --format csv \
+  --columns organizationIdentifier,partyUuid,ssn,userId,userPartyId,userPartyUuid,roleInOrganizationIdentifier,roleInPartyUuid,roleInSsn,roleInUserId,roleInUserPartyId,roleInUserPartyUuid
 ```
 
 **Underenheter with their hovedenhet.** For tests of access that is inherited
@@ -956,7 +958,7 @@ also runs `make build-all` for each build and publishes the binaries as the
 
 The code is in English. Words from the domain that have no good English
 equivalent stay in Norwegian, for example hovedenhet, underenhet, daglig leder,
-tilrettelegger and verge, as do field names from Tenor and Enhetsregisteret.
+rolleinnehaver and verge, as do field names from Tenor and Enhetsregisteret.
 The person a verge acts for is the ward.
 
 ## Sources

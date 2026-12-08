@@ -8,9 +8,9 @@ says which, for example `#organizations`, so Back works and a mode can be
 bookmarked.
 
 Under Persons, a verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does. Under Organizations, Role for
-clients finds revisorer, regnskapsførere and the other organizations that have
-a [role for clients](../testudo/README.md#roles-for-clients).
+[--verge](../testudo/README.md#verges) does. Under Organizations, Organization
+role finds revisorer, regnskapsførere and the other organizations that hold an
+[organization role](../testudo/README.md#organization-roles).
 
 Under Roles, each organization is a card with its unit type, place, næring,
 when it was founded and its party in Register, followed by a card per role

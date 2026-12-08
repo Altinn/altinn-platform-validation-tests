@@ -13,11 +13,11 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
 )
 
-func TestFetchTilretteleggere(t *testing.T) {
+func TestFetchOrganizationRoleHolders(t *testing.T) {
 	c := tenortest.AuditorClient(t)
-	revisor, _ := FindRole("revisor")
+	revisor, _ := FindOrganizationRole("revisor")
 
-	v, err := fetchTilretteleggere(context.Background(), c, revisor, nil, 5)
+	v, err := fetchOrganizationRoleHolders(context.Background(), c, revisor, nil, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,53 +26,53 @@ func TestFetchTilretteleggere(t *testing.T) {
 	if len(v) != 2 || v[0].organizationIdentifier != tenortest.AuditorWithLeader || v[1].organizationIdentifier != tenortest.AuditorWithLeader2 {
 		t.Fatalf("v = %+v", v)
 	}
-	if v[0].role != "revisor" || v[0].person != "10000000001" {
+	if v[0].organizationRole != "revisor" || v[0].person != "10000000001" {
 		t.Errorf("first = %+v", v[0])
 	}
-	// Each keeps a client it was found through, one with a leader when there
-	// is one, and the client's leader.
-	if v[0].client != "100000012" || v[0].clientPerson != "10000000012" || v[0].clientPersonRole != "daglig-leder" {
-		t.Errorf("first client = %q, %q, %q", v[0].client, v[0].clientPerson, v[0].clientPersonRole)
+	// Each keeps an enhet it holds the role in, one with a leader when there
+	// is one, and that enhet's leader.
+	if v[0].roleIn != "100000012" || v[0].roleInPerson != "10000000012" || v[0].roleInPersonRole != "daglig-leder" {
+		t.Errorf("first roleIn = %q, %q, %q", v[0].roleIn, v[0].roleInPerson, v[0].roleInPersonRole)
 	}
-	if v[1].client != "100000031" || v[1].clientPerson != "10000000031" {
-		t.Errorf("second client = %q, %q", v[1].client, v[1].clientPerson)
+	if v[1].roleIn != "100000031" || v[1].roleInPerson != "10000000031" {
+		t.Errorf("second roleIn = %q, %q", v[1].roleIn, v[1].roleInPerson)
 	}
 
-	v, _ = fetchTilretteleggere(context.Background(), c, revisor, nil, 1)
+	v, _ = fetchOrganizationRoleHolders(context.Background(), c, revisor, nil, 1)
 	if len(v) != 1 || v[0].organizationIdentifier != tenortest.AuditorWithLeader {
 		t.Errorf("with count 1: %+v", v)
 	}
 }
 
 func TestFindRole(t *testing.T) {
-	if r, err := FindRole("regnskapsfoerer"); err != nil || r.Code != "REGN" || r.Field != "regnskapsfoerereOrgnr" {
+	if r, err := FindOrganizationRole("regnskapsforer"); err != nil || r.Code != "REGN" || r.Field != "regnskapsfoerereOrgnr" {
 		t.Errorf("r = %+v, err = %v", r, err)
 	}
-	if _, err := FindRole("advokat"); !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "revisor, regnskapsfoerer, forretningsfoerer") {
+	if _, err := FindOrganizationRole("advokat"); !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "revisor, regnskapsforer, forretningsforer") {
 		t.Errorf("err = %v", err)
 	}
 }
 
 func TestClientKQL(t *testing.T) {
-	revisor, _ := FindRole("revisor")
-	if got := revisor.ClientKQL(); got != "revisorerOrgnr:*" {
+	revisor, _ := FindOrganizationRole("revisor")
+	if got := revisor.RoleInKQL(); got != "revisorerOrgnr:*" {
 		t.Errorf("revisor: %s", got)
 	}
 	// Without a field, the clients are searched by unit type.
-	eierkommune, _ := FindRole("eierkommune")
-	if got, want := eierkommune.ClientKQL(), OrganizationKQL([]string{"KF", "FKF"}); got != want {
+	eierkommune, _ := FindOrganizationRole("eierkommune")
+	if got, want := eierkommune.RoleInKQL(), OrganizationKQL([]string{"KF", "FKF"}); got != want {
 		t.Errorf("eierkommune: %s, want %s", got, want)
 	}
 }
 
 func TestRoles(t *testing.T) {
 	seen := map[string]bool{}
-	for _, r := range Roles {
+	for _, r := range OrganizationRoles {
 		if seen[r.Name] {
 			t.Errorf("%s is there twice", r.Name)
 		}
 		seen[r.Name] = true
-		// A role has a field on the client or unit types, not both.
+		// A role has a field on the enhet it is in or unit types, not both.
 		if r.Code == "" || (r.Field == "") == (len(r.UnitTypes) == 0) {
 			t.Errorf("%+v", r)
 		}
@@ -84,7 +84,7 @@ func TestRoles(t *testing.T) {
 	}
 }
 
-func TestTilretteleggerFromClient(t *testing.T) {
+func TestRoleHolderIn(t *testing.T) {
 	md := func(groups string) tenor.Metadata {
 		return tenor.Metadata{Kildedata: `{"rollegrupper":` + groups + `}`}
 	}
@@ -102,17 +102,17 @@ func TestTilretteleggerFromClient(t *testing.T) {
 			{"type":{"kode":"REVI"},"virksomhet":{"organisasjonsnummer":"123456789"}}]}]`, "REVI", "123456789"},
 	}
 	for _, tt := range tests {
-		if got := tilretteleggerFromClient(md(tt.groups), tt.code); got != tt.want {
+		if got := roleHolderIn(md(tt.groups), tt.code); got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
 
-func TestFetchTilretteleggereUnderenhet(t *testing.T) {
+func TestFetchOrganizationRoleHoldersUnderenhet(t *testing.T) {
 	// The revisoradressat is an office (BEDR) in the REVI group, next to the
 	// revisor, as in Tenor. The office gets the daglig leder of its
 	// hovedenhet.
-	client := map[string]any{"tenorMetadata": map[string]any{"id": "100000001", "kildedata": `{"organisasjonsnummer":"100000001",
+	roleIn := map[string]any{"tenorMetadata": map[string]any{"id": "100000001", "kildedata": `{"organisasjonsnummer":"100000001",
 		"organisasjonsform":{"kode":"BRL"},"rollegrupper":[{"type":{"kode":"REVI"},"roller":[
 		{"type":{"kode":"REVI"},"virksomhet":{"organisasjonsnummer":"900000005"},"fratraadt":"N"},
 		{"type":{"kode":"READ"},"virksomhet":{"organisasjonsnummer":"800000001"},"fratraadt":"N"}]}]}`}}
@@ -124,7 +124,7 @@ func TestFetchTilretteleggereUnderenhet(t *testing.T) {
 		kql := r.URL.Query().Get("kql")
 		switch {
 		case strings.HasPrefix(kql, "organisasjonsform.kode:"):
-			tenortest.Respond(w, 1, client)
+			tenortest.Respond(w, 1, roleIn)
 		case strings.HasPrefix(kql, "organisasjonsnummer:("):
 			var docs []map[string]any
 			for _, id := range strings.Split(strings.Trim(strings.TrimPrefix(kql, "organisasjonsnummer:"), "()"), " or ") {
@@ -137,14 +137,14 @@ func TestFetchTilretteleggereUnderenhet(t *testing.T) {
 			t.Errorf("unexpected kql %q", kql)
 		}
 	})
-	revisoradressat, _ := FindRole("revisoradressat")
+	revisoradressat, _ := FindOrganizationRole("revisoradressat")
 
-	v, err := fetchTilretteleggere(context.Background(), c, revisoradressat, nil, 1)
+	v, err := fetchOrganizationRoleHolders(context.Background(), c, revisoradressat, nil, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(v) != 1 || v[0].organizationIdentifier != "800000001" || v[0].hovedenhet != "900000009" ||
-		v[0].person != "10000000009" || v[0].role != "revisoradressat" || v[0].client != "100000001" {
+		v[0].person != "10000000009" || v[0].organizationRole != "revisoradressat" || v[0].roleIn != "100000001" {
 		t.Errorf("v = %+v", v)
 	}
 }

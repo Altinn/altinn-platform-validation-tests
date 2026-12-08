@@ -126,7 +126,7 @@ func TestRunOrganizationsCSV(t *testing.T) {
 	if out.String() != want {
 		t.Errorf("csv = %q", out.String())
 	}
-	if !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
+	if !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
 		t.Errorf("log = %q", log.String())
 	}
 
@@ -157,11 +157,11 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		{"orgno", organizationsOptions{count: 10, organizationNumbers: []string{"313490114", "310418672"}}, false, ""},
 		{"invalid orgno", organizationsOptions{organizationNumbers: []string{"12345"}}, false, "--orgno"},
 		{"orgno and count", organizationsOptions{count: 1, organizationNumbers: []string{"313490114"}}, true, "--count cannot be used with --orgno"},
-		{"role", organizationsOptions{count: 1, role: "revisor"}, false, ""},
+		{"role", organizationsOptions{count: 1, organizationRole: "revisor"}, false, ""},
 		{"count 0", organizationsOptions{}, false, "--count"},
-		{"unknown role", organizationsOptions{count: 1, role: "advokat"}, false, "unknown --role"},
-		{"role and unit type", organizationsOptions{count: 1, role: "revisor", unitTypes: []string{"AS"}}, false, "--role and --unit-type cannot be used together"},
-		{"orgno and role", organizationsOptions{role: "revisor", organizationNumbers: []string{"313490114"}}, false, "--orgno and --role cannot be used together"},
+		{"unknown role", organizationsOptions{count: 1, organizationRole: "advokat"}, false, "unknown --organization-role"},
+		{"role and unit type", organizationsOptions{count: 1, organizationRole: "revisor", unitTypes: []string{"AS"}}, false, "--organization-role and --unit-type cannot be used together"},
+		{"orgno and role", organizationsOptions{organizationRole: "revisor", organizationNumbers: []string{"313490114"}}, false, "--organization-role and --orgno cannot be used together"},
 		// --person-role can be used with all the others.
 		{"person role", organizationsOptions{count: 1, personRoles: []string{"styremedlem"}, unitTypes: []string{"BRL"}}, false, ""},
 		{"person role and orgno", organizationsOptions{personRoles: []string{"styreleder"}, organizationNumbers: []string{"313490114"}}, false, ""},
@@ -169,7 +169,7 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		// Several person roles too.
 		{"person roles", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", "styreleder"}}, false, ""},
 		{"person roles and orgno", organizationsOptions{personRoles: []string{"daglig-leder", "styreleder"}, organizationNumbers: []string{"313490114"}}, false, ""},
-		{"person roles and role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", "styreleder"}, role: "revisor"}, false, ""},
+		{"person roles and role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", "styreleder"}, organizationRole: "revisor"}, false, ""},
 		{"person roles and subunits", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", "styreleder"}, subunits: true}, false, ""},
 		{"one unknown person role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", "sjef"}}, false, `unknown --person-role "sjef"`},
 		{"empty person role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", ""}}, false, "--person-role has an empty role"},
@@ -179,13 +179,13 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		{"ADOS", organizationsOptions{count: 1, unitTypes: []string{"ados"}}, false, ""},
 		{"subunits and ADOS", organizationsOptions{count: 1, subunits: true, unitTypes: []string{"AS", "ados"}}, false, "--subunits cannot be used with --unit-type ADOS"},
 		{"KBO with bostyrer", organizationsOptions{count: 1, unitTypes: []string{"kbo"}, personRoles: []string{"bostyrer"}}, false, ""},
-		{"subunits and orgno", organizationsOptions{subunits: true, organizationNumbers: []string{"313490114"}}, false, "--subunits cannot be used with --orgno or --role"},
-		{"subunits and role", organizationsOptions{count: 1, subunits: true, role: "revisor"}, false, "--subunits cannot be used"},
+		{"subunits and orgno", organizationsOptions{subunits: true, organizationNumbers: []string{"313490114"}}, false, "--subunits cannot be used with --orgno or --organization-role"},
+		{"subunits and role", organizationsOptions{count: 1, subunits: true, organizationRole: "revisor"}, false, "--subunits cannot be used"},
 		{"min subunits", organizationsOptions{count: 1, minSubunits: 2}, false, ""},
 		{"min subunits with subunits", organizationsOptions{count: 1, minSubunits: 2, subunits: true, unitTypes: []string{"ENK"}}, false, ""},
 		{"negative min subunits", organizationsOptions{count: 1, minSubunits: -1}, false, "--min-subunits cannot be negative"},
-		{"min subunits and orgno", organizationsOptions{minSubunits: 2, organizationNumbers: []string{"313490114"}}, false, "--min-subunits cannot be used with --orgno or --role"},
-		{"min subunits and role", organizationsOptions{count: 1, minSubunits: 2, role: "revisor"}, false, "--min-subunits cannot be used"},
+		{"min subunits and orgno", organizationsOptions{minSubunits: 2, organizationNumbers: []string{"313490114"}}, false, "--min-subunits cannot be used with --orgno or --organization-role"},
+		{"min subunits and role", organizationsOptions{count: 1, minSubunits: 2, organizationRole: "revisor"}, false, "--min-subunits cannot be used"},
 	}
 	for _, tt := range tests {
 		err := tt.opts.validate(tt.countSet)
@@ -361,14 +361,14 @@ func TestRunOrganizationsOrganizationNumbers(t *testing.T) {
 func TestRunOrganizationsRoleText(t *testing.T) {
 	c := tenortest.AuditorClient(t)
 	var out, log bytes.Buffer
-	opts := &organizationsOptions{count: 1, role: "revisor"}
+	opts := &organizationsOptions{count: 1, organizationRole: "revisor"}
 	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	if want := tenortest.AuditorWithLeader + "\tVIRKSOMHET " + tenortest.AuditorWithLeader + "\t10000000001\trevisor\n"; out.String() != want {
 		t.Errorf("out = %q", out.String())
 	}
-	if !strings.Contains(log.String(), "via the clients (revisorerOrgnr:*)") {
+	if !strings.Contains(log.String(), "via the enheter the role is in (revisorerOrgnr:*)") {
 		t.Errorf("log = %q", log.String())
 	}
 }
@@ -378,7 +378,7 @@ func TestRunOrganizationsRoleCSVAndJSON(t *testing.T) {
 	partiesByURN := map[string]string{
 		string(register.OrganizationURN(tenortest.AuditorWithLeader)): `{"partyUuid":"f-1","partyId":801,"organizationIdentifier":"` + tenortest.AuditorWithLeader + `","displayName":"REVISOR EN AS"}`,
 		string(register.PersonURN("10000000001")):                     `{"partyUuid":"d-1","partyId":802,"personIdentifier":"10000000001"}`,
-		// The client the revisor was found through, and the client's daglig
+		// The enhet the revisor holds its role in, and that enhet's daglig
 		// leder.
 		string(register.OrganizationURN("100000012")): `{"partyUuid":"k-1","partyId":803,"organizationIdentifier":"100000012","displayName":"KLIENT 12 AS"}`,
 		string(register.PersonURN("10000000012")):     `{"partyUuid":"kd-1","partyId":804,"personIdentifier":"10000000012","user":{"userId":30012}}`,
@@ -397,41 +397,41 @@ func TestRunOrganizationsRoleCSVAndJSON(t *testing.T) {
 	})
 
 	var out, log bytes.Buffer
-	opts := &organizationsOptions{count: 1, role: "revisor", env: "at23", output: outputOptions{format: "csv"}}
+	opts := &organizationsOptions{count: 1, organizationRole: "revisor", env: "at23", output: outputOptions{format: "csv"}}
 	if err := runOrganizations(context.Background(), c, reg, &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	if want := "organizationIdentifier,displayName,partyId,partyUuid\n" + tenortest.AuditorWithLeader + ",REVISOR EN AS,801,f-1\n"; out.String() != want {
 		t.Errorf("csv = %q", out.String())
 	}
-	// The tilrettelegger and its daglig leder, and the client and its daglig
+	// The revisor and its daglig leder, and the enhet and its daglig
 	// leder, in the same call.
 	if fmt.Sprint(urnCounts) != "[4]" {
 		t.Errorf("urns per call = %v", urnCounts)
 	}
 
-	// The client columns give the client the revisor was found through, and
-	// the client's leader.
+	// The roleIn columns give the enhet the revisor holds its role in, and
+	// its leader.
 	out.Reset()
-	opts.output.columns = "organizationIdentifier,clientOrganizationIdentifier,clientDisplayName,clientPartyId,clientPartyUuid," +
-		"clientPersonRole,clientSsn,clientUserId,clientUserPartyId,clientUserPartyUuid"
+	opts.output.columns = "organizationIdentifier,roleInOrganizationIdentifier,roleInDisplayName,roleInPartyId,roleInPartyUuid," +
+		"roleInPersonRole,roleInSsn,roleInUserId,roleInUserPartyId,roleInUserPartyUuid"
 	if err := runOrganizations(context.Background(), c, reg, &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
-	if want := "organizationIdentifier,clientOrganizationIdentifier,clientDisplayName,clientPartyId,clientPartyUuid," +
-		"clientPersonRole,clientSsn,clientUserId,clientUserPartyId,clientUserPartyUuid\n" +
+	if want := "organizationIdentifier,roleInOrganizationIdentifier,roleInDisplayName,roleInPartyId,roleInPartyUuid," +
+		"roleInPersonRole,roleInSsn,roleInUserId,roleInUserPartyId,roleInUserPartyUuid\n" +
 		tenortest.AuditorWithLeader + ",100000012,KLIENT 12 AS,803,k-1,daglig-leder,10000000012,30012,804,kd-1\n"; out.String() != want {
-		t.Errorf("csv with client = %q", out.String())
+		t.Errorf("csv with roleIn = %q", out.String())
 	}
 
 	// The type column gives the role.
 	out.Reset()
-	opts.output.columns = "partyUuid,organizationIdentifier,type"
+	opts.output.columns = "partyUuid,organizationIdentifier,organizationRole"
 	if err := runOrganizations(context.Background(), c, reg, &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
-	if out.String() != "partyUuid,organizationIdentifier,type\nf-1,"+tenortest.AuditorWithLeader+",revisor\n" {
-		t.Errorf("csv with type = %q", out.String())
+	if out.String() != "partyUuid,organizationIdentifier,organizationRole\nf-1,"+tenortest.AuditorWithLeader+",revisor\n" {
+		t.Errorf("csv with organizationRole = %q", out.String())
 	}
 
 	// JSON: the fields from Register on the same level, and the daglig leder
@@ -446,7 +446,7 @@ func TestRunOrganizationsRoleCSVAndJSON(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &rows); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out.String())
 	}
-	if len(rows) != 1 || rows[0]["role"] != "revisor" || rows[0]["partyUuid"] != "f-1" {
+	if len(rows) != 1 || rows[0]["organizationRole"] != "revisor" || rows[0]["partyUuid"] != "f-1" {
 		t.Fatalf("json = %s", out.String())
 	}
 	if p, ok := rows[0]["person"].(map[string]any); !ok || p["partyUuid"] != "d-1" {

@@ -19,9 +19,9 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 )
 
-// OrganizationRoles is an organization in Enhetsregisteret with its roles,
+// ErOrganization is an organization in Enhetsregisteret with its roles,
 // from the brreg document in Tenor.
-type OrganizationRoles struct {
+type ErOrganization struct {
 	OrganizationIdentifier string `json:"organizationIdentifier"`
 	Name                   string `json:"name"`
 	// UnitType is the organisasjonsform, e.g. AS, with its text, e.g.
@@ -47,21 +47,21 @@ type OrganizationRoles struct {
 	// Groups are the role groups, e.g. Daglig leder and Styre, in the order
 	// they first come in. Tenor can split a group in several, e.g. one per
 	// daglig leder, and they are put together again.
-	Groups []RoleGroup `json:"groups"`
+	Groups []ErRoleGroup `json:"groups"`
 }
 
-// RoleGroup is a group of roles, e.g. STYR, with its roles, e.g. LEDE and
+// ErRoleGroup is a group of roles, e.g. STYR, with its roles, e.g. LEDE and
 // MEDL.
-type RoleGroup struct {
+type ErRoleGroup struct {
 	// Code is the group, e.g. STYR, with its text, e.g. Styre.
-	Code        string             `json:"code"`
-	Description string             `json:"description"`
-	Roles       []OrganizationRole `json:"roles"`
+	Code        string   `json:"code"`
+	Description string   `json:"description"`
+	Roles       []ErRole `json:"roles"`
 }
 
-// OrganizationRole is a role in a group in an organization, with the person
+// ErRole is a role in a group in an organization, with the person
 // or organization that holds it.
-type OrganizationRole struct {
+type ErRole struct {
 	// Code is the role, e.g. LEDE, with its text, e.g. Styrets leder.
 	Code        string `json:"code"`
 	Description string `json:"description"`
@@ -76,11 +76,11 @@ type OrganizationRole struct {
 	// fellesskap" for a signatur that is a rule rather than a holder.
 	Text string `json:"text,omitempty"`
 	// Holder is the person or organization with the role. A rule has none.
-	Holder RoleHolder `json:"holder"`
+	Holder ErRoleHolder `json:"holder"`
 }
 
-// RoleHolder is the person or organization that holds a role.
-type RoleHolder struct {
+// ErRoleHolder is the person or organization that holds a role.
+type ErRoleHolder struct {
 	// PartyType is person or organization, as in Register, or empty when the
 	// role has neither a fødselsnummer nor an organization number.
 	PartyType string `json:"partyType"`
@@ -104,8 +104,8 @@ type RoleHolder struct {
 	Party *register.Party `json:"party,omitempty"`
 }
 
-// RoleCount is the number of roles in the organizations.
-func RoleCount(organizations []OrganizationRoles) int {
+// ErRoleCount is the number of roles in the organizations.
+func ErRoleCount(organizations []ErOrganization) int {
 	n := 0
 	for _, o := range organizations {
 		for _, g := range o.Groups {
@@ -211,14 +211,14 @@ type fregPerson struct {
 	} `json:"status"`
 }
 
-// FindOrganizationRoles gives the organizations with their roles, in the
+// FindErRoles gives the organizations with their roles, in the
 // order of organizationNumbers. Resigned roles are included. Organizations
 // that do not exist in Tenor are written to log and left out. Persons get
 // their name, date of birth and status from freg, and organizations that hold
 // a role their name and unit type from brreg-er-fr. The organizations and the
 // holders get their parties in Register for env when they exist there, all in
 // one call.
-func FindOrganizationRoles(ctx context.Context, c *tenor.Client, reg *register.Client, organizationNumbers []string, env string, log io.Writer) ([]OrganizationRoles, error) {
+func FindErRoles(ctx context.Context, c *tenor.Client, reg *register.Client, organizationNumbers []string, env string, log io.Writer) ([]ErOrganization, error) {
 	organizationNumbers = unique(organizationNumbers)
 	if len(organizationNumbers) < 1 || len(organizationNumbers) > MaxCount {
 		return nil, fmt.Errorf("%w: give between 1 and %d organization numbers, got %d", errs.Invalid, MaxCount, len(organizationNumbers))
@@ -227,7 +227,7 @@ func FindOrganizationRoles(ctx context.Context, c *tenor.Client, reg *register.C
 	if err != nil {
 		return nil, err
 	}
-	var organizations []OrganizationRoles
+	var organizations []ErOrganization
 	var missing []string
 	for _, organizationNumber := range organizationNumbers {
 		md, ok := documents[organizationNumber]
@@ -248,7 +248,7 @@ func FindOrganizationRoles(ctx context.Context, c *tenor.Client, reg *register.C
 
 	// Every holder, to fill in. The pointers stay valid, since the slices are
 	// not changed from here on.
-	var holders []*RoleHolder
+	var holders []*ErRoleHolder
 	var persons, holderOrganizations []string
 	for i := range organizations {
 		for j := range organizations[i].Groups {
@@ -320,18 +320,18 @@ func FindOrganizationRoles(ctx context.Context, c *tenor.Client, reg *register.C
 // readOrganizationRoles reads the organization and its roles from a brreg
 // document, with the holders' identifiers but not their names. It reports
 // false when the document is not valid JSON.
-func readOrganizationRoles(organizationNumber string, md tenor.Metadata) (OrganizationRoles, bool) {
+func readOrganizationRoles(organizationNumber string, md tenor.Metadata) (ErOrganization, bool) {
 	var doc brregRoles
 	if json.Unmarshal([]byte(md.Kildedata), &doc) != nil {
-		return OrganizationRoles{}, false
+		return ErOrganization{}, false
 	}
-	o := OrganizationRoles{
+	o := ErOrganization{
 		OrganizationIdentifier: organizationNumber,
 		Name:                   oneLine(doc.Navn),
 		UnitType:               doc.Organisasjonsform.Kode,
 		UnitTypeDescription:    doc.Organisasjonsform.Beskrivelse,
 		FoundedDate:            doc.Stiftelsesdato,
-		Groups:                 []RoleGroup{},
+		Groups:                 []ErRoleGroup{},
 	}
 	place := doc.Forretningsadresse
 	if place.Poststed == "" && place.Kommune == "" {
@@ -358,10 +358,10 @@ func readOrganizationRoles(organizationNumber string, md tenor.Metadata) (Organi
 		if !ok {
 			i = len(o.Groups)
 			groupAt[g.Type.Kode] = i
-			o.Groups = append(o.Groups, RoleGroup{Code: g.Type.Kode, Description: g.Type.Beskrivelse, Roles: []OrganizationRole{}})
+			o.Groups = append(o.Groups, ErRoleGroup{Code: g.Type.Kode, Description: g.Type.Beskrivelse, Roles: []ErRole{}})
 		}
 		for _, role := range g.Roller {
-			r := OrganizationRole{
+			r := ErRole{
 				Code:           role.Type.Kode,
 				Description:    role.Type.Beskrivelse,
 				Resigned:       role.Fratraadt == "J",
@@ -376,15 +376,15 @@ func readOrganizationRoles(organizationNumber string, md tenor.Metadata) (Organi
 			}
 			switch {
 			case personIdentifierRe.MatchString(role.Person.Foedselsnummer):
-				r.Holder = RoleHolder{PartyType: register.PartyTypePerson, Identifier: role.Person.Foedselsnummer}
+				r.Holder = ErRoleHolder{PartyType: register.PartyTypePerson, Identifier: role.Person.Foedselsnummer}
 				if i := slices.IndexFunc(PersonRoles, func(p PersonRole) bool { return p.Code == r.Code }); i >= 0 {
 					r.PersonRole = PersonRoles[i].Name
 				}
 			case organizationNumberRe.MatchString(role.Virksomhet.Organisasjonsnummer):
-				r.Holder = RoleHolder{PartyType: register.PartyTypeOrganization, Identifier: role.Virksomhet.Organisasjonsnummer}
+				r.Holder = ErRoleHolder{PartyType: register.PartyTypeOrganization, Identifier: role.Virksomhet.Organisasjonsnummer}
 			default:
 				// Kept, with what Tenor has, but not looked up anywhere.
-				r.Holder = RoleHolder{Identifier: cmp.Or(role.Person.Foedselsnummer, role.Virksomhet.Organisasjonsnummer)}
+				r.Holder = ErRoleHolder{Identifier: cmp.Or(role.Person.Foedselsnummer, role.Virksomhet.Organisasjonsnummer)}
 			}
 			o.Groups[i].Roles = append(o.Groups[i].Roles, r)
 		}

@@ -29,8 +29,9 @@ type organizationsOptions struct {
 	minSubunits int
 	// organizationNumbers are specific organizations to fetch.
 	organizationNumbers []string
-	// role is a role the organizations hold for a client, e.g. revisor.
-	role string
+	// organizationRole is a role in Enhetsregisteret the organizations hold in
+	// another enhet, e.g. revisor.
+	organizationRole string
 	// personRoles are the roles one person has in the organization, e.g.
 	// styreleder, or daglig-leder and styreleder. Empty means the leader.
 	personRoles []string
@@ -41,24 +42,24 @@ type organizationsOptions struct {
 var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName", "partyId", "partyUuid"}
 
 // organizationColumns are the columns an organization can be printed with in
-// CSV. All values are from Register, except type, which is the role from
-// --role, and personRole. The organization's own columns have the field names in
-// Register (Party). ssn, userId, userPartyId, userPartyUuid and lastName are
+// CSV. All values are from Register, except organizationRole, which is the role
+// from --organization-role, and personRole. The organization's own columns have
+// the field names in Register (Party). ssn, userId, userPartyId, userPartyUuid and lastName are
 // the person with personRole: the leader, or the person with all the roles in
 // --person-role, whose names personRole has, comma-separated. The
 // hovedenhet columns are the hovedenhet of an underenhet (the role hovedenhet
 // in Register, overordnetEnhet in Enhetsregisteret), and empty for other
-// organizations. The client columns are the client an organization was found
-// through with --role, and empty without it. clientPersonRole, clientSsn,
-// clientUserId, clientUserPartyId and clientUserPartyUuid are the client's
-// leader.
+// organizations. The roleIn columns are the enhet the organization
+// holds the role in, from --organization-role, and empty without it.
+// roleInPersonRole, roleInSsn, roleInUserId, roleInUserPartyId and
+// roleInUserPartyUuid are the leader of that enhet.
 var organizationColumns = []column[parties.Organization]{
 	{name: "organizationIdentifier", value: func(o parties.Organization) string { return o.OrganizationIdentifier }},
 	{name: "displayName", value: func(o parties.Organization) string { return o.DisplayName }},
 	{name: "partyId", value: func(o parties.Organization) string { return partyID(&o.Party) }},
 	{name: "partyUuid", value: func(o parties.Organization) string { return o.PartyUUID }},
 	{name: "unitType", value: func(o parties.Organization) string { return o.UnitType }},
-	{name: "type", value: func(o parties.Organization) string { return o.Role }},
+	{name: "organizationRole", value: func(o parties.Organization) string { return o.OrganizationRole }},
 	{name: "personRole", value: func(o parties.Organization) string { return o.PersonRole }},
 	{name: "ssn", value: func(o parties.Organization) string { return o.Person.PersonIdentifier }},
 	{name: "userId", value: func(o parties.Organization) string { return userID(&o.Person) }},
@@ -70,16 +71,16 @@ var organizationColumns = []column[parties.Organization]{
 	{name: "hovedenhetPartyId", value: func(o parties.Organization) string { return partyID(o.Hovedenhet) }},
 	{name: "hovedenhetPartyUuid", value: func(o parties.Organization) string { return hovedenhet(o).PartyUUID }},
 	{name: "hovedenhetUnitType", value: func(o parties.Organization) string { return hovedenhet(o).UnitType }},
-	{name: "clientOrganizationIdentifier", value: func(o parties.Organization) string { return clientOf(o).OrganizationIdentifier }},
-	{name: "clientDisplayName", value: func(o parties.Organization) string { return clientOf(o).DisplayName }},
-	{name: "clientPartyId", value: func(o parties.Organization) string { return partyID(o.Client) }},
-	{name: "clientPartyUuid", value: func(o parties.Organization) string { return clientOf(o).PartyUUID }},
-	{name: "clientUnitType", value: func(o parties.Organization) string { return clientOf(o).UnitType }},
-	{name: "clientPersonRole", value: func(o parties.Organization) string { return o.ClientPersonRole }},
-	{name: "clientSsn", value: func(o parties.Organization) string { return clientPersonOf(o).PersonIdentifier }},
-	{name: "clientUserId", value: func(o parties.Organization) string { return userID(o.ClientPerson) }},
-	{name: "clientUserPartyId", value: func(o parties.Organization) string { return partyID(o.ClientPerson) }},
-	{name: "clientUserPartyUuid", value: func(o parties.Organization) string { return clientPersonOf(o).PartyUUID }},
+	{name: "roleInOrganizationIdentifier", value: func(o parties.Organization) string { return roleInOf(o).OrganizationIdentifier }},
+	{name: "roleInDisplayName", value: func(o parties.Organization) string { return roleInOf(o).DisplayName }},
+	{name: "roleInPartyId", value: func(o parties.Organization) string { return partyID(o.RoleIn) }},
+	{name: "roleInPartyUuid", value: func(o parties.Organization) string { return roleInOf(o).PartyUUID }},
+	{name: "roleInUnitType", value: func(o parties.Organization) string { return roleInOf(o).UnitType }},
+	{name: "roleInPersonRole", value: func(o parties.Organization) string { return o.RoleInPersonRole }},
+	{name: "roleInSsn", value: func(o parties.Organization) string { return roleInPersonOf(o).PersonIdentifier }},
+	{name: "roleInUserId", value: func(o parties.Organization) string { return userID(o.RoleInPerson) }},
+	{name: "roleInUserPartyId", value: func(o parties.Organization) string { return partyID(o.RoleInPerson) }},
+	{name: "roleInUserPartyUuid", value: func(o parties.Organization) string { return roleInPersonOf(o).PartyUUID }},
 }
 
 // hovedenhet is the hovedenhet of o, or an empty party when o is not an
@@ -91,22 +92,22 @@ func hovedenhet(o parties.Organization) register.Party {
 	return *o.Hovedenhet
 }
 
-// clientOf is the client an organization was found through with --role, or an
-// empty party when o was not fetched with --role.
-func clientOf(o parties.Organization) register.Party {
-	if o.Client == nil {
+// roleInOf is the enhet an organization holds its role in, or an empty
+// party when o was not fetched with --organization-role.
+func roleInOf(o parties.Organization) register.Party {
+	if o.RoleIn == nil {
 		return register.Party{}
 	}
-	return *o.Client
+	return *o.RoleIn
 }
 
-// clientPersonOf is the leader of the client an organization was found
-// through, or an empty party when there is none.
-func clientPersonOf(o parties.Organization) register.Party {
-	if o.ClientPerson == nil {
+// roleInPersonOf is the leader of the enhet an organization holds its role
+// in, or an empty party when there is none.
+func roleInPersonOf(o parties.Organization) register.Party {
+	if o.RoleInPerson == nil {
 		return register.Party{}
 	}
-	return *o.ClientPerson
+	return *o.RoleInPerson
 }
 
 // validate checks the flags before anything is fetched. countSet is whether
@@ -122,9 +123,9 @@ func (o *organizationsOptions) validate(countSet bool) error {
 			return fmt.Errorf("%w: --orgno %q is not an organization number (9 digits)", errs.Invalid, n)
 		}
 	}
-	if o.role != "" {
-		if _, err := parties.FindRole(o.role); err != nil {
-			return fmt.Errorf("%w: unknown --role %q, use one of %s", errs.Invalid, o.role, parties.RoleNames())
+	if o.organizationRole != "" {
+		if _, err := parties.FindOrganizationRole(o.organizationRole); err != nil {
+			return fmt.Errorf("%w: unknown --organization-role %q, use one of %s", errs.Invalid, o.organizationRole, parties.OrganizationRoleNames())
 		}
 	}
 	for i, name := range o.personRoles {
@@ -139,10 +140,10 @@ func (o *organizationsOptions) validate(countSet bool) error {
 		}
 	}
 
-	// --unit-type, --orgno and --role each select the organizations in their
-	// own way.
+	// --unit-type, --orgno and --organization-role each select the
+	// organizations in their own way.
 	var selected []string
-	for flag, set := range map[string]bool{"--unit-type": len(o.unitTypes) > 0, "--orgno": len(o.organizationNumbers) > 0, "--role": o.role != ""} {
+	for flag, set := range map[string]bool{"--unit-type": len(o.unitTypes) > 0, "--orgno": len(o.organizationNumbers) > 0, "--organization-role": o.organizationRole != ""} {
 		if set {
 			selected = append(selected, flag)
 		}
@@ -153,8 +154,8 @@ func (o *organizationsOptions) validate(countSet bool) error {
 	}
 	// --subunits selects the unit type of the hovedenheter, so it only works
 	// with --unit-type.
-	if o.subunits && (len(o.organizationNumbers) > 0 || o.role != "") {
-		return fmt.Errorf("%w: --subunits cannot be used with --orgno or --role", errs.Invalid)
+	if o.subunits && (len(o.organizationNumbers) > 0 || o.organizationRole != "") {
+		return fmt.Errorf("%w: --subunits cannot be used with --orgno or --organization-role", errs.Invalid)
 	}
 	// ADOS units are underenheter themselves, and come with their hovedenhet
 	// without --subunits.
@@ -164,8 +165,8 @@ func (o *organizationsOptions) validate(countSet bool) error {
 	if o.minSubunits < 0 {
 		return fmt.Errorf("%w: --min-subunits cannot be negative", errs.Invalid)
 	}
-	if o.minSubunits > 0 && (len(o.organizationNumbers) > 0 || o.role != "") {
-		return fmt.Errorf("%w: --min-subunits cannot be used with --orgno or --role", errs.Invalid)
+	if o.minSubunits > 0 && (len(o.organizationNumbers) > 0 || o.organizationRole != "") {
+		return fmt.Errorf("%w: --min-subunits cannot be used with --orgno or --organization-role", errs.Invalid)
 	}
 
 	if len(o.organizationNumbers) > 0 {
@@ -206,11 +207,10 @@ organizations without such a person are left out.
 
 Without flags, AS organizations are fetched. Choose other unit types with
 --unit-type, specific organizations with --orgno, or organizations that hold a
-role for another organization with --role: the tilretteleggere (revisor,
-regnskapsfoerer and forretningsfoerer), and the other roles in
-Enhetsregisteret that organizations hold, such as eierkommune, konkursdebitor
-or revisoradressat. Such an organization is found through one of its clients,
-and the client columns describe that client. A holder that is an underenhet
+role in Enhetsregisteret in another enhet with --organization-role, such as
+revisor, regnskapsforer, forretningsforer, eierkommune, konkursdebitor or
+revisoradressat. Such a rolleinnehaver is found through an enhet the role is
+registered in, and the roleIn columns describe that enhet. A holder that is an underenhet
 has the person of its hovedenhet, as with --orgno.
 
 With --subunits, underenheter (BEDR and AAFY) of organizations with the unit
@@ -235,8 +235,8 @@ underenheter, or with --subunits, the hovedenheter.`,
   testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --orgno 313490114 --format csv
-  testudo find organizations --role regnskapsfoerer --count 5 --format csv
-  testudo find organizations --role konkursdebitor --count 5 --format csv --columns organizationIdentifier,clientOrganizationIdentifier`,
+  testudo find organizations --organization-role regnskapsforer --count 5 --format csv
+  testudo find organizations --organization-role konkursdebitor --count 5 --format csv --columns organizationIdentifier,roleInOrganizationIdentifier`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := opts.validate(cmd.Flags().Changed("count")); err != nil {
 				return err
@@ -282,8 +282,8 @@ underenheter, or with --subunits, the hovedenheter.`,
 		"Comma-separated organization numbers to fetch",
 	)
 	cmd.Flags().StringVar(
-		&opts.role, "role", "",
-		"Fetch organizations that hold the role for a client: "+parties.RoleNames(),
+		&opts.organizationRole, "organization-role", "",
+		"Fetch organizations that hold the role in another enhet: "+parties.OrganizationRoleNames(),
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.personRoles, "person-role", nil,
@@ -326,7 +326,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		Subunits:            opts.subunits,
 		MinSubunits:         opts.minSubunits,
 		OrganizationNumbers: opts.organizationNumbers,
-		Role:                opts.role,
+		OrganizationRole:    opts.organizationRole,
 		PersonRoles:         opts.personRoles,
 		Env:                 opts.env,
 	}
@@ -340,12 +340,12 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	switch {
 	case len(opts.organizationNumbers) > 0:
 		fmt.Fprintf(log, "Fetching %d organizations with %s from Tenor: %s\n", count, person, strings.Join(opts.organizationNumbers, ", "))
-	case opts.role != "":
-		role, err := parties.FindRole(opts.role)
+	case opts.organizationRole != "":
+		role, err := parties.FindOrganizationRole(opts.organizationRole)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the clients (%s)\n", count, role.Name, person, role.ClientKQL())
+		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the enheter the role is in (%s)\n", count, role.Name, person, role.RoleInKQL())
 	case opts.subunits:
 		fmt.Fprintf(log, "Fetching %d underenheter from Tenor, one per hovedenhet, with %s and KQL: %s\n", count, person, q.KQL())
 	default:
@@ -367,7 +367,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	case formatCSV:
 		skipped, err := writeCSV(out, organizations, columns)
 		if skipped > 0 {
-			fmt.Fprintf(log, "Skipped %d rows with missing values (e.g. a person without a user, hovedenhet columns for an organization that is not an underenhet, or client columns without --role).\n", skipped)
+			fmt.Fprintf(log, "Skipped %d rows with missing values (e.g. a person without a user, hovedenhet columns for an organization that is not an underenhet, or roleIn columns without --organization-role).\n", skipped)
 		}
 		if err != nil {
 			return err
@@ -384,12 +384,13 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 }
 
 // writeOrganizationsText writes the organization number, name and the person
-// per line, with the role from --role and the hovedenhet when they are set.
+// per line, with the role from --organization-role and the hovedenhet when
+// they are set.
 func writeOrganizationsText(out io.Writer, organizations []parties.Organization) {
 	for _, o := range organizations {
 		fields := []string{o.OrganizationIdentifier, o.DisplayName, o.Person.PersonIdentifier}
-		if o.Role != "" {
-			fields = append(fields, o.Role)
+		if o.OrganizationRole != "" {
+			fields = append(fields, o.OrganizationRole)
 		}
 		if o.Hovedenhet != nil {
 			fields = append(fields, o.Hovedenhet.OrganizationIdentifier)

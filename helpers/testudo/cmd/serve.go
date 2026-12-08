@@ -183,7 +183,7 @@ type organizationOptions struct {
 	// PersonRolesByUnitType are the person roles organizations of each unit
 	// type have in Tenor, so the page only offers those.
 	PersonRolesByUnitType map[string][]string `json:"personRolesByUnitType"`
-	Roles                 []string            `json:"roles"`
+	OrganizationRoles     []string            `json:"organizationRoles"`
 }
 
 // options is GET /options: the environments, columns and lists the web page
@@ -193,9 +193,9 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 	for i, role := range parties.PersonRoles {
 		personRoles[i] = role.Name
 	}
-	roles := make([]string, len(parties.Roles))
-	for i, role := range parties.Roles {
-		roles[i] = role.Name
+	organizationRoles := make([]string, len(parties.OrganizationRoles))
+	for i, role := range parties.OrganizationRoles {
+		organizationRoles[i] = role.Name
 	}
 	vergeRoles := make([]string, len(parties.VergeRoles))
 	for i, role := range parties.VergeRoles {
@@ -223,7 +223,7 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 			DefaultUnitType:       parties.DefaultUnitType,
 			PersonRoles:           personRoles,
 			PersonRolesByUnitType: parties.PersonRolesByUnitType,
-			Roles:                 roles,
+			OrganizationRoles:     organizationRoles,
 		},
 		Roles: commandOptions{
 			Columns:        columnNames(roleColumns),
@@ -370,7 +370,7 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "role", "person-role", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "organization-role", "person-role", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -409,7 +409,7 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		subunits:            subunits,
 		minSubunits:         minSubunits,
 		organizationNumbers: listParameter(query, "orgno"),
-		role:                query.Get("role"),
+		organizationRole:    query.Get("organization-role"),
 		personRoles:         listParameter(query, "person-role"),
 		jsonOutput:          jsonOutput,
 		env:                 cmp.Or(query.Get("env"), defaultEnv),

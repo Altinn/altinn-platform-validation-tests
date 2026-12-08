@@ -44,7 +44,7 @@ export function setUpForm(options, onSubmit) {
         (unitTypeNames[a] ?? a).localeCompare(unitTypeNames[b] ?? b, "nb"));
     fillSelect("unit-type", unitTypes, [defaultUnitType], unitTypeNames);
     fillSelect("person-role", personRoles, []);
-    fillSelect("role", options.organizations.roles, []);
+    fillSelect("organization-role", options.organizations.organizationRoles, []);
     fillSelect("verge", options.persons.vergeRoles, []);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
@@ -224,11 +224,11 @@ function update() {
 /**
  * Lists only the person roles that organizations of the chosen unit types
  * have, so the form does not offer a role that will never be found. With
- * organization numbers or a role for clients the unit types are not
+ * organization numbers or an organization role the unit types are not
  * known, so all roles are listed. A chosen role that is no longer listed is
  * dropped, since it would still be sent.
  *
- * @param {string} by How organizations are found: unit-type, orgno or role.
+ * @param {string} by How organizations are found: unit-type, orgno or organization-role.
  */
 function listPersonRoles(by) {
     let roles = personRoles;

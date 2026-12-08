@@ -79,7 +79,7 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 
 	// JSON has the organization with its roles in groups.
 	out, _ = run(&rolesOptions{jsonOutput: true})
-	var organizations []parties.OrganizationRoles
+	var organizations []parties.ErOrganization
 	if err := json.Unmarshal([]byte(out), &organizations); err != nil {
 		t.Fatal(err)
 	}

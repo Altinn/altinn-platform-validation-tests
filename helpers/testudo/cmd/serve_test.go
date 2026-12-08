@@ -232,7 +232,7 @@ func TestServeFindOrganizationsErrors(t *testing.T) {
 		{"/find/organizations?env=at23&unit-type=AS&orgno=123456789", "--orgno and --unit-type cannot be used together"},
 		{"/find/organizations?env=at23&orgno=123456789&count=2", "--count cannot be used with --orgno"},
 		// subunits without a value is true.
-		{"/find/organizations?env=at23&subunits&orgno=123456789", "--subunits cannot be used with --orgno or --role"},
+		{"/find/organizations?env=at23&subunits&orgno=123456789", "--subunits cannot be used with --orgno or --organization-role"},
 		{"/find/organizations?env=at23&subunits=maybe", "subunits must be true or false"},
 		{"/find/organizations?env=at23&min-subunits=many", "min-subunits must be a number"},
 		{"/find/organizations?env=at23&person-role=sjef", `unknown --person-role "sjef"`},
@@ -388,8 +388,8 @@ func TestServeOptions(t *testing.T) {
 		org.DefaultUnitType != "AS" ||
 		!slices.Contains(org.PersonRoles, "styreleder") ||
 		!slices.Contains(org.PersonRolesByUnitType["ENK"], "innehaver") ||
-		!slices.Equal(org.Roles[:3], []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) ||
-		!slices.Contains(org.Roles, "konkursdebitor") {
+		!slices.Equal(org.OrganizationRoles[:3], []string{"revisor", "regnskapsforer", "forretningsforer"}) ||
+		!slices.Contains(org.OrganizationRoles, "konkursdebitor") {
 		t.Errorf("organizations = %+v", org)
 	}
 	if !slices.Equal(options.Roles.Columns, columnNames(roleColumns)) ||
