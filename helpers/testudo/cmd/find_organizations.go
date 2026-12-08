@@ -20,7 +20,7 @@ type organizationsOptions struct {
 	jsonOutput bool
 	env        string
 	// unitTypes are the unit types (organisasjonsform), e.g. AS or ENK. Empty
-	// means AS.
+	// means the unit types that have all the personRoles, or AS without them.
 	unitTypes []string
 	// subunits fetches underenheter of organizations with the unit types.
 	subunits bool
@@ -158,6 +158,11 @@ func (o *organizationsOptions) validate(countSet bool) error {
 		slices.Sort(selected)
 		return fmt.Errorf("%w: %s cannot be used together", errs.Invalid, strings.Join(selected, " and "))
 	}
+	// Without --unit-type, --person-role searches the unit types that have
+	// all the roles, so there must be one.
+	if o.query().UnitTypesFromPersonRoles() && len(parties.UnitTypesWithPersonRoles(o.personRoles)) == 0 {
+		return fmt.Errorf("%w: no unit type has all of --person-role %s in testudo's sample of Tenor, so choose unit types with --unit-type", errs.Invalid, strings.Join(o.personRoles, ","))
+	}
 	// --subunits selects the unit type of the hovedenheter, so it only works
 	// with --unit-type.
 	if o.subunits && (len(o.organizationNumbers) > 0 || o.organizationRole != "") {
@@ -196,6 +201,21 @@ func (o *organizationsOptions) wantedCount() int {
 	return o.count
 }
 
+// query is what to fetch.
+func (o *organizationsOptions) query() parties.OrganizationQuery {
+	return parties.OrganizationQuery{
+		Count:               o.wantedCount(),
+		UnitTypes:           o.unitTypes,
+		Subunits:            o.subunits,
+		MinSubunits:         o.minSubunits,
+		OrganizationNumbers: o.organizationNumbers,
+		OrganizationRole:    o.organizationRole,
+		PersonRoles:         o.personRoles,
+		ExactPersonRoles:    o.exactPersonRoles,
+		Env:                 o.env,
+	}
+}
+
 func newOrganizationsCmd() *cobra.Command {
 	opts := &organizationsOptions{}
 
@@ -213,13 +233,16 @@ organizations without such a person are left out. With --exact-person-roles
 the person has those roles and no others in the organization, e.g. a
 kontaktperson who is not also daglig leder.
 
-Without flags, AS organizations are fetched. Choose other unit types with
---unit-type, specific organizations with --orgno, or organizations that hold a
-role in Enhetsregisteret in another enhet with --organization-role, such as
-revisor, regnskapsforer, forretningsforer, eierkommune, konkursdebitor or
+Without flags, AS organizations are fetched. With --person-role but no
+--unit-type, organizations of every unit type where the roles are found in a
+sample of Tenor are fetched instead, e.g. AS, NUF, FLI and ESEK for
+kontaktperson, but not ADOS. Choose unit types with --unit-type, specific
+organizations with --orgno, or organizations that hold a role in
+Enhetsregisteret in another enhet with --organization-role, such as revisor,
+regnskapsforer, forretningsforer, eierkommune, konkursdebitor or
 revisoradressat. Such a rolleinnehaver is found through an enhet the role is
-registered in, and the roleIn columns describe that enhet. A holder that is an underenhet
-has the person of its hovedenhet, as with --orgno.
+registered in, and the roleIn columns describe that enhet. A holder that is an
+underenhet has the person of its hovedenhet, as with --orgno.
 
 With --subunits, underenheter (BEDR and AAFY) of organizations with the unit
 types in --unit-type are fetched instead of the organizations themselves, one
@@ -240,7 +263,7 @@ underenheter, or with --subunits, the hovedenheter.`,
   testudo find organizations --unit-type ados --count 5 --format csv --columns organizationIdentifier,hovedenhetOrganizationIdentifier,ssn
   testudo find organizations --unit-type kbo --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --unit-type pre --count 5 --format csv --columns organizationIdentifier,personRole,ssn
-  testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,personRole,ssn
+  testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,unitType,personRole,ssn
   testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --unit-type nuf --person-role kontaktperson --exact-person-roles --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --orgno 313490114 --format csv
@@ -276,7 +299,7 @@ underenheter, or with --subunits, the hovedenheter.`,
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.unitTypes, "unit-type", nil,
-		"Comma-separated unit types: "+strings.Join(parties.UnitTypes, ", ")+" (default: "+parties.DefaultUnitType+")",
+		"Comma-separated unit types: "+strings.Join(parties.UnitTypes, ", ")+" (default: "+parties.DefaultUnitType+", or with --person-role every unit type that has the roles)",
 	)
 	cmd.Flags().IntVar(
 		&opts.minSubunits, "min-subunits", 0,
@@ -332,18 +355,8 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		}
 	}
 
-	count := opts.wantedCount()
-	q := parties.OrganizationQuery{
-		Count:               count,
-		UnitTypes:           opts.unitTypes,
-		Subunits:            opts.subunits,
-		MinSubunits:         opts.minSubunits,
-		OrganizationNumbers: opts.organizationNumbers,
-		OrganizationRole:    opts.organizationRole,
-		PersonRoles:         opts.personRoles,
-		ExactPersonRoles:    opts.exactPersonRoles,
-		Env:                 opts.env,
-	}
+	q := opts.query()
+	count := q.Count
 	person := "the leader"
 	switch n := len(opts.personRoles); {
 	case n == 1 && opts.exactPersonRoles:
@@ -366,6 +379,8 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the enheter the role is in (%s)\n", count, role.Name, person, role.RoleInKQL())
 	case opts.subunits:
 		fmt.Fprintf(log, "Fetching %d underenheter from Tenor, one per hovedenhet, with %s and KQL: %s\n", count, person, q.KQL())
+	case q.UnitTypesFromPersonRoles():
+		fmt.Fprintf(log, "Fetching %d organizations with %s from Tenor, of the unit types that have %s, with KQL: %s\n", count, person, rolesWord(len(opts.personRoles)), q.KQL())
 	default:
 		fmt.Fprintf(log, "Fetching %d organizations with %s from Tenor with KQL: %s\n", count, person, q.KQL())
 	}
@@ -399,6 +414,14 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	}
 	fmt.Fprintf(log, "-> %d organizations\n", len(organizations))
 	return nil
+}
+
+// rolesWord is "the role" or "the roles", for n roles.
+func rolesWord(n int) string {
+	if n == 1 {
+		return "the role"
+	}
+	return "the roles"
 }
 
 // writeOrganizationsText writes the organization number, name and the person

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -273,8 +274,70 @@ func TestFindOrganizationsWithPersonRole(t *testing.T) {
 		t.Fatalf("organizations = %+v", v)
 	}
 
-	if _, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 1, PersonRoles: []string{"styrekaptein"}}, &bytes.Buffer{}); !errors.Is(err, errs.Invalid) {
+	if _, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 1, PersonRoles: []string{"styrekaptein"}}, &bytes.Buffer{}); !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "unknown") {
 		t.Errorf("unknown person role: err = %v", err)
+	}
+}
+
+// Without unit types, person roles search the unit types that have them.
+func TestFindOrganizationsWithPersonRoleOfAnyUnitType(t *testing.T) {
+	var kqls []string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kqls = append(kqls, r.URL.Query().Get("kql"))
+		w.Write(tenortest.BrregResponse(t, 3, 1, 1, 4))
+	})
+	find := func(q OrganizationQuery) error {
+		kqls = nil
+		_, err := FindOrganizations(context.Background(), c, registertest.Echo(t), q, &bytes.Buffer{})
+		return err
+	}
+
+	if err := find(OrganizationQuery{Count: 1, PersonRoles: []string{"bostyrer"}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `organisasjonsform.kode:"KBO"`; len(kqls) == 0 || kqls[0] != want {
+		t.Errorf("bostyrer: kql = %q, want %q", kqls, want)
+	}
+
+	// No unit type has a bostyrer who is also styreleder, so Tenor is not
+	// searched.
+	err := find(OrganizationQuery{Count: 1, PersonRoles: []string{"bostyrer", "styreleder"}})
+	if !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "no unit type has all of bostyrer, styreleder") || len(kqls) > 0 {
+		t.Errorf("bostyrer and styreleder: err = %v, kql = %q", err, kqls)
+	}
+	// With a unit type, it is searched as asked.
+	if err := find(OrganizationQuery{Count: 1, UnitTypes: []string{"as"}, PersonRoles: []string{"bostyrer", "styreleder"}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `organisasjonsform.kode:"AS"`; len(kqls) == 0 || kqls[0] != want {
+		t.Errorf("with a unit type: kql = %q, want %q", kqls, want)
+	}
+}
+
+func TestUnitTypesWithPersonRoles(t *testing.T) {
+	// Only a konkursbo has a bostyrer.
+	if got := UnitTypesWithPersonRoles([]string{"bostyrer"}); !slices.Equal(got, []string{"KBO"}) {
+		t.Errorf("bostyrer: got %v", got)
+	}
+	if got := UnitTypesWithPersonRoles([]string{"bostyrer", "styreleder"}); len(got) != 0 {
+		t.Errorf("bostyrer and styreleder: got %v", got)
+	}
+	// ADOS has a kontaktperson in PersonRolesByUnitType, but in its
+	// hovedenhet, so it is left out. ENK has none.
+	got := UnitTypesWithPersonRoles([]string{"kontaktperson"})
+	if !slices.Contains(got, "AS") || !slices.Contains(got, "NUF") || slices.Contains(got, "ADOS") || slices.Contains(got, "ENK") {
+		t.Errorf("kontaktperson: got %v", got)
+	}
+	// Every unit type found has all the roles, in the order of UnitTypes.
+	roles := []string{"styreleder", "prokurist"}
+	got = UnitTypesWithPersonRoles(roles)
+	if len(got) == 0 || !slices.IsSortedFunc(got, func(a, b string) int { return slices.Index(UnitTypes, a) - slices.Index(UnitTypes, b) }) {
+		t.Errorf("styreleder and prokurist: got %v", got)
+	}
+	for _, unitType := range got {
+		if !slices.Contains(PersonRolesByUnitType[unitType], "styreleder") || !slices.Contains(PersonRolesByUnitType[unitType], "prokurist") {
+			t.Errorf("styreleder and prokurist: %s has %v", unitType, PersonRolesByUnitType[unitType])
+		}
 	}
 }
 
@@ -497,6 +560,10 @@ func TestOrganizationQueryKQL(t *testing.T) {
 		// Hovedenheter must have at least one underenhet.
 		{OrganizationQuery{Subunits: true}, `(organisasjonsform.kode:"AS") AND (antallUnderenheter>=1)`},
 		{OrganizationQuery{Subunits: true, MinSubunits: 3, UnitTypes: []string{"enk"}}, `(organisasjonsform.kode:"ENK") AND (antallUnderenheter>=3)`},
+		// Without unit types, the unit types that have the person roles.
+		{OrganizationQuery{PersonRoles: []string{"bostyrer"}}, `organisasjonsform.kode:"KBO"`},
+		{OrganizationQuery{PersonRoles: []string{"bostyrer"}, Subunits: true}, `(organisasjonsform.kode:"KBO") AND (antallUnderenheter>=1)`},
+		{OrganizationQuery{PersonRoles: []string{"bostyrer"}, UnitTypes: []string{"as"}}, `organisasjonsform.kode:"AS"`},
 	} {
 		if got := tt.q.KQL(); got != tt.want {
 			t.Errorf("%+v: got %q, want %q", tt.q, got, tt.want)

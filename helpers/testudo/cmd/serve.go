@@ -177,10 +177,12 @@ type personOptions struct {
 // organizationOptions are the choices for testudo find organizations.
 type organizationOptions struct {
 	commandOptions
-	UnitTypes       []string          `json:"unitTypes"`
-	UnitTypeNames   map[string]string `json:"unitTypeNames"`
-	DefaultUnitType string            `json:"defaultUnitType"`
-	PersonRoles     []string          `json:"personRoles"`
+	UnitTypes     []string          `json:"unitTypes"`
+	UnitTypeNames map[string]string `json:"unitTypeNames"`
+	// DefaultUnitType is searched when no unit type is chosen, and no person
+	// role either.
+	DefaultUnitType string   `json:"defaultUnitType"`
+	PersonRoles     []string `json:"personRoles"`
 	// PersonRolesByUnitType are the person roles organizations of each unit
 	// type have in Tenor, so the page only offers those.
 	PersonRolesByUnitType map[string][]string `json:"personRolesByUnitType"`

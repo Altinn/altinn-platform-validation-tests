@@ -17,11 +17,10 @@ const unitTypeSelect = document.getElementById("unit-type");
 const personRoleSelect = document.getElementById("person-role");
 const vergeSelect = document.getElementById("verge");
 
-// From GET /options: all the person roles, the ones organizations of each
-// unit type have, and the unit type searched for when none is chosen.
+// From GET /options: all the person roles, and the ones organizations of each
+// unit type have.
 let personRoles = [];
 let personRolesByUnitType = {};
-let defaultUnitType = "";
 
 // What to find: persons, organizations or roles. It is also the id of the
 // fieldset with the fields for it.
@@ -34,7 +33,7 @@ let mode = modes[0];
  * @param {function(): void} onSubmit Called when the form is sent.
  */
 export function setUpForm(options, onSubmit) {
-    ({ personRolesByUnitType, defaultUnitType } = options.organizations);
+    ({ personRolesByUnitType } = options.organizations);
     // Unit types are listed by name and person roles alphabetically, in
     // Norwegian order (æ, ø and å last).
     personRoles = options.organizations.personRoles.toSorted((a, b) => a.localeCompare(b, "nb"));
@@ -42,7 +41,9 @@ export function setUpForm(options, onSubmit) {
     const { unitTypeNames } = options.organizations;
     const unitTypes = options.organizations.unitTypes.toSorted((a, b) =>
         (unitTypeNames[a] ?? a).localeCompare(unitTypeNames[b] ?? b, "nb"));
-    fillSelect("unit-type", unitTypes, [defaultUnitType], unitTypeNames);
+    // None is chosen at first: that gives AS, or with a person role every
+    // unit type that has it.
+    fillSelect("unit-type", unitTypes, [], unitTypeNames);
     fillSelect("person-role", personRoles, []);
     fillSelect("organization-role", options.organizations.organizationRoles, []);
     fillSelect("verge", options.persons.vergeRoles, []);
@@ -225,10 +226,12 @@ function update() {
 
 /**
  * Lists only the person roles that organizations of the chosen unit types
- * have, so the form does not offer a role that will never be found. With
- * organization numbers or an organization role the unit types are not
- * known, so all roles are listed. A chosen role that is no longer listed is
- * dropped, since it would still be sent.
+ * have, so the form does not offer a role that will never be found. With no
+ * unit type chosen, a person role searches every unit type that has it, so
+ * the roles of all unit types are listed. With organization numbers or an
+ * organization role the unit types are not known, so all roles are listed. A
+ * chosen role that is no longer listed is dropped, since it would still be
+ * sent.
  *
  * @param {string} by How organizations are found: unit-type, orgno or organization-role.
  */
@@ -236,7 +239,7 @@ function listPersonRoles(by) {
     let roles = personRoles;
     if (by === "unit-type") {
         const chosen = [...unitTypeSelect.selectedOptions].map((option) => option.value);
-        const unitTypes = chosen.length > 0 ? chosen : [defaultUnitType];
+        const unitTypes = chosen.length > 0 ? chosen : Object.keys(personRolesByUnitType);
         const found = new Set(unitTypes.flatMap((unitType) => personRolesByUnitType[unitType] ?? personRoles));
         roles = personRoles.filter((role) => found.has(role));
     }

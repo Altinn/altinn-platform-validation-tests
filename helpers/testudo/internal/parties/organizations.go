@@ -84,8 +84,27 @@ var UnitTypeNames = map[string]string{
 	"VPFO":   "Verdipapirfond",
 }
 
-// DefaultUnitType is the unit type fetched when none is chosen.
+// DefaultUnitType is the unit type fetched when none is chosen, and no person
+// role either.
 const DefaultUnitType = "AS"
+
+// UnitTypesWithPersonRoles gives the unit types in UnitTypes where
+// PersonRolesByUnitType has all the person roles, in the order of UnitTypes.
+// They are searched for person roles when no unit type is chosen. ADOS is left
+// out, since a person holds the roles in the hovedenhet, not in the ADOS unit.
+func UnitTypesWithPersonRoles(personRoles []string) []string {
+	var unitTypes []string
+	for _, unitType := range UnitTypes {
+		if IsUnderenhetUnitType(unitType) {
+			continue
+		}
+		roles := PersonRolesByUnitType[unitType]
+		if !slices.ContainsFunc(personRoles, func(name string) bool { return !slices.Contains(roles, name) }) {
+			unitTypes = append(unitTypes, unitType)
+		}
+	}
+	return unitTypes
+}
 
 // defaultLeaderCodes are the role codes of the leader, tried in order: the
 // daglig leder, or the innehaver when there is none.
@@ -203,7 +222,8 @@ type OrganizationQuery struct {
 	// it is the number of organization numbers.
 	Count int
 	// UnitTypes are the unit types in UnitTypes, e.g. AS or ENK. Empty gives
-	// DefaultUnitType.
+	// the unit types that have all the PersonRoles (UnitTypesWithPersonRoles),
+	// or DefaultUnitType without PersonRoles.
 	UnitTypes []string
 	// Subunits fetches underenheter (BEDR and AAFY) of organizations with the
 	// unit types in UnitTypes, instead of the organizations themselves.
@@ -238,13 +258,14 @@ type personRoleFilter struct {
 
 // FindOrganizations fetches q.Count organizations with a person who has all
 // the roles in q.PersonRoles (with q.ExactPersonRoles, and no others), or
-// with a leader, where both the organization
-// and the person exist in Register for q.Env. For underenheter the person is
-// from the hovedenhet, which must also exist in Register, as must the enhet a
-// rolleinnehaver holds its role in. Others are replaced with new
-// ones from Tenor, in up to maxRegisterRounds rounds, and how many were
-// replaced is written to log. All the parties in a round are looked up in the
-// same call.
+// with a leader. Without unit types, organizations of every unit type that has
+// the person roles are searched, or of DefaultUnitType without person roles.
+// Both the organization and the person exist in Register for q.Env. For
+// underenheter the person is from the hovedenhet, which must also exist in
+// Register, as must the enhet a rolleinnehaver holds its role in. Others are
+// replaced with new ones from Tenor, in up to maxRegisterRounds rounds, and
+// how many were replaced is written to log. All the parties in a round are
+// looked up in the same call.
 func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client, q OrganizationQuery, log io.Writer) ([]Organization, error) {
 	if len(q.OrganizationNumbers) > 0 {
 		q.Count = len(q.OrganizationNumbers)
@@ -261,6 +282,9 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 		if personRoles.roles[i], err = FindPersonRole(name); err != nil {
 			return nil, err
 		}
+	}
+	if q.UnitTypesFromPersonRoles() && len(q.unitTypes()) == 0 {
+		return nil, fmt.Errorf("%w: no unit type has all of %s in PersonRolesByUnitType, so choose the unit types", errs.Invalid, strings.Join(q.PersonRoles, ", "))
 	}
 
 	seen := map[string]bool{}
@@ -384,15 +408,31 @@ func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, pe
 }
 
 // KQL is the search for the organizations with the unit types in
-// q.UnitTypes, or for the hovedenheter when q.Subunits is set. With
-// q.MinSubunits, or q.Subunits, they must have at least that many
-// underenheter.
+// q.UnitTypes, or without them the unit types that have all of q.PersonRoles,
+// or for the hovedenheter when q.Subunits is set. With q.MinSubunits, or
+// q.Subunits, they must have at least that many underenheter.
 func (q OrganizationQuery) KQL() string {
 	if !q.Subunits && q.MinSubunits <= 0 {
-		return OrganizationKQL(q.UnitTypes)
+		return OrganizationKQL(q.unitTypes())
 	}
 	atLeast := strconv.Itoa(max(1, q.MinSubunits))
-	return tenor.And(OrganizationKQL(q.UnitTypes), tenor.Compare("antallUnderenheter", tenor.GreaterOrEqual, atLeast))
+	return tenor.And(OrganizationKQL(q.unitTypes()), tenor.Compare("antallUnderenheter", tenor.GreaterOrEqual, atLeast))
+}
+
+// UnitTypesFromPersonRoles reports whether q searches the unit types that
+// have all of q.PersonRoles: it has person roles, and no unit types,
+// organization numbers or organization role.
+func (q OrganizationQuery) UnitTypesFromPersonRoles() bool {
+	return len(q.PersonRoles) > 0 && len(q.UnitTypes) == 0 && len(q.OrganizationNumbers) == 0 && q.OrganizationRole == ""
+}
+
+// unitTypes are the unit types searched: q.UnitTypes, or the unit types that
+// have all of q.PersonRoles. Empty means DefaultUnitType.
+func (q OrganizationQuery) unitTypes() []string {
+	if q.UnitTypesFromPersonRoles() {
+		return UnitTypesWithPersonRoles(q.PersonRoles)
+	}
+	return q.UnitTypes
 }
 
 // underenheterPerSearch is how many hovedenheter the underenheter are fetched

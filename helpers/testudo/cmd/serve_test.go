@@ -238,6 +238,7 @@ func TestServeFindOrganizationsErrors(t *testing.T) {
 		{"/find/organizations?env=at23&person-role=sjef", `unknown --person-role "sjef"`},
 		{"/find/organizations?env=at23&exact-person-roles", "--exact-person-roles needs --person-role"},
 		{"/find/organizations?env=at23&person-role=kontaktperson&exact-person-roles=maybe", "exact-person-roles must be true or false"},
+		{"/find/organizations?env=at23&person-role=bostyrer&person-role=styreleder", "no unit type has all of --person-role bostyrer,styreleder"},
 		{"/find/organizations?env=at23&person-role=daglig-leder,sjef", `unknown --person-role "sjef"`},
 		{"/find/organizations?env=at23&person-role=styreleder&person-role=styreleder", `--person-role has "styreleder" more than once`},
 	}

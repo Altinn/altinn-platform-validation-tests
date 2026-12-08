@@ -8,8 +8,12 @@ says which, for example `#organizations`, so Back works and a mode can be
 bookmarked.
 
 Under Persons, a verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does. Under Organizations, Organization
-role finds revisorer, regnskapsførere and the other organizations that hold an
+[--verge](../testudo/README.md#verges) does. Under Organizations, no unit type
+is chosen at first: that gives AS, or with a person role, organizations of
+every unit type that has it, as
+[--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
+does. Organization role finds revisorer, regnskapsførere and the other
+organizations that hold an
 [organization role](../testudo/README.md#organization-roles), and Exactly these
 roles under Person role gives a person with the chosen roles and no others, as
 `--exact-person-roles` does.

@@ -175,6 +175,10 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		{"empty person role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", ""}}, false, "--person-role has an empty role"},
 		{"person role twice", organizationsOptions{count: 1, personRoles: []string{"styreleder", "daglig-leder", "styreleder"}}, false, `--person-role has "styreleder" more than once`},
 		{"exact person roles", organizationsOptions{count: 1, personRoles: []string{"kontaktperson"}, exactPersonRoles: true}, false, ""},
+		{"person roles no unit type has", organizationsOptions{count: 1, personRoles: []string{"bostyrer", "styreleder"}}, false, "no unit type has all of --person-role bostyrer,styreleder"},
+		{"person roles no unit type has, with a unit type", organizationsOptions{count: 1, personRoles: []string{"bostyrer", "styreleder"}, unitTypes: []string{"KBO"}}, false, ""},
+		{"person roles no unit type has, with orgno", organizationsOptions{personRoles: []string{"bostyrer", "styreleder"}, organizationNumbers: []string{"313490114"}}, false, ""},
+		{"person roles no unit type has, with a role", organizationsOptions{count: 1, personRoles: []string{"bostyrer", "styreleder"}, organizationRole: "revisor"}, false, ""},
 		{"exact person roles without a role", organizationsOptions{count: 1, exactPersonRoles: true}, false, "--exact-person-roles needs --person-role"},
 		{"subunits", organizationsOptions{count: 1, subunits: true, unitTypes: []string{"ENK"}}, false, ""},
 		{"BEDR is not a unit type", organizationsOptions{count: 1, unitTypes: []string{"BEDR"}}, false, "unknown --unit-type"},
@@ -299,7 +303,9 @@ func TestRunOrganizationsSubunits(t *testing.T) {
 }
 
 func TestRunOrganizationsPersonRole(t *testing.T) {
+	var kql string
 	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql = r.URL.Query().Get("kql")
 		w.Write(tenortest.BrregResponse(t, 3, 1, 1, 4))
 	})
 	var out, log bytes.Buffer
@@ -311,19 +317,32 @@ func TestRunOrganizationsPersonRole(t *testing.T) {
 	if !strings.HasSuffix(out.String(), "000000003,styreleder,"+tenortest.ChairSSN(3)+"\n") || strings.Count(out.String(), "\n") != 4 {
 		t.Errorf("csv = %q", out.String())
 	}
-	if !strings.Contains(log.String(), "Fetching 3 organizations with styreleder from Tenor") {
-		t.Errorf("log = %q", log.String())
+	// Without --unit-type, every unit type that has a styreleder is searched,
+	// such as BRL, but not ENK, or ADOS.
+	if !strings.Contains(log.String(), "Fetching 3 organizations with styreleder from Tenor, of the unit types that have the role, with KQL: "+kql) ||
+		!strings.Contains(kql, `"AS"`) || !strings.Contains(kql, `"BRL"`) || strings.Contains(kql, `"ENK"`) || strings.Contains(kql, `"ADOS"`) {
+		t.Errorf("kql = %q, log = %q", kql, log.String())
 	}
 
-	// Without --person-role the person is the leader, and personRole says
-	// which role.
-	out.Reset()
-	opts.personRoles = nil
+	// With --unit-type, only those.
+	log.Reset()
+	opts.unitTypes = []string{"brl"}
 	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "000000001,daglig-leder,"+tenortest.LeaderSSN(1)+"\n") {
-		t.Errorf("csv without person role = %q", out.String())
+	if want := `organisasjonsform.kode:"BRL"`; kql != want || !strings.Contains(log.String(), "Fetching 3 organizations with styreleder from Tenor with KQL: "+want) {
+		t.Errorf("with --unit-type: kql = %q, log = %q", kql, log.String())
+	}
+
+	// Without --person-role the person is the leader, and personRole says
+	// which role, in AS.
+	out.Reset()
+	opts.unitTypes, opts.personRoles = nil, nil
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "000000001,daglig-leder,"+tenortest.LeaderSSN(1)+"\n") || kql != `organisasjonsform.kode:"AS"` {
+		t.Errorf("csv without person role = %q, kql = %q", out.String(), kql)
 	}
 }
 

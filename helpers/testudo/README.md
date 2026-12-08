@@ -267,8 +267,8 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 | --- | --- | --- |
 | `--count` | `10` | Number of organizations, at most 1000. |
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
-| `--unit-type` | `AS` | Comma-separated organisasjonsformer, for example `AS`, `ENK`, `ESEK`, `BRL`, `NUF`, `KBO` or `PRE`. Any hovedenhet Access Management has roles from Enhetsregisteret for, and `ADOS`, whose units come with their hovedenhet, see [ADOS units](#ados-units). `--help` lists all 46. |
-| `--person-role` | the leader | The person has this role in Enhetsregisteret instead, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 25: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. |
+| `--unit-type` | `AS`, or with `--person-role` every unit type that has the roles | Comma-separated organisasjonsformer, for example `AS`, `ENK`, `ESEK`, `BRL`, `NUF`, `KBO` or `PRE`. Any hovedenhet Access Management has roles from Enhetsregisteret for, and `ADOS`, whose units come with their hovedenhet, see [ADOS units](#ados-units). `--help` lists all 46. |
+| `--person-role` | the leader | The person has this role in Enhetsregisteret instead, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 25: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. Without `--unit-type`, organizations of every unit type that has the roles are searched, see [Person roles without a unit type](#person-roles-without-a-unit-type). |
 | `--exact-person-roles` | | The person has exactly the roles in `--person-role`, and no others in the organization. For example, `--person-role kontaktperson --exact-person-roles` gives a kontaktperson who is not also daglig leder or norsk representant. Every role the person holds in Tenor counts, also one that is not a person role in testudo; resigned roles do not. Needs `--person-role`. |
 | `--organization-role` | | Finds organizations that hold the role in another enhet instead, see [Organization roles](#organization-roles). The `roleIn…` columns describe an enhet the role is registered in. |
 | `--subunits` | | Finds underenheter (`BEDR` and `AAFY`) instead, one per hovedenhet. The person is the hovedenhet's, since underenheter have no persons of their own. |
@@ -279,6 +279,29 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 `--unit-type`, `--orgno` and `--organization-role` cannot be combined. `--subunits` and
 `--min-subunits` do not work with `--orgno` or `--organization-role`, and `--count` does not
 work with `--orgno`. `--subunits` does not work with `--unit-type ADOS`.
+
+### Person roles without a unit type
+
+Without `--unit-type`, `--person-role` searches organizations of every unit
+type that has the roles, not only `AS`:
+
+```bash
+testudo find organizations --count 5 --env at23 --person-role kontaktperson --format csv \
+  --columns organizationIdentifier,unitType,personRole,ssn
+```
+
+Tenor cannot search by role, so testudo searches the unit types where its
+[table of person roles](#development) has all the roles, such as `KBO` for
+`bostyrer`, or `AS`, `NUF`, `FLI`, `ESEK` and others for `kontaktperson`. `ADOS`
+is left out, since a person holds the roles in its hovedenhet, not in the
+`ADOS` unit. The table is a sample, so a role that is rare in a unit type can be
+missing there; choose the unit types with `--unit-type` to search them anyway.
+When no unit type has all the roles, testudo says so, and `--unit-type` is
+needed. Tenor picks organizations at random among all the unit types, so the
+large ones, such as `AS`, come up most often.
+
+The same goes for `--subunits` and `--min-subunits`: the hovedenheter have the
+unit types that have the roles. Without `--person-role`, it is `AS`.
 
 ### Organization roles
 
@@ -657,15 +680,17 @@ testudo find organizations --count 10 --env at23 --unit-type PRE --person-role b
 ```
 
 **A person with a given ER role.** For example the styreleder, for tests of
-roles other than daglig leder:
+roles other than daglig leder. Without `--unit-type` the organizations are of
+any unit type that has a styreleder; add `--unit-type AS` for only `AS`:
 
 ```bash
 testudo find organizations --count 10 --env at23 --person-role styreleder --format csv \
-  --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyUuid
+  --columns organizationIdentifier,partyUuid,unitType,personRole,ssn,userId,userPartyUuid
 ```
 
 **One person with several ER roles.** For example a daglig leder who is also
-styreleder, for tests of what a person with both roles can do:
+styreleder, in any unit type that has both, for tests of what a person with
+both roles can do:
 
 ```bash
 testudo find organizations --count 10 --env at23 --person-role daglig-leder,styreleder --format csv \
@@ -982,8 +1007,10 @@ make fmt      # formats the code
 PATH. Install k6 before you run the tests.
 
 `internal/parties/personroles_by_unit_type.go`, the person roles of each unit
-type for the web page, is made from Tenor. Make it again when a unit type or a
-person role is added, which `TestPersonRolesByUnitType` notices. It reads up to
+type, is made from Tenor. `--person-role` without `--unit-type` searches the
+unit types it has the roles for, and the web page offers only those roles for
+the chosen unit types. Make it again when a unit type or a person role is
+added, which `TestPersonRolesByUnitType` notices. It reads up to
 500 organizations of each unit type, with the Maskinporten key in
 `~/.testudo.yaml`:
 
