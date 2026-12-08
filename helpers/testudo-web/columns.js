@@ -66,29 +66,38 @@ export function columnLabel(name, verges = false) {
 
 /**
  * Gives the columns of the table: which of testudo's columns each shows, and
- * its name and icon. Columns for export only are left out. When verges were
- * found, the fødselsnummer and name of the verge are one column, Verge, and
- * those of the ward another, Har verge, written "fødselsnummer, name".
+ * its name and icon. Columns for export only are left out, and identifiers
+ * are marked, to be shown in monospace. When verges were found, the
+ * fødselsnummer and name of the verge are one column, Verge, and those of
+ * the ward another, Har verge, shown as a person: the name, and the
+ * fødselsnummer under it.
  *
  * @param {string} mode persons or organizations.
  * @param {string[]} header testudo's names for the columns, in order.
  * @param {boolean} verges Whether verges were found.
- * @returns {Array<{label: string, icon?: string, columns: number[]}>} The columns, with the indexes of testudo's columns they show.
+ * @returns {Array<{label: string, icon?: string, columns: number[], identifier?: boolean, person?: {fnr?: number, name?: number}}>} The columns, with the indexes of testudo's columns they show.
  */
 export function tableColumns(mode, header, verges) {
     const shown = header.flatMap((name, i) => shownInTable(name) ? [i] : []);
+    const single = (i, label) => ({ label, columns: [i], identifier: /(Identifier|Id|Uuid)$/.test(header[i]) });
     if (!verges) {
-        return shown.map((i) => ({ label: columnLabel(header[i]), columns: [i] }));
+        return shown.map((i) => single(i, columnLabel(header[i])));
     }
     const pairs = [
         { label: "Verge", icon: "shield-check", names: ["personIdentifier", "displayName"] },
         { label: "Har verge", icon: "person", names: ["wardPersonIdentifier", "wardDisplayName"] },
     ];
+    const index = (name) => shown.find((i) => header[i] === name);
     const combined = pairs
-        .map(({ label, icon, names }) => ({ label, icon, columns: shown.filter((i) => names.includes(header[i])) }))
+        .map(({ label, icon, names: [fnr, name] }) => ({
+            label,
+            icon,
+            columns: [index(fnr), index(name)].filter((i) => i !== undefined),
+            person: { fnr: index(fnr), name: index(name) },
+        }))
         .filter((column) => column.columns.length > 0);
     const used = combined.flatMap((column) => column.columns);
-    const rest = shown.filter((i) => !used.includes(i)).map((i) => ({ label: columnLabel(header[i], true), columns: [i] }));
+    const rest = shown.filter((i) => !used.includes(i)).map((i) => single(i, columnLabel(header[i], true)));
     return [...combined, ...rest];
 }
 

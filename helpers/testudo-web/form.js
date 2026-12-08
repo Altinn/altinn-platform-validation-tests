@@ -60,10 +60,13 @@ export function setUpForm(options, onSubmit) {
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
 
-    for (const box of form.querySelectorAll("input[name=verge-relation]")) {
-        box.addEventListener("change", () => chooseVergeRelation(box));
+    for (const radio of form.querySelectorAll("input[name=verge-relation]")) {
+        radio.addEventListener("change", chooseVergeRelation);
     }
     form.addEventListener("input", update);
+    // The environment is in the top bar, outside the form, so its events do
+    // not reach the form.
+    form.elements.env.addEventListener("change", update);
     form.addEventListener("change", update);
     form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -109,21 +112,13 @@ function vergeRelationChosen() {
 }
 
 /**
- * Sets up the form for Er verge, Har verge or neither. They are toggles, at
- * most one on, so a click on the one that is on turns it off. Both find the
- * same pairs of a verge and a ward with --verge, so a role is chosen if none
- * is, and the ward columns are checked. Without verges the ward columns have
- * no values, and testudo leaves out rows with empty columns, so they are
- * unchecked.
- *
- * @param {HTMLInputElement} box The toggle that was clicked.
+ * Sets up the form for Alle personer, Er verge or Har verge. The last two
+ * find the same pairs of a verge and a ward with --verge, so a role is
+ * chosen if none is, and the ward columns are checked. Without verges the
+ * ward columns have no values, and testudo leaves out rows with empty
+ * columns, so they are unchecked.
  */
-function chooseVergeRelation(box) {
-    for (const other of form.querySelectorAll("input[name=verge-relation]")) {
-        if (other !== box) {
-            other.checked = false;
-        }
-    }
+function chooseVergeRelation() {
     const relation = vergeRelationChosen();
     if (relation && vergeSelect.selectedOptions.length === 0) {
         for (const option of vergeSelect.options) {
@@ -171,7 +166,6 @@ function setMode(newMode) {
     mode = newMode;
     for (const link of navLinks) {
         const active = link.dataset.mode === mode;
-        link.classList.toggle("active", active);
         if (active) {
             link.setAttribute("aria-current", "page");
         } else {
@@ -201,7 +195,7 @@ function modeInAddress() {
  */
 export function setBusy(busy) {
     findButton.disabled = busy;
-    findButton.querySelector(".spinner-border").hidden = !busy;
+    findButton.querySelector(".ds-spinner").hidden = !busy;
     findButton.querySelector(".label").textContent = busy ? "Finner…" : "Finn";
 }
 
@@ -237,16 +231,17 @@ function fillColumns(mode, options) {
     const checked = defaultColumnsFor(mode, options.defaultColumns);
     for (const name of options.columns) {
         const id = `${mode}-column-${name}`;
-        const div = document.createElement("div");
-        div.className = "form-check";
+        const field = document.createElement("ds-field");
+        field.className = "ds-field";
         const input = document.createElement("input");
-        Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "form-check-input" });
+        Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "ds-input" });
         input.checked = checked.includes(name);
         const label = document.createElement("label");
         const text = columnLabel(name) === name ? name : `${columnLabel(name)} (${name})`;
-        Object.assign(label, { htmlFor: id, className: "form-check-label", textContent: text });
-        div.append(input, label);
-        container.append(div);
+        Object.assign(label, { htmlFor: id, className: "ds-label", textContent: text });
+        label.dataset.weight = "regular";
+        field.append(input, label);
+        container.append(field);
     }
 }
 

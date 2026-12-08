@@ -18,8 +18,8 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
-Under Personer, the toggles Er verge, for persons who are a verge, and Har
-verge, for persons who have one, can be on one at a time, or neither. Both
+Under Personer, Verge chooses Alle personer, Er verge, for persons who are a
+verge, or Har verge, for persons who have one. The last two
 find pairs of a verge and a ward (vergehaver) with
 [--verge](../testudo/README.md#verges), which needs a verge role, so
 `skatteetaten-skatt` is chosen if no role is. The table shows the pair as two
@@ -57,14 +57,18 @@ environment, for example `?orgno=310343013&env=tt02#organizations`, so a link
 opens the same roles. A link to `#roles`, from when the roles had a tab of
 their own, opens Virksomheter.
 
-It is plain HTML, JavaScript and CSS, with Bootstrap from a CDN, and has no
+It is plain HTML, JavaScript and CSS, with
+[Designsystemet](https://designsystemet.no) and its Altinn theme from a CDN
+(`@digdir/designsystemet-css`, `@digdir/designsystemet-theme` and
+`@digdir/designsystemet-web`, the framework-independent web components, not
+React), and has no
 build step: the files in this folder are what the browser gets. It is
 independent of testudo, and can be served by any static web server.
 
 | File | Contents |
 | --- | --- |
 | `index.html` | The page. |
-| `style.css` | What Bootstrap does not do. |
+| `style.css` | What Designsystemet does not do: the type scale, the top bar with the turtle, and testudo's own colours. |
 | `app.js` | Starts the page, and runs a search with the other modules. |
 | `api.js` | Talks to testudo serve: reads its address from `config.json`, and calls `GET /options` and the find endpoints. |
 | `form.js` | The form: fills it with the choices, shows the fields that apply, and turns it into query parameters. |

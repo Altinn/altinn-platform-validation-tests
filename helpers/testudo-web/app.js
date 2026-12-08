@@ -96,7 +96,7 @@ async function find() {
         const body = await response.text();
         const seconds = ((performance.now() - started) / 1000).toFixed(1);
         if (response.ok) {
-            showResult(search, body, seconds);
+            showResult(search, body);
         } else {
             const level = response.status === 404 ? "warning" : "danger";
             showError(errorMessage(body), level, `${response.status} etter ${seconds} s`);

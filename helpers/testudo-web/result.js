@@ -56,9 +56,8 @@ export function showSearching(message = "Søker i Tenor og slår opp treffene i 
  *
  * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string} body The response, CSV or JSON as the format parameter says.
- * @param {string} seconds How long the search took.
  */
-export function showResult(search, body, seconds) {
+export function showResult(search, body) {
     const isJSON = search.params.get("format") === "json";
     result = {
         body,
@@ -69,23 +68,21 @@ export function showResult(search, body, seconds) {
     copyButton.disabled = downloadButton.disabled = false;
 
     const count = isJSON ? showJSON(body) : showTable(search, parseCSV(body));
+    // Just the number, large, and what was found, as in "5 verger".
     const names = foundNames[search.vergeRelation || search.mode];
-    statusText.textContent = `${count} ${names[count === 1 ? 0 : 1]} på ${seconds} s`;
-    const asked = search.params.get("count");
-    if (asked && count < Number(asked)) {
-        statusText.textContent += ` (ba om ${asked}; rader med en tom kolonne er utelatt)`;
-    }
+    const number = Object.assign(document.createElement("span"), { className: "count", textContent: String(count) });
+    statusText.replaceChildren(number, ` ${names[count === 1 ? 0 : 1]}`);
 }
 
 /**
  * Shows an error above the result.
  *
  * @param {string} message The message.
- * @param {string} level A Bootstrap alert level, warning or danger.
+ * @param {string} level danger, or warning for something that is not an error, e.g. nothing found.
  * @param {string} [status] The new status line, if it should change.
  */
 export function showError(message, level, status) {
-    errorBox.className = `alert alert-${level} m-3`;
+    errorBox.dataset.color = level;
     errorBox.textContent = message;
     errorBox.hidden = false;
     if (status !== undefined) {
@@ -159,7 +156,16 @@ function showTable(search, rows) {
             tr.insertCell().append(toggle);
         }
         for (const column of columns) {
-            tr.insertCell().textContent = column.columns.map((i) => values[i]).filter(Boolean).join(", ");
+            const cell = tr.insertCell();
+            if (column.person) {
+                cell.append(
+                    Object.assign(document.createElement("span"), { className: "person-name", textContent: values[column.person.name] ?? "" }),
+                    Object.assign(document.createElement("span"), { className: "person-fnr", textContent: values[column.person.fnr] ?? "" }),
+                );
+            } else {
+                cell.textContent = values[column.columns[0]];
+                cell.classList.toggle("mono", Boolean(column.identifier));
+            }
         }
     }
     table.hidden = false;
@@ -179,7 +185,7 @@ function showTable(search, rows) {
  */
 function rowToggle(tr, width, label, fill) {
     const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "btn btn-link btn-sm p-0 row-toggle", textContent: "▸" });
+    Object.assign(button, { type: "button", className: "row-toggle", textContent: "▸" });
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-label", label);
     let detailsRow = null;
@@ -190,6 +196,7 @@ function rowToggle(tr, width, label, fill) {
         const open = button.getAttribute("aria-expanded") !== "true";
         button.setAttribute("aria-expanded", String(open));
         button.textContent = open ? "▾" : "▸";
+        tr.classList.toggle("open", open);
         if (detailsRow) {
             detailsRow.hidden = !open;
             return;
@@ -223,12 +230,12 @@ function guardianshipView(pair, env) {
     const links = guardianshipLinks(env, pair.wardPartyUuid);
     if (!links) {
         return Object.assign(document.createElement("span"), {
-            className: "text-body-secondary",
+            className: "subtle",
             textContent: `Har ikke lenker til Altinn for ${env}.`,
         });
     }
     const row = document.createElement("div");
-    row.className = "row row-cols-1 row-cols-md-2 g-3";
+    row.className = "card-pair";
     row.append(
         guardianshipCard("Verge", "shield-check", pair.personIdentifier, pair.displayName, "Gå til vergemål i Altinn", links.verge),
         guardianshipCard("Har verge", "person", pair.wardPersonIdentifier, pair.wardDisplayName, "Gå til vergemål-fullmaktsoversikt", links.ward),
@@ -246,32 +253,27 @@ function guardianshipView(pair, env) {
  * @param {string} name The person's name.
  * @param {string} text The text of the link.
  * @param {string} href The link.
- * @returns {HTMLElement} The card, in a column.
+ * @returns {HTMLElement} The card.
  */
 function guardianshipCard(title, iconName, personIdentifier, name, text, href) {
-    const heading = document.createElement("div");
-    heading.className = "small text-body-secondary text-uppercase";
+    const heading = document.createElement("p");
+    heading.className = "overline";
     heading.append(icon(iconName), ` ${title}`);
-    const who = document.createElement("div");
-    who.className = "mt-1";
-    const fnr = Object.assign(document.createElement("span"), { className: "font-monospace", textContent: personIdentifier ?? "" });
-    who.append(fnr, ", ", name ?? "");
+    const who = Object.assign(document.createElement("p"), { className: "who", textContent: name ?? "" });
+    const fnr = document.createElement("p");
+    fnr.className = "small";
+    fnr.append(Object.assign(document.createElement("span"), { className: "mono", textContent: personIdentifier ?? "" }));
     if (personIdentifier) {
-        who.append(copyValueButton(personIdentifier, `fødselsnummeret til ${name ?? personIdentifier}`));
+        fnr.append(copyValueButton(personIdentifier, `fødselsnummeret til ${name ?? personIdentifier}`));
     }
-    const link = Object.assign(document.createElement("a"), { className: "btn btn-outline-primary btn-sm mt-2", href, target: "_blank", rel: "noopener noreferrer", textContent: `${text} →` });
-    const hint = Object.assign(document.createElement("div"), { className: "form-text", textContent: "Logg inn med dette fødselsnummeret." });
+    const link = Object.assign(document.createElement("a"), { className: "ds-link", href, target: "_blank", rel: "noopener noreferrer", textContent: `${text} ↗` });
+    const hint = Object.assign(document.createElement("p"), { className: "hint", textContent: "Logg inn med dette fødselsnummeret." });
 
-    const body = document.createElement("div");
-    body.className = "card-body";
-    body.append(heading, who, link, hint);
     const card = document.createElement("section");
-    card.className = "card h-100";
-    card.append(body);
-    const column = document.createElement("div");
-    column.className = "col";
-    column.append(card);
-    return column;
+    card.className = "ds-card";
+    card.dataset.color = "neutral";
+    card.append(heading, who, fnr, link, hint);
+    return card;
 }
 
 /**
@@ -288,7 +290,7 @@ async function showRoles(cell, organizationNumber, env) {
     } catch (err) {
         cell.replaceChildren();
         cell.append(Object.assign(document.createElement("span"), {
-            className: "text-danger",
+            className: "error-text",
             textContent: `Kunne ikke finne rollene: ${err.message}`,
         }));
     }
