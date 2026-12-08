@@ -59,6 +59,7 @@ export function setUpForm(options, onSubmit) {
     fillSelect("verge", options.persons.vergeRoles, []);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
+    chooseVergeRelation();
 
     for (const radio of form.querySelectorAll("input[name=verge-relation]")) {
         radio.addEventListener("change", chooseVergeRelation);
@@ -112,8 +113,8 @@ function vergeRelationChosen() {
 }
 
 /**
- * Sets up the form for Alle personer, Er verge or Har verge. The last two
- * find the same pairs of a verge and a ward with --verge, so a role is
+ * Sets up the form for Er verge or Har verge, one of which is always chosen.
+ * Both find the same pairs of a verge and a ward with --verge, so a role is
  * chosen if none is, and the ward columns are checked. Without verges the
  * ward columns have no values, and testudo leaves out rows with empty
  * columns, so they are unchecked.
