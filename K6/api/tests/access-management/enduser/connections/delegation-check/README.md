@@ -90,8 +90,11 @@ not the reasons.
 
 `bestyrende-reder-checks-access-packages-by-id.js` filters on the ids of `familievern` and
 `samle-behandle-avlopsvann`. It checks that only those two are returned, that the bestyrende
-reder role is among the reasons for `samle-behandle-avlopsvann`, and that it is not among the
-reasons for `familievern`. Like the Bruno test, it checks the roles in the reasons, not the
+reder role is among the `Direct-RolePackage` reasons for `samle-behandle-avlopsvann`, and that
+it is not among them for `familievern`. The bestyrende reder is hovedadministrator, so the role
+is also a `Direct-RolePackage-HovedAdmin` reason for `familievern`: a hovedadministrator can
+delegate every package the party holds to themselves. The AM team confirmed that this is
+intended, and the check ignores those reasons. Like the Bruno test, it checks the roles in the reasons, not the
 results: in Tenor every bestyrende reder is also a deltaker in the partsrederi, and that role
 gives both packages. The Bruno test also checks that `deltaker-fullt-ansvar` gives both
 packages, since its fixture's bestyrende reder is a deltaker with full liability. That is left

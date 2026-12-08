@@ -5,10 +5,6 @@ import { ConnectionsClient } from "../../../../../clients/access-management/endu
 import { withRetries } from "../../../common/retry.js";
 
 /**
- * @typedef {import("../../../../../clients/access-management/enduser/connections/connections.types.js").ResourceCheckDto} ResourceCheckDto
- */
-
-/**
  * Checks resource delegation.
  *
  * @param {ConnectionsClient} connectionsClient Client for the Connections API.

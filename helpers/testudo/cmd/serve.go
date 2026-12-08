@@ -148,17 +148,22 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 }
 
 // findPersons is GET /find/persons. The query parameters are the flags of
-// testudo find persons: count, kql, name, json, env, format and columns.
+// testudo find persons: count, kql, dead, name, json, env, format and columns.
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "kql", "dead", "name", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
 
 	count, err := intParameter(query, "count", 1)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	dead, err := boolParameter(query, "dead")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -184,6 +189,7 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	opts := &personsOptions{
 		count:      count,
 		kql:        query.Get("kql"),
+		dead:       dead,
 		name:       name,
 		jsonOutput: jsonOutput,
 		env:        cmp.Or(query.Get("env"), defaultEnv),
@@ -193,8 +199,8 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	if opts.count < 1 {
-		writeError(w, fmt.Errorf("%w: count must be at least 1", errs.Invalid))
+	if err := opts.validate(); err != nil {
+		writeError(w, err)
 		return
 	}
 	if err := validateOutput(opts.output, opts.jsonOutput, personColumns, defaultPersonColumns); err != nil {
