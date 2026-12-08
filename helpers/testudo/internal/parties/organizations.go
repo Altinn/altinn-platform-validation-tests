@@ -142,8 +142,8 @@ func ValidOrganizationNumber(s string) bool {
 // Everything about them is from Register. Only Kildedata, and who the person
 // is, is from Tenor.
 type Organization struct {
-	// Role is the tilrettelegger role when the organization was fetched with
-	// a role.
+	// Role is the role the organization holds for Client when it was fetched
+	// with a role.
 	Role string `json:"role,omitempty"`
 	// Kildedata is the whole brreg document from Tenor.
 	Kildedata json.RawMessage `json:"kildedata,omitempty"`
@@ -164,7 +164,7 @@ type Organization struct {
 	Hovedenhet *register.Party `json:"hovedenhet,omitempty"`
 	// Client is the client in Register the organization was found through
 	// when it was fetched with a role: an organization that has it as
-	// tilrettelegger, e.g. as regnskapsfører.
+	// the role, e.g. as regnskapsfører.
 	Client *register.Party `json:"client,omitempty"`
 	// ClientPersonRole is the role ClientPerson has in the client, e.g.
 	// daglig-leder.
@@ -187,7 +187,7 @@ type organizationCandidate struct {
 	// organization is an underenhet.
 	hovedenhet string
 	role       string
-	// client is the organization number of the client a tilrettelegger was
+	// client is the organization number of the client the organization was
 	// found through, when it was fetched with a role, and clientPerson the
 	// fødselsnummer of the client's leader, with clientPersonRole.
 	client           string
@@ -215,8 +215,8 @@ type OrganizationQuery struct {
 	MinSubunits int
 	// OrganizationNumbers are the organizations to fetch.
 	OrganizationNumbers []string
-	// Role is the name of a role in Roles. Then tilretteleggere with that
-	// role are fetched.
+	// Role is the name of a role in Roles. Then organizations that hold the
+	// role for a client are fetched.
 	Role string
 	// PersonRoles are names of roles in PersonRoles. Then only organizations
 	// where one person has all of them are fetched, and Person is that
@@ -230,7 +230,7 @@ type OrganizationQuery struct {
 // the roles in q.PersonRoles, or with a leader, where both the organization
 // and the person exist in Register for q.Env. For underenheter the person is
 // from the hovedenhet, which must also exist in Register, as must the client a
-// tilrettelegger was found through. Others are replaced with new
+// role holder was found through. Others are replaced with new
 // ones from Tenor, in up to maxRegisterRounds rounds, and how many were
 // replaced is written to log. All the parties in a round are looked up in the
 // same call.
@@ -339,7 +339,7 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 }
 
 // fetchForQuery fetches count organizations from Tenor according to q: given
-// organizations, tilretteleggere with the role, or organizations with the
+// organizations, holders of the role, or organizations with the
 // unit types. Only organizations with a person who has all the personRoles,
 // or with a leader when there are none, are kept. Nothing has been looked up
 // in Register yet.

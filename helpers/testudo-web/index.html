@@ -45,6 +45,12 @@
                             <div class="form-text">Empty finds persons who are bosatt and 18 or older.</div>
                         </div>
                         <div class="mb-3">
+                            <label for="verge" class="form-label">Verge role <span class="text-body-secondary">(optional)</span></label>
+                            <select id="verge" name="verge" class="form-select" multiple size="5"></select>
+                            <div class="form-text">Finds verges with the roles for a ward instead, with the ward in the ward columns.
+                                Several give a verge with all of them for the same ward. KQL is not used then.</div>
+                        </div>
+                        <div class="mb-3">
                             <span class="form-label d-block">Columns</span>
                             <div class="columns" data-columns="persons"></div>
                         </div>
@@ -59,7 +65,7 @@
                                 <input type="radio" class="btn-check" name="by" id="by-orgno" value="orgno">
                                 <label class="btn btn-outline-secondary" for="by-orgno">Org. numbers</label>
                                 <input type="radio" class="btn-check" name="by" id="by-role" value="role">
-                                <label class="btn btn-outline-secondary" for="by-role">Tilrettelegger</label>
+                                <label class="btn btn-outline-secondary" for="by-role">Role for clients</label>
                             </div>
                         </div>
 
@@ -93,8 +99,10 @@
 
                         <fieldset data-by="role" disabled hidden>
                             <div class="mb-3">
-                                <label for="role" class="form-label">Tilrettelegger for at least one client</label>
+                                <label for="role" class="form-label">Role the organization has for at least one client</label>
                                 <select id="role" name="role" class="form-select"></select>
+                                <div class="form-text">Revisor, regnskapsfører and forretningsfører, and the other roles organizations
+                                    have in Enhetsregisteret. The client columns describe a client it was found through.</div>
                             </div>
                         </fieldset>
 

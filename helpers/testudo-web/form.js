@@ -15,6 +15,7 @@ const jsonBox = document.getElementById("json");
 const command = document.getElementById("command");
 const unitTypeSelect = document.getElementById("unit-type");
 const personRoleSelect = document.getElementById("person-role");
+const vergeSelect = document.getElementById("verge");
 
 // From GET /options: all the person roles, the ones organizations of each
 // unit type have, and the unit type searched for when none is chosen.
@@ -44,6 +45,7 @@ export function setUpForm(options, onSubmit) {
     fillSelect("unit-type", unitTypes, [defaultUnitType], unitTypeNames);
     fillSelect("person-role", personRoles, []);
     fillSelect("role", options.organizations.roles, []);
+    fillSelect("verge", options.persons.vergeRoles, []);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
 
@@ -207,6 +209,8 @@ function update() {
     // --orgno fetches one of each, and --count cannot be used with it.
     document.getElementById("organizations-count").disabled = by === "orgno";
     listPersonRoles(by);
+    // --verge cannot be used with --kql.
+    form.elements.kql.disabled = vergeSelect.selectedOptions.length > 0;
 
     for (const input of form.querySelectorAll("input[name=column]")) {
         input.disabled = jsonBox.checked;
@@ -220,7 +224,7 @@ function update() {
 /**
  * Lists only the person roles that organizations of the chosen unit types
  * have, so the form does not offer a role that will never be found. With
- * organization numbers or a tilrettelegger role the unit types are not
+ * organization numbers or a role for clients the unit types are not
  * known, so all roles are listed. A chosen role that is no longer listed is
  * dropped, since it would still be sent.
  *

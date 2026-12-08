@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
@@ -81,6 +82,24 @@ func TestServeFindPersons(t *testing.T) {
 	}
 }
 
+func TestServeFindVerges(t *testing.T) {
+	s := testServer(tenortest.VergeClient(t), registertest.Echo(t))
+
+	// One role, or two, comma-separated or as repeated parameters. Verge1 has
+	// both for Ward1.
+	for _, target := range []string{
+		"/find/persons?env=at23&count=1&verge=nav-pensjon&columns=personIdentifier,wardPersonIdentifier,vergeRoles",
+		"/find/persons?env=at23&count=1&verge=nav-pensjon,nav-arbeid&columns=personIdentifier,wardPersonIdentifier,vergeRoles",
+		"/find/persons?env=at23&count=1&verge=nav-pensjon&verge=nav-arbeid&columns=personIdentifier,wardPersonIdentifier,vergeRoles",
+	} {
+		rec := get(s, target)
+		want := "personIdentifier,wardPersonIdentifier,vergeRoles\n" + tenortest.Verge1 + "," + tenortest.Ward1 + ","
+		if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), want) {
+			t.Errorf("%s: status = %d, body = %q", target, rec.Code, rec.Body)
+		}
+	}
+}
+
 func TestServeFindPersonsErrors(t *testing.T) {
 	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write(tenortest.FregResponse(t, 2, 1, 1, 3))
@@ -99,6 +118,8 @@ func TestServeFindPersonsErrors(t *testing.T) {
 		{"/find/persons?env=at23&name=maybe", http.StatusBadRequest, "name must be true or false"},
 		{"/find/persons?env=at23&dead=maybe", http.StatusBadRequest, "dead must be true or false"},
 		{"/find/persons?env=at23&dead&kql=x:y", http.StatusBadRequest, "--dead and --kql cannot be used together"},
+		{"/find/persons?env=at23&verge=nav-pensjon&kql=x:y", http.StatusBadRequest, "--verge cannot be used with --dead or --kql"},
+		{"/find/persons?env=at23&verge=nav", http.StatusBadRequest, `unknown --verge role "nav"`},
 		{"/find/persons?env=at23&format=json&columns=displayName", http.StatusBadRequest, "--columns only works with --format csv"},
 		{"/find/persons?env=at23&columns=age", http.StatusBadRequest, `unknown column "age"`},
 		{"/find/persons?env=at23&format=xml", http.StatusBadRequest, `unknown --format "xml"`},
@@ -356,7 +377,8 @@ func TestServeOptions(t *testing.T) {
 		t.Errorf("defaultEnv %q is not in environments %v", options.DefaultEnv, options.Environments)
 	}
 	if !slices.Equal(options.Persons.Columns, columnNames(personColumns)) ||
-		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) {
+		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) ||
+		len(options.Persons.VergeRoles) != len(parties.VergeRoles) || !slices.Contains(options.Persons.VergeRoles, "nav-pensjon") {
 		t.Errorf("persons = %+v", options.Persons)
 	}
 	org := options.Organizations
@@ -366,7 +388,8 @@ func TestServeOptions(t *testing.T) {
 		org.DefaultUnitType != "AS" ||
 		!slices.Contains(org.PersonRoles, "styreleder") ||
 		!slices.Contains(org.PersonRolesByUnitType["ENK"], "innehaver") ||
-		!slices.Equal(org.Roles, []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) {
+		!slices.Equal(org.Roles[:3], []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) ||
+		!slices.Contains(org.Roles, "konkursdebitor") {
 		t.Errorf("organizations = %+v", org)
 	}
 	if !slices.Equal(options.Roles.Columns, columnNames(roleColumns)) ||

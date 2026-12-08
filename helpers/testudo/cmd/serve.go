@@ -156,7 +156,7 @@ func validateOrigin(origin string) error {
 type formOptions struct {
 	Environments  []string            `json:"environments"`
 	DefaultEnv    string              `json:"defaultEnv"`
-	Persons       commandOptions      `json:"persons"`
+	Persons       personOptions       `json:"persons"`
 	Organizations organizationOptions `json:"organizations"`
 	Roles         commandOptions      `json:"roles"`
 }
@@ -165,6 +165,12 @@ type formOptions struct {
 type commandOptions struct {
 	Columns        []string `json:"columns"`
 	DefaultColumns []string `json:"defaultColumns"`
+}
+
+// personOptions are the choices for testudo find persons.
+type personOptions struct {
+	commandOptions
+	VergeRoles []string `json:"vergeRoles"`
 }
 
 // organizationOptions are the choices for testudo find organizations.
@@ -191,14 +197,21 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 	for i, role := range parties.Roles {
 		roles[i] = role.Name
 	}
+	vergeRoles := make([]string, len(parties.VergeRoles))
+	for i, role := range parties.VergeRoles {
+		vergeRoles[i] = role.Name
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(formOptions{
 		Environments: config.Environments,
 		DefaultEnv:   defaultEnv,
-		Persons: commandOptions{
-			Columns:        columnNames(personColumns),
-			DefaultColumns: defaultPersonColumns,
+		Persons: personOptions{
+			commandOptions: commandOptions{
+				Columns:        columnNames(personColumns),
+				DefaultColumns: defaultPersonColumns,
+			},
+			VergeRoles: vergeRoles,
 		},
 		Organizations: organizationOptions{
 			commandOptions: commandOptions{
@@ -273,12 +286,13 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 }
 
 // findPersons is GET /find/persons. The query parameters are the flags of
-// testudo find persons: count, kql, dead, name, json, env, format and columns.
+// testudo find persons: count, kql, dead, verge, name, json, env, format and
+// columns.
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "dead", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "kql", "dead", "verge", "name", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -315,6 +329,7 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 		count:      count,
 		kql:        query.Get("kql"),
 		dead:       dead,
+		verge:      listParameter(query, "verge"),
 		name:       name,
 		jsonOutput: jsonOutput,
 		env:        cmp.Or(query.Get("env"), defaultEnv),

@@ -29,7 +29,7 @@ type organizationsOptions struct {
 	minSubunits int
 	// organizationNumbers are specific organizations to fetch.
 	organizationNumbers []string
-	// role is revisor, regnskapsfoerer or forretningsfoerer.
+	// role is a role the organizations hold for a client, e.g. revisor.
 	role string
 	// personRoles are the roles one person has in the organization, e.g.
 	// styreleder, or daglig-leder and styreleder. Empty means the leader.
@@ -41,14 +41,14 @@ type organizationsOptions struct {
 var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName", "partyId", "partyUuid"}
 
 // organizationColumns are the columns an organization can be printed with in
-// CSV. All values are from Register, except type, which is the tilrettelegger
-// role, and personRole. The organization's own columns have the field names in
+// CSV. All values are from Register, except type, which is the role from
+// --role, and personRole. The organization's own columns have the field names in
 // Register (Party). ssn, userId, userPartyId, userPartyUuid and lastName are
 // the person with personRole: the leader, or the person with all the roles in
 // --person-role, whose names personRole has, comma-separated. The
 // hovedenhet columns are the hovedenhet of an underenhet (the role hovedenhet
 // in Register, overordnetEnhet in Enhetsregisteret), and empty for other
-// organizations. The client columns are the client a tilrettelegger was found
+// organizations. The client columns are the client an organization was found
 // through with --role, and empty without it. clientPersonRole, clientSsn,
 // clientUserId, clientUserPartyId and clientUserPartyUuid are the client's
 // leader.
@@ -91,8 +91,8 @@ func hovedenhet(o parties.Organization) register.Party {
 	return *o.Hovedenhet
 }
 
-// clientOf is the client a tilrettelegger was found through, or an empty party
-// when o was not fetched with --role.
+// clientOf is the client an organization was found through with --role, or an
+// empty party when o was not fetched with --role.
 func clientOf(o parties.Organization) register.Party {
 	if o.Client == nil {
 		return register.Party{}
@@ -100,7 +100,7 @@ func clientOf(o parties.Organization) register.Party {
 	return *o.Client
 }
 
-// clientPersonOf is the leader of the client a tilrettelegger was found
+// clientPersonOf is the leader of the client an organization was found
 // through, or an empty party when there is none.
 func clientPersonOf(o parties.Organization) register.Party {
 	if o.ClientPerson == nil {
@@ -205,9 +205,13 @@ styreleder or styremedlem. Some unit types have no leader, e.g. VPFO, so use
 organizations without such a person are left out.
 
 Without flags, AS organizations are fetched. Choose other unit types with
---unit-type, specific organizations with --orgno, or tilretteleggere (revisor,
-regnskapsfoerer or forretningsfoerer) with --role. A tilrettelegger is found
-through one of its clients, and the client columns describe that client.
+--unit-type, specific organizations with --orgno, or organizations that hold a
+role for another organization with --role: the tilretteleggere (revisor,
+regnskapsfoerer and forretningsfoerer), and the other roles in
+Enhetsregisteret that organizations hold, such as eierkommune, konkursdebitor
+or revisoradressat. Such an organization is found through one of its clients,
+and the client columns describe that client. A holder that is an underenhet
+has the person of its hovedenhet, as with --orgno.
 
 With --subunits, underenheter (BEDR and AAFY) of organizations with the unit
 types in --unit-type are fetched instead of the organizations themselves, one
@@ -231,7 +235,8 @@ underenheter, or with --subunits, the hovedenheter.`,
   testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --orgno 313490114 --format csv
-  testudo find organizations --role regnskapsfoerer --count 5 --format csv`,
+  testudo find organizations --role regnskapsfoerer --count 5 --format csv
+  testudo find organizations --role konkursdebitor --count 5 --format csv --columns organizationIdentifier,clientOrganizationIdentifier`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := opts.validate(cmd.Flags().Changed("count")); err != nil {
 				return err
@@ -278,7 +283,7 @@ underenheter, or with --subunits, the hovedenheter.`,
 	)
 	cmd.Flags().StringVar(
 		&opts.role, "role", "",
-		"Fetch tilretteleggere: "+parties.RoleNames(),
+		"Fetch organizations that hold the role for a client: "+parties.RoleNames(),
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.personRoles, "person-role", nil,
@@ -340,7 +345,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the clients (%s)\n", count, role.Name, person, tenor.Exists(role.Field))
+		fmt.Fprintf(log, "Fetching %d %s organizations with %s from Tenor via the clients (%s)\n", count, role.Name, person, role.ClientKQL())
 	case opts.subunits:
 		fmt.Fprintf(log, "Fetching %d underenheter from Tenor, one per hovedenhet, with %s and KQL: %s\n", count, person, q.KQL())
 	default:
@@ -379,7 +384,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 }
 
 // writeOrganizationsText writes the organization number, name and the person
-// per line, with the tilrettelegger role and the hovedenhet when they are set.
+// per line, with the role from --role and the hovedenhet when they are set.
 func writeOrganizationsText(out io.Writer, organizations []parties.Organization) {
 	for _, o := range organizations {
 		fields := []string{o.OrganizationIdentifier, o.DisplayName, o.Person.PersonIdentifier}

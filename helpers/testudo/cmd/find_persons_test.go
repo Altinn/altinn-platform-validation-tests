@@ -197,6 +197,12 @@ func TestValidatePersonsOptions(t *testing.T) {
 		{"kql", personsOptions{count: 1, kql: "x:y"}, ""},
 		{"count 0", personsOptions{}, "--count must be at least 1"},
 		{"dead and kql", personsOptions{count: 1, dead: true, kql: "x:y"}, "--dead and --kql cannot be used together"},
+		{"verge", personsOptions{count: 1, verge: []string{"nav-pensjon", "skatteetaten-skatt"}}, ""},
+		{"verge and dead", personsOptions{count: 1, verge: []string{"nav-pensjon"}, dead: true}, "--verge cannot be used with --dead or --kql"},
+		{"verge and kql", personsOptions{count: 1, verge: []string{"nav-pensjon"}, kql: "x:y"}, "--verge cannot be used with --dead or --kql"},
+		{"unknown verge role", personsOptions{count: 1, verge: []string{"nav"}}, "unknown --verge role \"nav\""},
+		{"empty verge role", personsOptions{count: 1, verge: []string{"nav-pensjon", ""}}, "--verge has an empty role"},
+		{"verge role twice", personsOptions{count: 1, verge: []string{"nav-pensjon", "nav-pensjon"}}, "--verge has \"nav-pensjon\" more than once"},
 	} {
 		err := tt.opts.validate()
 		if tt.wantErr == "" {
@@ -208,5 +214,81 @@ func TestValidatePersonsOptions(t *testing.T) {
 		if !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), tt.wantErr) {
 			t.Errorf("%s: err = %v", tt.name, err)
 		}
+	}
+}
+
+func TestRunPersonsVerge(t *testing.T) {
+	c := tenortest.VergeClient(t)
+	ward1, ward5 := tenortest.Ward1, tenortest.Ward5
+	verge1, verge5 := tenortest.Verge1, tenortest.Verge5
+
+	// Text: the verge, then the ward.
+	var out, log bytes.Buffer
+	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 2, verge: []string{"nav-pensjon"}, env: "at23"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := verge1 + "\t" + ward1 + "\n" + verge5 + "\t" + ward5 + "\n"; out.String() != want {
+		t.Errorf("text = %q", out.String())
+	}
+	if !strings.Contains(log.String(), `Fetching 2 verge(s) with nav-pensjon from Tenor through the wards, with KQL: (vergeTjenestevirksomhet:"nav") AND (vergeTjenesteoppgave:"pensjon")`) {
+		t.Errorf("log = %q", log.String())
+	}
+
+	// With --name, the names after each.
+	out.Reset()
+	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, verge: []string{"nav-pensjon"}, name: true}); err != nil {
+		t.Fatal(err)
+	}
+	if want := verge1 + "\tPERSON " + verge1 + "\t" + ward1 + "\tPERSON " + ward1 + "\n"; out.String() != want {
+		t.Errorf("text with names = %q", out.String())
+	}
+
+	// CSV with the ward columns.
+	out.Reset()
+	opts := &personsOptions{count: 1, verge: []string{"nav-pensjon"}, output: outputOptions{format: formatCSV,
+		columns: "personIdentifier,wardPersonIdentifier,wardDisplayName,wardUserId,wardPartyId,wardPartyUuid,vergemaalType,vergeRoles"}}
+	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	// Echo numbers the parties in the order they are asked for: the verge,
+	// then the ward.
+	want := "personIdentifier,wardPersonIdentifier,wardDisplayName,wardUserId,wardPartyId,wardPartyUuid,vergemaalType,vergeRoles\n" +
+		verge1 + "," + ward1 + ",PERSON " + ward1 + ",2001,1001,p-" + ward1 + ",voksen,nav-pensjon\n"
+	if out.String() != want {
+		t.Errorf("csv = %q", out.String())
+	}
+
+	// JSON: the ward under ward, with its kildedata and party.
+	out.Reset()
+	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, verge: []string{"nav-pensjon"}, jsonOutput: true}); err != nil {
+		t.Fatal(err)
+	}
+	var persons []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &persons); err != nil {
+		t.Fatal(err)
+	}
+	ward, _ := persons[0]["ward"].(map[string]any)
+	if len(persons) != 1 || persons[0]["personIdentifier"] != verge1 || ward["personIdentifier"] != ward1 ||
+		ward["kildedata"] == nil || ward["vergemaalType"] != "voksen" || ward["partyUuid"] != "p-"+ward1 {
+		t.Errorf("json = %s", out.String())
+	}
+
+	// Ward columns without --verge are empty, so the rows are skipped.
+	out.Reset()
+	log.Reset()
+	fregOnly := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write(tenortest.FregResponse(t, 1, 1, 1, 2))
+	})
+	opts = &personsOptions{count: 1, output: outputOptions{format: formatCSV, columns: "personIdentifier,wardPersonIdentifier"}}
+	if err := runPersons(context.Background(), fregOnly, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "personIdentifier,wardPersonIdentifier\n" || !strings.Contains(log.String(), "ward columns without --verge") {
+		t.Errorf("csv = %q, log = %q", out.String(), log.String())
+	}
+
+	err := runPersons(context.Background(), c, registertest.Empty(t), &out, &log, &personsOptions{count: 1, verge: []string{"nav-pensjon"}, env: "at23"})
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "no verges with nav-pensjon who exist in Register for at23") {
+		t.Errorf("err = %v", err)
 	}
 }

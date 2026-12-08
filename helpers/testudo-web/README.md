@@ -7,6 +7,11 @@ command that does the same. The navbar chooses what to find, and the address
 says which, for example `#organizations`, so Back works and a mode can be
 bookmarked.
 
+Under Persons, a verge role finds verges with the ward instead, as
+[--verge](../testudo/README.md#verges) does. Under Organizations, Role for
+clients finds revisorer, regnskapsførere and the other organizations that have
+a [role for clients](../testudo/README.md#roles-for-clients).
+
 Under Roles, each organization is a card with its unit type, place, næring,
 when it was founded and its party in Register, followed by a card per role
 group with who holds each role: fødselsnummer or organization number, date of

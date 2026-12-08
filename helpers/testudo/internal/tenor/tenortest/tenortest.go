@@ -379,3 +379,69 @@ func AuditorClient(t *testing.T) *tenor.Client {
 		}
 	})
 }
+
+// The persons in VergeClient.
+const (
+	Ward1  = "70000000001" // Verge1 has nav-pensjon for the ward.
+	Ward2  = "70000000002" // Verge1 again, so the ward is skipped.
+	Ward3  = "70000000003" // The verge has no fødselsnummer.
+	Ward4  = "70000000004" // The vergemål has ended.
+	Ward5  = "70000000005" // Verge5 has nav-pensjon, another verge nav-arbeid.
+	Verge1 = "80000000001" // In freg.
+	Verge5 = "80000000005" // Not in freg.
+)
+
+// VergeClient is a fake Tenor with five wards in freg, the persons under
+// guardianship, in this order: Ward1 to Ward5. Only Verge1 is in freg. It
+// answers searches with vergeTjenestevirksomhet with the wards, and searches
+// by fødselsnummer (identifikator:(a or b)) with the verges in freg.
+func VergeClient(t *testing.T) *tenor.Client {
+	t.Helper()
+	pair := func(virksomhet, oppgave string) map[string]string {
+		return map[string]string{"vergeTjenestevirksomhet": virksomhet, "vergeTjenesteoppgave": oppgave}
+	}
+	vergemaal := func(verge string, current bool, pairs ...map[string]string) map[string]any {
+		v := map[string]any{"tjenesteomraade": pairs}
+		if verge != "" {
+			v["foedselsEllerDNummer"] = verge
+		} else {
+			v["navnFoedselsdato"] = map[string]string{"foedselsdato": "1960-01-01"}
+		}
+		return map[string]any{"verge": v, "erGjeldende": current, "vergemaaltype": "voksen"}
+	}
+	doc := func(id string, vergemaal ...map[string]any) map[string]any {
+		source := map[string]any{"navn": []map[string]any{{"fornavn": "PERSON", "etternavn": id, "erGjeldende": true}}}
+		if vergemaal != nil {
+			source["vergemaalEllerFremtidsfullmakt"] = vergemaal
+		}
+		b, _ := json.Marshal(source)
+		return map[string]any{"tenorMetadata": map[string]any{"id": id, "kildedata": string(b)}}
+	}
+	pensjon, arbeid := pair("nav", "pensjon"), pair("nav", "arbeid")
+	wards := []map[string]any{
+		doc(Ward1, vergemaal(Verge1, true, arbeid, pensjon)),
+		doc(Ward2, vergemaal(Verge1, true, pensjon)),
+		doc(Ward3, vergemaal("", true, pensjon)),
+		doc(Ward4, vergemaal("80000000004", false, pensjon)),
+		doc(Ward5, vergemaal("80000000006", true, arbeid), vergemaal(Verge5, true, pensjon)),
+	}
+	verges := map[string]map[string]any{Verge1: doc(Verge1)}
+
+	return NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql := r.URL.Query().Get("kql")
+		switch {
+		case strings.Contains(kql, "vergeTjenestevirksomhet"):
+			Respond(w, len(wards), wards...)
+		case strings.HasPrefix(kql, "identifikator:("):
+			var docs []map[string]any
+			for _, id := range strings.Split(strings.Trim(strings.TrimPrefix(kql, "identifikator:"), "()"), " or ") {
+				if d, ok := verges[id]; ok {
+					docs = append(docs, d)
+				}
+			}
+			Respond(w, len(docs), docs...)
+		default:
+			t.Errorf("unexpected kql %q", kql)
+		}
+	})
+}
