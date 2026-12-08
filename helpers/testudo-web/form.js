@@ -1,15 +1,19 @@
 // The form: fills it with the choices from GET /options, shows the fields
 // that apply to what is chosen, and turns it into the query parameters of
 // the endpoint. Only what is shown is sent, since a disabled field is left
-// out of the form data. The form is kept in the browser, so it is as it was
-// the next time the page opens, and in the address of the page, so a link to
-// it opens the same search.
+// out of the form data. What to find, persons, organizations or roles, is
+// chosen in the navbar, and is in the address, e.g. #roles. The form is kept
+// in the browser, so it is as it was the next time the page opens, and in the
+// address of the page, so a link to it opens the same search.
 
 import { copyText } from "./clipboard.js";
 import { commandLine } from "./command.js";
 
+const navLinks = [...document.querySelectorAll("a[data-mode]")].map((link) => /** @type {HTMLAnchorElement} */ (link));
+const modes = navLinks.map((link) => link.dataset.mode);
 const form = /** @type {HTMLFormElement} */ (document.getElementById("find-form"));
-const findButton = document.getElementById("find");
+const findButton = /** @type {HTMLButtonElement} */ (document.getElementById("find"));
+const randomButton = /** @type {HTMLButtonElement} */ (document.getElementById("random-organization"));
 const jsonBox = /** @type {HTMLInputElement} */ (document.getElementById("json"));
 const command = document.getElementById("command");
 const moreOptions = /** @type {HTMLDetailsElement} */ (document.getElementById("more"));
@@ -24,6 +28,10 @@ let personRolesByUnitType = {};
 let defaultUnitType = "";
 let defaultEnv = "";
 
+// What to find: persons, organizations or roles. It is also the id of the
+// fieldset with the fields for it.
+let mode = modes[0];
+
 /**
  * Fills the form with the choices, puts back what was chosen last time or
  * what the link asks for, and wires up its events.
@@ -33,7 +41,9 @@ let defaultEnv = "";
  * @returns {boolean} Whether the page was opened from a link to a search.
  */
 export function setUpForm(options, onSubmit) {
+    // Read before the form is put back, which rewrites the address.
     const link = new URLSearchParams(location.search);
+    const linkedMode = location.hash.slice(1);
     ({ personRolesByUnitType, defaultUnitType } = options.organizations);
     // Unit types are listed by name and person roles alphabetically, in
     // Norwegian order (æ, ø and å last).
@@ -53,10 +63,19 @@ export function setUpForm(options, onSubmit) {
     }
 
     restore();
-    const fromLink = link.has("mode");
+    if (modes.includes(linkedMode)) {
+        mode = linkedMode;
+    } else if (modes.includes(link.get("mode"))) {
+        mode = link.get("mode");
+    } else if (link.has("orgno") && !link.has("by")) {
+        // A link to roles, e.g. ?orgno=310343013&env=tt02.
+        mode = "roles";
+    }
+    const fromLink = [...link.keys()].length > 0;
     if (fromLink) {
         applyLink(link);
     }
+    setMode(mode);
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     moreOptions.addEventListener("toggle", save);
@@ -70,6 +89,20 @@ export function setUpForm(options, onSubmit) {
         }
     });
     document.getElementById("copy-command").addEventListener("click", () => copyText(command.textContent, "the command"));
+    for (const link of navLinks) {
+        link.addEventListener("click", (event) => {
+            // Ctrl+click and the like open the link in a new tab, as usual.
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            // Followed, the link would scroll to the fieldset with the same id.
+            event.preventDefault();
+            history.pushState(null, "", `${location.pathname}#${link.dataset.mode}`);
+            setMode(link.dataset.mode);
+        });
+    }
+    // Back and Forward go to what was chosen before.
+    window.addEventListener("popstate", () => setMode(modeInAddress()));
     document.getElementById("copy-link").addEventListener("click", () => copyText(location.href, "the link to the search"));
     document.getElementById("reset").addEventListener("click", () => {
         localStorage.removeItem(storageKey);
@@ -81,11 +114,62 @@ export function setUpForm(options, onSubmit) {
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons or organizations, the path of the endpoint, and its query parameters.
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons, organizations or roles, the path of the endpoint, and its query parameters.
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
     return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters() };
+}
+
+/**
+ * Gives the chosen environment.
+ *
+ * @returns {string} The environment, e.g. at23.
+ */
+export function currentEnv() {
+    return /** @type {RadioNodeList} */ (form.elements.namedItem("env")).value;
+}
+
+/**
+ * Switches to Roles and puts organization numbers in the form, as if they
+ * were typed.
+ *
+ * @param {string} organizationNumbers Comma-separated organization numbers.
+ */
+export function setRoleOrganizations(organizationNumbers) {
+    /** @type {HTMLInputElement} */ (document.getElementById("roles-orgno")).value = organizationNumbers;
+    setMode("roles");
+}
+
+/**
+ * Shows the fields for persons, organizations or roles, and marks it in the
+ * navbar.
+ *
+ * @param {string} newMode persons, organizations or roles.
+ */
+function setMode(newMode) {
+    mode = newMode;
+    for (const link of navLinks) {
+        const active = link.dataset.mode === mode;
+        link.classList.toggle("active", active);
+        if (active) {
+            link.setAttribute("aria-current", "page");
+        } else {
+            link.removeAttribute("aria-current");
+        }
+    }
+    update();
+}
+
+/**
+ * Gives what to find from the address, e.g. #roles, or persons when it says
+ * nothing.
+ *
+ * @returns {string} persons, organizations or roles.
+ */
+function modeInAddress() {
+    const fromHash = location.hash.slice(1);
+    return modes.includes(fromHash) ? fromHash : modes[0];
 }
 
 /**
@@ -95,7 +179,6 @@ export function currentSearch() {
  * @param {{mode: string, count: string, unitType?: string}} preset What to find.
  */
 export function applyPreset(preset) {
-    check("mode", preset.mode);
     /** @type {HTMLInputElement} */ (document.getElementById(`${preset.mode}-count`)).value = preset.count;
     if (preset.mode === "persons") {
         /** @type {HTMLInputElement} */ (document.getElementById("kql")).value = "";
@@ -108,7 +191,7 @@ export function applyPreset(preset) {
             box.checked = false;
         }
     }
-    update();
+    setMode(preset.mode);
 }
 
 /**
@@ -118,7 +201,7 @@ export function applyPreset(preset) {
  * @param {boolean} busy Whether a request is running.
  */
 export function setBusy(busy) {
-    findButton.disabled = busy;
+    findButton.disabled = randomButton.disabled = busy;
     findButton.ariaBusy = String(busy);
     findButton.querySelector(".label").textContent = busy ? "Finding…" : "Find";
 }
@@ -258,7 +341,6 @@ function showChips(picklist) {
  * and keeps the form for the next visit.
  */
 function update() {
-    const mode = /** @type {RadioNodeList} */ (form.elements.namedItem("mode")).value;
     for (const fieldset of form.querySelectorAll("fieldset[data-endpoint], fieldset[data-mode]")) {
         const fs = /** @type {HTMLFieldSetElement} */ (fieldset);
         fs.disabled = fs.hidden = (fs.dataset.mode ?? fs.id) !== mode;
@@ -279,28 +361,31 @@ function update() {
     for (const picklist of form.querySelectorAll(".picklist")) {
         showChips(/** @type {HTMLElement} */ (picklist));
     }
+    // Roles are always JSON, shown as cards, so they have no more options.
+    moreOptions.parentElement.hidden = mode === "roles";
 
-    moreSummary.textContent = describeMoreOptions(mode);
+    moreSummary.textContent = describeMoreOptions();
     command.textContent = commandLine(activeFieldset().dataset.command, parameters());
-    history.replaceState(null, "", `?${String(linkParameters(mode, by)).replaceAll("%2C", ",")}`);
+    // Commas are allowed in a query, and the link is easier to read with them.
+    history.replaceState(null, "", `?${String(linkParameters(by)).replaceAll("%2C", ",")}#${mode}`);
     save();
 }
 
 /**
- * Gives what goes in the address of the page: what to find, how, and the
- * query parameters, without format when it is the default.
+ * Gives the query in the address of the page: how organizations are found,
+ * and the query parameters, without format when it is the default or always
+ * JSON. What to find is the fragment, e.g. #roles.
  *
- * @param {string} mode persons or organizations.
  * @param {string} by How organizations are found.
  * @returns {URLSearchParams} The parameters.
  */
-function linkParameters(mode, by) {
-    const link = new URLSearchParams({ mode });
+function linkParameters(by) {
+    const link = new URLSearchParams();
     if (mode === "organizations") {
         link.set("by", by);
     }
     for (const [name, value] of parameters()) {
-        if (!(name === "format" && value === "csv")) {
+        if (!(name === "format" && (value === "csv" || mode === "roles"))) {
             link.append(name, value);
         }
     }
@@ -308,29 +393,37 @@ function linkParameters(mode, by) {
 }
 
 /**
- * Fills the form with what a link asks for. A value the form does not offer
- * is left as it was.
+ * Fills the fields for what to find with what a link asks for. The fields
+ * for the other modes are left as they were, and so is a value the form
+ * does not offer.
  *
  * @param {URLSearchParams} link The parameters of the link.
  */
 function applyLink(link) {
-    const mode = link.get("mode") === "organizations" ? "organizations" : "persons";
-    check("mode", mode);
-    if (form.querySelector(`input[name=by][value="${link.get("by")}"]`)) {
-        check("by", link.get("by"));
-    }
     if (form.querySelector(`input[name=env][value="${link.get("env")}"]`)) {
         check("env", link.get("env"));
     }
-    setValue(`${mode}-count`, link.get("count"));
-    for (const id of ["kql", "orgno", "min-subunits", "role"]) {
-        setValue(id, link.get(id) ?? "");
+    if (mode === "roles") {
+        setValue("roles-orgno", link.get("orgno") ?? "");
+        update();
+        return;
     }
-    /** @type {HTMLInputElement} */ (document.getElementById("subunits")).checked = link.get("subunits") === "true";
+    setValue(`${mode}-count`, link.get("count"));
     jsonBox.checked = link.get("format") === "json";
-    checkExactly(checkboxes("unit-type"), listIn(link, "unit-type"));
-    update();
-    checkExactly(checkboxes("person-role"), listIn(link, "person-role"));
+    if (mode === "persons") {
+        setValue("kql", link.get("kql") ?? "");
+    } else {
+        if (form.querySelector(`input[name=by][value="${link.get("by")}"]`)) {
+            check("by", link.get("by"));
+        }
+        for (const id of ["orgno", "min-subunits", "role"]) {
+            setValue(id, link.get(id) ?? "");
+        }
+        /** @type {HTMLInputElement} */ (document.getElementById("subunits")).checked = link.get("subunits") === "true";
+        checkExactly(checkboxes("unit-type"), listIn(link, "unit-type"));
+        update();
+        checkExactly(checkboxes("person-role"), listIn(link, "person-role"));
+    }
     if (link.has("columns")) {
         const columns = [...form.querySelectorAll(`[data-columns="${mode}"] input`)].map((box) => /** @type {HTMLInputElement} */ (box));
         checkExactly(columns, listIn(link, "columns"));
@@ -380,10 +473,9 @@ function listIn(link, name) {
 /**
  * Says what is chosen under More options, so it shows while they are folded.
  *
- * @param {string} mode persons or organizations.
  * @returns {string} For example "4 columns, daglig-leder".
  */
-function describeMoreOptions(mode) {
+function describeMoreOptions() {
     const parts = [];
     if (jsonBox.checked) {
         parts.push("JSON");
@@ -447,12 +539,12 @@ function check(name, value) {
 }
 
 /**
- * Gives the fieldset for persons or organizations, whichever is chosen.
+ * Gives the fieldset for persons, organizations or roles, whichever is
+ * chosen.
  *
  * @returns {HTMLFieldSetElement} The fieldset.
  */
 function activeFieldset() {
-    const mode = /** @type {RadioNodeList} */ (form.elements.namedItem("mode")).value;
     return /** @type {HTMLFieldSetElement} */ (document.getElementById(mode));
 }
 
@@ -466,12 +558,13 @@ function parameters() {
     const data = new FormData(form);
     const params = new URLSearchParams();
     for (const [name, value] of data) {
-        if (!["mode", "by", "column"].includes(name) && value !== "") {
+        if (!["by", "column"].includes(name) && value !== "") {
             params.append(name, String(value));
         }
     }
 
-    if (jsonBox.checked) {
+    // The roles are shown as cards, made from the JSON.
+    if (jsonBox.checked || mode === "roles") {
         params.set("format", "json");
     } else {
         params.set("format", "csv");
@@ -498,7 +591,8 @@ function storageName(field) {
 }
 
 /**
- * Keeps the form in the browser: each field, and whether More options is open.
+ * Keeps the form in the browser: what to find, each field, and whether More
+ * options is open.
  */
 function save() {
     /** @type {{[key: string]: string | boolean}} */
@@ -514,7 +608,7 @@ function save() {
         }
         fields[key] = field.type === "checkbox" || field.type === "radio" ? /** @type {HTMLInputElement} */ (field).checked : field.value;
     }
-    localStorage.setItem(storageKey, JSON.stringify({ fields, more: moreOptions.open }));
+    localStorage.setItem(storageKey, JSON.stringify({ mode, fields, more: moreOptions.open }));
 }
 
 /**
@@ -529,6 +623,9 @@ function restore() {
         kept = null;
     }
     if (kept) {
+        if (modes.includes(kept.mode)) {
+            mode = kept.mode;
+        }
         for (let pass = 0; pass < 2; pass++) {
             for (const element of form.elements) {
                 if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement)) {

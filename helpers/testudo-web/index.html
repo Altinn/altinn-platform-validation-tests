@@ -22,16 +22,15 @@
             <h1 class="ds-heading" data-size="sm">testudo</h1>
             <p class="ds-paragraph subtle" data-size="sm">Test persons and organizations from Tenor that exist in Register</p>
         </div>
+        <nav class="modes" aria-label="What to find">
+            <a class="active" aria-current="page" href="#persons" data-mode="persons">Persons</a>
+            <a href="#organizations" data-mode="organizations">Organizations</a>
+            <a href="#roles" data-mode="roles">Roles</a>
+        </nav>
     </header>
 
     <main class="layout">
         <form id="find-form" class="ds-card stack" novalidate>
-            <fieldset class="segmented">
-                <legend class="ds-sr-only">What to find</legend>
-                <label><input type="radio" name="mode" value="persons" checked>Persons</label>
-                <label><input type="radio" name="mode" value="organizations">Organizations</label>
-            </fieldset>
-
             <div class="ds-field">
                 <span id="env-label" class="ds-label">Environment</span>
                 <div id="env" class="segmented" role="radiogroup" aria-labelledby="env-label"></div>
@@ -112,6 +111,18 @@
                 </div>
             </fieldset>
 
+            <fieldset id="roles" class="stack" data-endpoint="/find/roles" data-command="find roles" disabled hidden>
+                <div class="ds-field">
+                    <label for="roles-orgno" class="ds-label">Organization numbers</label>
+                    <div data-field="description">Comma-separated. Shows who has each role, resigned roles too.
+                        Random picks an AS that exists in Register.</div>
+                    <div class="input-with-button">
+                        <input id="roles-orgno" name="orgno" type="text" class="ds-input monospace" placeholder="310343013,314255275">
+                        <button id="random-organization" type="button" class="ds-button" data-variant="secondary">Random</button>
+                    </div>
+                </div>
+            </fieldset>
+
             <button id="find" type="submit" class="ds-button" data-fullwidth="true">
                 <span class="label">Find</span>
             </button>
@@ -142,7 +153,7 @@
                             </fieldset>
                         </fieldset>
 
-                        <div class="ds-field">
+                        <div id="json-option" class="ds-field">
                             <input id="json" type="checkbox" class="ds-input">
                             <label for="json" class="ds-label">Everything as JSON instead of columns</label>
                         </div>
@@ -184,6 +195,7 @@
                 </div>
             </div>
             <div class="result">
+                <div id="roles-view" class="roles-view" hidden></div>
                 <table id="table" class="ds-table" data-size="sm" data-zebra="true" data-sticky-header="true" data-hover="true" hidden>
                     <thead></thead>
                     <tbody class="monospace"></tbody>

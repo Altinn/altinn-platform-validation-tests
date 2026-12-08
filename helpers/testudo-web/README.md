@@ -1,8 +1,22 @@
 # testudo web
 
 A web page for [testudo serve](../testudo/README.md#api): a form for finding
-test persons and organizations, the result as a table (or JSON) with Copy and
-Download, and the `testudo find` command that does the same.
+test persons and organizations, and who has the roles in an organization, the
+result as a table (or JSON) with Copy and Download, and the `testudo find`
+command that does the same. The navbar chooses what to find, and the address
+says which, for example `#organizations`, so Back works and a mode can be
+bookmarked. The address also has the search, so a link to it runs the same
+search when the page opens.
+
+Under Roles, each organization is a card with its unit type, place, næring,
+when it was founded and its party in Register, followed by a card per role
+group with who holds each role: fødselsnummer or organization number, date of
+birth, user ID and party UUID, each with Copy, and tags for resigned, dead,
+deleted and not in Register. For an organization that holds a role, such as
+the regnskapsfører, a button shows its daglig leder. Random picks an AS that
+exists in Register and shows its roles. The address has the organization
+numbers and environment, for example `?orgno=310343013&env=tt02#roles`, so a
+link opens the same roles.
 
 It is plain HTML, JavaScript and CSS, with the CSS of
 [Designsystemet](https://designsystemet.no) and its Digdir theme from a CDN,
@@ -17,7 +31,8 @@ is independent of testudo, and can be served by any static web server.
 | `api.js` | Talks to testudo serve: reads its address from `config.json`, and calls `GET /options` and the find endpoints. |
 | `form.js` | The form: fills it with the choices, shows the fields that apply, turns it into query parameters, and keeps it in the browser for the next visit and in the address of the page, so a link opens the same search. |
 | `command.js` | The `testudo find` command that does the same as the form. |
-| `result.js` | The result: the status line, the table or JSON, errors, Copy and Download, and copying a value or a column from the table. |
+| `result.js` | The result: the status line, the table, JSON or role cards, errors, Copy and Download, and copying a value or a column from the table. |
+| `roles.js` | The roles in organizations as cards, from `GET /find/roles` in JSON. |
 | `clipboard.js` | Copies text, and says so in a toast. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |

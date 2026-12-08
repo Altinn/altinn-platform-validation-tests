@@ -227,6 +227,56 @@ func TestServeFindOrganizationsErrors(t *testing.T) {
 	}
 }
 
+func TestServeFindRoles(t *testing.T) {
+	s := testServer(tenortest.RolesClient(t), registertest.Echo(t))
+
+	// CSV with the default columns is the default. The signing rule has no
+	// holder, so its row is left out.
+	rec := get(s, "/find/roles?env=at23&orgno="+tenortest.RolesOrganization)
+	lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" ||
+		len(lines) != 7 || lines[0] != "organizationIdentifier,role,roleDescription,holderIdentifier,holderName,resigned" {
+		t.Fatalf("status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+
+	// orgno is a list, and organizations Tenor does not have are left out.
+	rec = get(s, "/find/roles?env=at23&orgno="+tenortest.RolesMissing+"&orgno="+tenortest.RolesOrganization+"&columns=role,holderName")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "role,holderName\nDAGL,ANNE MARIE HANSEN\n") {
+		t.Errorf("list: status = %d, body = %q", rec.Code, rec.Body)
+	}
+
+	// JSON has each organization with its roles in groups.
+	rec = get(s, "/find/roles?env=at23&format=json&orgno="+tenortest.RolesOrganization)
+	var organizations []struct {
+		Name   string
+		Groups []struct{ Code string }
+	}
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" ||
+		json.Unmarshal(rec.Body.Bytes(), &organizations) != nil || len(organizations) != 1 ||
+		organizations[0].Name != "FIRMA EN DA" || len(organizations[0].Groups) != 5 {
+		t.Errorf("json: status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	tests := []struct {
+		target string
+		status int
+		want   string
+	}{
+		{"/find/roles?env=at23", http.StatusBadRequest, "give the organizations with --orgno"},
+		{"/find/roles?env=at23&orgno=1234", http.StatusBadRequest, `--orgno "1234" is not an organization number`},
+		{"/find/roles?env=at23&orgno=" + tenortest.RolesOrganization + "&count=2", http.StatusBadRequest, `unknown query parameter "count"`},
+		{"/find/roles?env=at23&orgno=" + tenortest.RolesOrganization + "&columns=age", http.StatusBadRequest, `unknown column "age"`},
+		{"/find/roles?env=at23&orgno=" + tenortest.RolesMissing, http.StatusNotFound, "Tenor has none of the organizations " + tenortest.RolesMissing},
+	}
+	for _, tt := range tests {
+		rec := get(s, tt.target)
+		var body struct{ Error string }
+		if rec.Code != tt.status || json.Unmarshal(rec.Body.Bytes(), &body) != nil || !strings.Contains(body.Error, tt.want) {
+			t.Errorf("%s: status = %d, body = %s, want %d with %q", tt.target, rec.Code, rec.Body, tt.status, tt.want)
+		}
+	}
+}
+
 func TestServeOnlyGet(t *testing.T) {
 	s := testServer(nil, nil)
 	rec := httptest.NewRecorder()
@@ -318,5 +368,9 @@ func TestServeOptions(t *testing.T) {
 		!slices.Contains(org.PersonRolesByUnitType["ENK"], "innehaver") ||
 		!slices.Equal(org.Roles, []string{"revisor", "regnskapsfoerer", "forretningsfoerer"}) {
 		t.Errorf("organizations = %+v", org)
+	}
+	if !slices.Equal(options.Roles.Columns, columnNames(roleColumns)) ||
+		!slices.Equal(options.Roles.DefaultColumns, defaultRoleColumns) {
+		t.Errorf("roles = %+v", options.Roles)
 	}
 }

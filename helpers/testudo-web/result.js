@@ -1,23 +1,32 @@
-// The result: the status line, the table or JSON, errors, and Copy and
-// Download. Data from Register is written with textContent, never as HTML.
+// The result: the status line, the table, JSON or role cards, errors, and
+// Copy and Download. Data from Register is written with textContent, never
+// as HTML.
 
 import { copyText } from "./clipboard.js";
 import { parseCSV } from "./csv.js";
+import { renderRoles, roleCount } from "./roles.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
 const table = document.getElementById("table");
 const raw = document.getElementById("raw");
+const rolesView = document.getElementById("roles-view");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
 
 // The last result, for Copy and Download.
 let result = null;
 
+// Gets the roles in an organization, for the role cards.
+let findRoles = null;
+
 /**
  * Wires up Copy and Download.
+ *
+ * @param {function(string, string): Promise<object[]>} rolesOf Gets the roles in an organization with an organization number in an environment, to show who leads an organization that holds a role.
  */
-export function setUpResult() {
+export function setUpResult(rolesOf) {
+    findRoles = rolesOf;
     copyButton.addEventListener("click", () => copyText(result.body, "the result"));
     downloadButton.addEventListener("click", download);
     table.addEventListener("click", copyFromTable);
@@ -25,9 +34,11 @@ export function setUpResult() {
 
 /**
  * Shows that a search is running.
+ *
+ * @param {string} [message] What is being done.
  */
-export function showSearching() {
-    statusText.textContent = "Searching Tenor and looking the hits up in Register…";
+export function showSearching(message = "Searching Tenor and looking the hits up in Register…") {
+    statusText.textContent = message;
 }
 
 /**
@@ -45,6 +56,20 @@ export function showResult(search, body, seconds) {
         filename: `${search.mode}-${search.params.get("env")}.${isJSON ? "json" : "csv"}`,
     };
 
+    copyButton.disabled = downloadButton.disabled = false;
+
+    if (search.mode === "roles") {
+        const organizations = JSON.parse(body);
+        // The cards look up in the environment they were found in, even if
+        // the form has changed since.
+        const env = search.params.get("env");
+        rolesView.replaceChildren(renderRoles(organizations, (organizationNumber) => findRoles(organizationNumber, env)));
+        rolesView.hidden = false;
+        const unit = organizations.length === 1 ? "organization" : "organizations";
+        statusText.textContent = `${roleCount(organizations)} roles in ${organizations.length} ${unit} in ${seconds} s`;
+        return;
+    }
+
     const count = isJSON ? showJSON(body) : showTable(parseCSV(body));
     statusText.textContent = `${count} ${search.mode} in ${seconds} s`;
     if (!isJSON && count > 0) {
@@ -54,7 +79,6 @@ export function showResult(search, body, seconds) {
     if (asked && count < Number(asked)) {
         statusText.textContent += ` (asked for ${asked}; rows with an empty column are left out)`;
     }
-    copyButton.disabled = downloadButton.disabled = false;
 }
 
 /**
@@ -79,10 +103,11 @@ export function showError(message, level, status) {
 export function clearResult() {
     result = null;
     copyButton.disabled = downloadButton.disabled = true;
-    errorBox.hidden = table.hidden = raw.hidden = true;
+    errorBox.hidden = table.hidden = raw.hidden = rolesView.hidden = true;
     table.tHead.replaceChildren();
     table.tBodies[0].replaceChildren();
     raw.textContent = "";
+    rolesView.replaceChildren();
 }
 
 /**
