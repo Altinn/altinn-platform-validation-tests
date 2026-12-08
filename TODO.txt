@@ -1,0 +1,6 @@
+Hi Claude
+
+We want to add a command to testudo to replace two scripts we currently have in hack/ folder.
+Atm we are doing this: 'git clone https://github.com/Altinn/altinn-platform-validation-tests.git; cd altinn-platform-validation-tests/; generate-k6-manifests; kubectl apply --server-side -f .dist/ -R || true', to run the tests. But we want to allow this configuration to be done in the YAML file. By default the tests should be triggered all at once, like we do today, but we want to provide a possibility to schedule them sequentially too.
+
+
