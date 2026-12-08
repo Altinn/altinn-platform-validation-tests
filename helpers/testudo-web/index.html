@@ -67,21 +67,17 @@
                     <input id="kql" name="kql" type="text" class="ds-input mono"
                            placeholder='personstatus:"bosatt" AND sivilstand:"gift"'>
                 </ds-field>
-                <fieldset class="ds-fieldset choices">
-                    <legend class="ds-label">Hvilke personer?</legend>
-                    <ds-field class="ds-field">
-                        <input type="radio" class="ds-input" name="verge-relation" id="verge-none" value="" checked>
-                        <label for="verge-none" class="ds-label" data-weight="regular">Alle personer</label>
-                    </ds-field>
-                    <ds-field class="ds-field">
-                        <input type="radio" class="ds-input" name="verge-relation" id="verge-is" value="is">
-                        <label for="verge-is" class="ds-label" data-weight="regular">Personer som er verge</label>
-                    </ds-field>
-                    <ds-field class="ds-field">
-                        <input type="radio" class="ds-input" name="verge-relation" id="verge-has" value="has">
-                        <label for="verge-has" class="ds-label" data-weight="regular">Personer som har verge</label>
-                    </ds-field>
-                </fieldset>
+                <ds-field class="ds-field">
+                    <label for="person-kind" class="ds-label">Hvilke personer?</label>
+                    <select id="person-kind" name="person-kind" class="ds-input">
+                        <option value="">Alle personer</option>
+                        <option value="is">Personer som er verge</option>
+                        <option value="has">Personer som har verge</option>
+                        <option value="dead">Døde personer</option>
+                    </select>
+                </ds-field>
+                <!-- Sent as dead=true when Døde personer is chosen. -->
+                <input type="hidden" name="dead" value="true" disabled>
                 <fieldset data-verge disabled hidden>
                     <ds-field class="ds-field">
                         <span class="label-row"><label for="verge" class="ds-label">Vergerolle</label><button type="button" class="info-button" popovertarget="info-verge" aria-label="Mer om vergerolle">i</button></span>

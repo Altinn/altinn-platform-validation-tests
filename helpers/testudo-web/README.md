@@ -18,8 +18,12 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
-Under Personer, Hvilke personer? chooses Alle personer, the default,
-Personer som er verge, or Personer som har verge. The last two
+Under Personer, Hvilke personer? is a list with Alle personer, the default,
+Personer som er verge, Personer som har verge and Døde personer, so it stays
+one line as kinds of persons are added. Døde personer is `--dead`, with the
+date of death; Access Management does not let anyone give a fullmakt to a dead
+person, and removes the fullmakter of a person who dies. Personer som er verge
+and Personer som har verge
 find pairs of a verge and a ward (vergehaver) with
 [--verge](../testudo/README.md#verges), which needs a verge role, so
 `skatteetaten-skatt` is chosen if no role is. The table shows the pair as two

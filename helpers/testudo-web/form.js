@@ -22,9 +22,13 @@ const vergeSelect = document.getElementById("verge");
 // testudo finds verges by their roles, and this one many verges have.
 const defaultVergeRole = "skatteetaten-skatt";
 
-// The ward columns checked when Er verge or Har verge is picked, so the
-// table shows both persons in each pair, and links to the vergemål.
+// The ward columns checked when verges are chosen, so the table shows both
+// persons in each pair, and links to the vergemål.
 const wardColumns = ["wardPersonIdentifier", "wardDisplayName", "wardPartyUuid"];
+
+// Only dead persons have a date of death; testudo leaves out rows with an
+// empty column, so it is checked only for them.
+const deathColumn = "dateOfDeath";
 
 // From GET /options: all the person roles, and the ones organizations of each
 // unit type, and the holders of each organization role, have.
@@ -59,11 +63,10 @@ export function setUpForm(options, onSubmit) {
     fillSelect("verge", options.persons.vergeRoles, []);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
-    chooseVergeRelation();
+    choosePersonKind();
 
-    for (const radio of form.querySelectorAll("input[name=verge-relation]")) {
-        radio.addEventListener("change", chooseVergeRelation);
-    }
+    // Before the form's own change event, which updates the command.
+    form.elements["person-kind"].addEventListener("change", choosePersonKind);
     form.addEventListener("input", update);
     // The environment is in the top bar, outside the form, so its events do
     // not reach the form.
@@ -104,31 +107,44 @@ export function currentSearch() {
 }
 
 /**
- * Gives whether persons who are verges (is) or have one (has) are asked for.
+ * Gives which persons are asked for, from Hvilke personer?.
  *
- * @returns {string} is, has, or empty for any person.
+ * @returns {string} is for verges, has for persons with one, dead, or empty for any person.
  */
-function vergeRelationChosen() {
-    return form.querySelector("input[name=verge-relation]:checked")?.value ?? "";
+function personKindChosen() {
+    return form.elements["person-kind"].value;
 }
 
 /**
- * Sets up the form for all persons, persons who are a verge, or persons who
- * have one. The last two find the same pairs of a verge and a ward with
- * --verge, so a role is chosen if none is, and the ward columns are checked.
- * Without verges the ward columns have no values, and testudo leaves out
- * rows with empty columns, so they are unchecked.
+ * Gives whether persons who are verges (is) or have one (has) are asked for.
+ *
+ * @returns {string} is, has, or empty.
  */
-function chooseVergeRelation() {
-    const relation = vergeRelationChosen();
-    if (relation && vergeSelect.selectedOptions.length === 0) {
+function vergeRelationChosen() {
+    const kind = personKindChosen();
+    return kind === "is" || kind === "has" ? kind : "";
+}
+
+/**
+ * Sets up the form for the persons chosen in Hvilke personer?. Verges and
+ * persons with one are the same pairs of a verge and a ward with --verge, so
+ * a role is chosen if none is, and the ward columns are checked. Dead persons
+ * get their date of death. A column that would be empty is unchecked, since
+ * testudo leaves out rows with empty columns.
+ */
+function choosePersonKind() {
+    const kind = personKindChosen();
+    const verges = Boolean(vergeRelationChosen());
+    if (verges && vergeSelect.selectedOptions.length === 0) {
         for (const option of vergeSelect.options) {
             option.selected = option.value === defaultVergeRole;
         }
     }
     for (const input of form.querySelectorAll("[data-columns=persons] input[name=column]")) {
         if (isVergeColumn(input.value)) {
-            input.checked = Boolean(relation) && wardColumns.includes(input.value);
+            input.checked = verges && wardColumns.includes(input.value);
+        } else if (input.value === deathColumn) {
+            input.checked = kind === "dead";
         }
     }
 }
@@ -263,20 +279,23 @@ function update() {
     listPersonRoles(by);
     // --exact-person-roles needs --person-role.
     form.elements["exact-person-roles"].disabled = personRoleSelect.selectedOptions.length === 0;
-    // The verge roles are for Er verge and Har verge, and --verge cannot be
-    // used with --kql.
+    // The verge roles are for verges and persons with one. --verge and --dead
+    // cannot be used with --kql.
+    const kind = personKindChosen();
     const vergeRelation = vergeRelationChosen();
     const vergeFieldset = form.querySelector("fieldset[data-verge]");
     vergeFieldset.disabled = vergeFieldset.hidden = !vergeRelation;
-    form.elements.kql.disabled = Boolean(vergeRelation);
+    form.elements.dead.disabled = kind !== "dead";
+    form.elements.kql.disabled = Boolean(kind);
 
     // The columns are under Teknisk, outside the fieldsets, so only those
     // for what is chosen are shown and sent.
     for (const container of form.querySelectorAll("[data-columns]")) {
         container.hidden = container.dataset.columns !== mode;
         for (const input of container.querySelectorAll("input[name=column]")) {
-            const noVerges = container.dataset.columns === "persons" && !vergeRelation && isVergeColumn(input.value);
-            input.disabled = container.hidden || jsonBox.checked || noVerges;
+            const persons = container.dataset.columns === "persons";
+            const empty = persons && ((!vergeRelation && isVergeColumn(input.value)) || (kind !== "dead" && input.value === deathColumn));
+            input.disabled = container.hidden || jsonBox.checked || empty;
         }
     }
 
@@ -334,7 +353,7 @@ function parameters() {
     const data = new FormData(form);
     const params = new URLSearchParams();
     for (const [name, value] of data) {
-        if (!["by", "verge-relation", "column"].includes(name) && value !== "") {
+        if (!["by", "person-kind", "column"].includes(name) && value !== "") {
             params.append(name, value);
         }
     }

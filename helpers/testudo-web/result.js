@@ -22,6 +22,7 @@ const foundNames = {
     persons: ["person", "personer"],
     is: ["verge", "verger"],
     has: ["person med verge", "personer med verge"],
+    dead: ["død person", "døde personer"],
     organizations: ["virksomhet", "virksomheter"],
 };
 
@@ -69,7 +70,7 @@ export function showResult(search, body) {
 
     const count = isJSON ? showJSON(body) : showTable(search, parseCSV(body));
     // Just the number, large, and what was found, as in "5 verger".
-    const names = foundNames[search.vergeRelation || search.mode];
+    const names = foundNames[search.vergeRelation || (search.params.has("dead") ? "dead" : search.mode)];
     const number = Object.assign(document.createElement("span"), { className: "count", textContent: String(count) });
     statusText.replaceChildren(number, ` ${names[count === 1 ? 0 : 1]}`);
 }

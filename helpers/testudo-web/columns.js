@@ -8,6 +8,7 @@ const labels = {
     personIdentifier: "Fødselsnummer",
     organizationIdentifier: "Organisasjonsnummer",
     displayName: "Navn",
+    dateOfDeath: "Dødsdato",
     vergemaalType: "Vergemålstype",
     vergeRoles: "Vergeroller",
 };
