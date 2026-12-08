@@ -113,11 +113,11 @@ function vergeRelationChosen() {
 }
 
 /**
- * Sets up the form for Er verge or Har verge, one of which is always chosen.
- * Both find the same pairs of a verge and a ward with --verge, so a role is
- * chosen if none is, and the ward columns are checked. Without verges the
- * ward columns have no values, and testudo leaves out rows with empty
- * columns, so they are unchecked.
+ * Sets up the form for all persons, persons who are a verge, or persons who
+ * have one. The last two find the same pairs of a verge and a ward with
+ * --verge, so a role is chosen if none is, and the ward columns are checked.
+ * Without verges the ward columns have no values, and testudo leaves out
+ * rows with empty columns, so they are unchecked.
  */
 function chooseVergeRelation() {
     const relation = vergeRelationChosen();

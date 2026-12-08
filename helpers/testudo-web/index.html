@@ -68,14 +68,18 @@
                            placeholder='personstatus:"bosatt" AND sivilstand:"gift"'>
                 </ds-field>
                 <fieldset class="ds-fieldset choices">
-                    <legend class="ds-label">Verge</legend>
+                    <legend class="ds-label">Hvilke personer?</legend>
                     <ds-field class="ds-field">
-                        <input type="radio" class="ds-input" name="verge-relation" id="verge-is" value="is" checked>
-                        <label for="verge-is" class="ds-label" data-weight="regular">Er verge</label>
+                        <input type="radio" class="ds-input" name="verge-relation" id="verge-none" value="" checked>
+                        <label for="verge-none" class="ds-label" data-weight="regular">Alle personer</label>
+                    </ds-field>
+                    <ds-field class="ds-field">
+                        <input type="radio" class="ds-input" name="verge-relation" id="verge-is" value="is">
+                        <label for="verge-is" class="ds-label" data-weight="regular">Personer som er verge</label>
                     </ds-field>
                     <ds-field class="ds-field">
                         <input type="radio" class="ds-input" name="verge-relation" id="verge-has" value="has">
-                        <label for="verge-has" class="ds-label" data-weight="regular">Har verge</label>
+                        <label for="verge-has" class="ds-label" data-weight="regular">Personer som har verge</label>
                     </ds-field>
                 </fieldset>
                 <fieldset data-verge disabled hidden>

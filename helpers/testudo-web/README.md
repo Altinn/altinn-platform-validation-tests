@@ -18,8 +18,8 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
-Under Personer, Verge chooses Er verge, for persons who are a verge, or Har
-verge, for persons who have one; Er verge is chosen at first. Both
+Under Personer, Hvilke personer? chooses Alle personer, the default,
+Personer som er verge, or Personer som har verge. The last two
 find pairs of a verge and a ward (vergehaver) with
 [--verge](../testudo/README.md#verges), which needs a verge role, so
 `skatteetaten-skatt` is chosen if no role is. The table shows the pair as two
