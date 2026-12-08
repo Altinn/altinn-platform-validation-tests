@@ -173,12 +173,13 @@ export const specialCases = [
                     note: "Daglig leder kan godkjenne. 120 ventende endringsforespørsler, så lista har tre sider.",
                 },
                 {
-                    title: "Leverandør med egen Maskinporten-klient",
+                    title: "SJELDEN KJENT PUMA – leverandør med egen Maskinporten-klient",
                     facts: [
                         { label: "Org.nr.", value: "313175650", copy: true },
+                        ...login("09926196194", "UNØYAKTIG KONFERANSE"),
                         { label: "System", value: "313175650_ForretningsføringLeverandør" },
                     ],
-                    note: "Brukes til systembrukertoken. Bare i tt02, siden test.maskinporten.no hører til tt02.",
+                    note: "Logg inn som daglig leder for å se systemet i systemregisteret. Brukes til systembrukertoken, bare i tt02, siden test.maskinporten.no hører til tt02.",
                 },
             ],
             at23: [
@@ -224,7 +225,7 @@ export const specialCases = [
                     title: "ttd/brukermonster-test-app",
                     facts: [
                         { label: "Tilgangspakke", value: "Jordbruk" },
-                        { label: "Leverandør", value: "313175650", copy: true },
+                        { label: "Leverandør", value: "313175650 SJELDEN KJENT PUMA" },
                         { label: "System", value: "313175650_ForretningsføringLeverandør" },
                     ],
                     note: "Appen gir Jordbruk rett til å instansiere, skrive og lese. Systembrukeren får Jordbruk hos kunden.",
