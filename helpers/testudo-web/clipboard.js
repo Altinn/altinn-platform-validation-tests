@@ -25,8 +25,6 @@ export async function copyText(text, what) {
  * @param {string} message The message.
  */
 function showToast(message) {
-    // An open dialog covers the page, so the toast goes in it.
-    (document.querySelector("dialog[open]") ?? document.body).append(toast);
     toast.textContent = message;
     toast.hidden = false;
     clearTimeout(hideTimer);
