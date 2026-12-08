@@ -28,7 +28,7 @@ func TestFetchOrganizations(t *testing.T) {
 		}
 		w.Write(tenortest.BrregResponse(t, 2, 1, 1, 3))
 	})
-	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), nil, 5)
+	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), personRoleFilter{}, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestFetchOrganizationsRequiresDagligLeder(t *testing.T) {
 		w.Write(tenortest.BrregResponse(t, 1000, seed, start, start+3))
 	})
 
-	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), nil, 4)
+	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), personRoleFilter{}, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestFetchOrganizationsStopsWhenAllAreSeen(t *testing.T) {
 		// 3 hits in total, only 2 have a daglig leder.
 		w.Write(tenortest.BrregResponse(t, 3, 1, 1, 4))
 	})
-	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), nil, 10)
+	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), personRoleFilter{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,8 +414,37 @@ func TestPersonWithRoles(t *testing.T) {
 		if err := json.Unmarshal([]byte("["+strings.Join(tt.groups, ",")+"]"), &groups); err != nil {
 			t.Fatal(err)
 		}
-		if got := personWithRoles(groups, tt.codes); got != tt.want {
+		if got := personWithRoles(groups, tt.codes, false); got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+
+	// With exact, the person has no other roles.
+	exactTests := []struct {
+		name   string
+		groups []string
+		codes  []string
+		want   string
+	}{
+		{"only the role", []string{group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
+		{"another role", []string{group("DAGL", role("DAGL", a, "N")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, ""},
+		{"the second holder has no other role", []string{group("DAGL", role("DAGL", a, "N")), group("KONT", role("KONT", a, "N"), role("KONT", b, "N"))},
+			[]string{"KONT"}, b},
+		{"two roles and no others", []string{group("DAGL", role("DAGL", a, "N")), group("STYR", role("LEDE", a, "N"), role("MEDL", b, "N"))},
+			[]string{"DAGL", "LEDE"}, a},
+		{"two roles and a third", []string{group("DAGL", role("DAGL", a, "N")), group("STYR", role("LEDE", a, "N")), group("SIGN", role("SIGN", a, "N"))},
+			[]string{"DAGL", "LEDE"}, ""},
+		{"a role that is not a person role counts", []string{group("KONT", role("KONT", a, "N")), group("MVAG", role("MVAG", a, "N"))}, []string{"KONT"}, ""},
+		{"a resigned role does not count", []string{group("DAGL", role("DAGL", a, "J")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
+		{"the same role in two groups", []string{group("KONT", role("KONT", a, "N")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
+	}
+	for _, tt := range exactTests {
+		var groups []rollegruppe
+		if err := json.Unmarshal([]byte("["+strings.Join(tt.groups, ",")+"]"), &groups); err != nil {
+			t.Fatal(err)
+		}
+		if got := personWithRoles(groups, tt.codes, true); got != tt.want {
+			t.Errorf("exact, %s: got %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
@@ -555,7 +584,7 @@ func TestLeader(t *testing.T) {
 
 func TestToOrganizationCandidate(t *testing.T) {
 	// Organization number from kildedata when the id is missing.
-	k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: `{"organisasjonsnummer":"123456789","navn":"X AS"}`}, nil)
+	k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: `{"organisasjonsnummer":"123456789","navn":"X AS"}`}, personRoleFilter{})
 	if !ok || k.organizationIdentifier != "123456789" || k.person != "" || k.kildedata == nil {
 		t.Errorf("k = %+v, ok = %v", k, ok)
 	}
@@ -563,15 +592,15 @@ func TestToOrganizationCandidate(t *testing.T) {
 	// gets the name from Access Management.
 	source := `{"organisasjonsnummer":"123456789","rollegrupper":[{"type":{"kode":"STYR"},"roller":[{"type":{"kode":"NEST"},"person":{"foedselsnummer":"77777777777"}}]}]}`
 	nest, _ := FindPersonRole("nestleder")
-	if k, _ := toOrganizationCandidate(tenor.Metadata{Kildedata: source}, []PersonRole{nest}); k.person != "77777777777" || k.personRole != "nestleder" {
+	if k, _ := toOrganizationCandidate(tenor.Metadata{Kildedata: source}, personRoleFilter{roles: []PersonRole{nest}}); k.person != "77777777777" || k.personRole != "nestleder" {
 		t.Errorf("nestleder: %+v", k)
 	}
 	// Invalid kildedata, but a valid id.
-	k, ok = toOrganizationCandidate(tenor.Metadata{ID: "123456789", Kildedata: "not json"}, nil)
+	k, ok = toOrganizationCandidate(tenor.Metadata{ID: "123456789", Kildedata: "not json"}, personRoleFilter{})
 	if !ok || k.organizationIdentifier != "123456789" || k.kildedata != nil {
 		t.Errorf("invalid kildedata: %+v", k)
 	}
-	if _, ok := toOrganizationCandidate(tenor.Metadata{ID: "01010112345"}, nil); ok {
+	if _, ok := toOrganizationCandidate(tenor.Metadata{ID: "01010112345"}, personRoleFilter{}); ok {
 		t.Error("fødselsnummer was accepted as organization number")
 	}
 
@@ -588,7 +617,7 @@ func TestToOrganizationCandidate(t *testing.T) {
 			{"type":{"kode":"KONT"},"roller":[{"type":{"kode":"KONT"},"person":{"foedselsnummer":"77777777777"}}]}]}`, "900000003"},
 		"none": {`{"organisasjonsnummer":"800000001","organisasjonsform":{"kode":"BEDR"}}`, ""},
 	} {
-		k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: tt.source}, nil)
+		k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: tt.source}, personRoleFilter{})
 		if !ok || k.hovedenhet != tt.want || k.person != "" || k.hasPersonOrHovedenhet() != (tt.want != "") {
 			t.Errorf("%s: k = %+v", name, k)
 		}
@@ -624,5 +653,12 @@ func TestFindPersonsAndOrganizationsLimitCount(t *testing.T) {
 	_, err := FindOrganizations(context.Background(), c, reg, OrganizationQuery{OrganizationNumbers: tooMany, Env: "at23"}, &bytes.Buffer{})
 	if !errors.Is(err, errs.Invalid) {
 		t.Errorf("1001 organization numbers: err = %v", err)
+	}
+}
+
+func TestFindOrganizationsExactWithoutPersonRoles(t *testing.T) {
+	_, err := FindOrganizations(context.Background(), nil, nil, OrganizationQuery{Count: 1, ExactPersonRoles: true}, &bytes.Buffer{})
+	if !errors.Is(err, errs.Invalid) {
+		t.Errorf("err = %v", err)
 	}
 }

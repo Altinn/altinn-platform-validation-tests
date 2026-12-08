@@ -209,6 +209,8 @@ function update() {
     // --orgno fetches one of each, and --count cannot be used with it.
     document.getElementById("organizations-count").disabled = by === "orgno";
     listPersonRoles(by);
+    // --exact-person-roles needs --person-role.
+    form.elements["exact-person-roles"].disabled = personRoleSelect.selectedOptions.length === 0;
     // --verge cannot be used with --kql.
     form.elements.kql.disabled = vergeSelect.selectedOptions.length > 0;
 

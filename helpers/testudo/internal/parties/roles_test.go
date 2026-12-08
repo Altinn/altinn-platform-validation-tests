@@ -17,7 +17,7 @@ func TestFetchOrganizationRoleHolders(t *testing.T) {
 	c := tenortest.AuditorClient(t)
 	revisor, _ := FindOrganizationRole("revisor")
 
-	v, err := fetchOrganizationRoleHolders(context.Background(), c, revisor, nil, 5)
+	v, err := fetchOrganizationRoleHolders(context.Background(), c, revisor, personRoleFilter{}, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestFetchOrganizationRoleHolders(t *testing.T) {
 		t.Errorf("second roleIn = %q, %q", v[1].roleIn, v[1].roleInPerson)
 	}
 
-	v, _ = fetchOrganizationRoleHolders(context.Background(), c, revisor, nil, 1)
+	v, _ = fetchOrganizationRoleHolders(context.Background(), c, revisor, personRoleFilter{}, 1)
 	if len(v) != 1 || v[0].organizationIdentifier != tenortest.AuditorWithLeader {
 		t.Errorf("with count 1: %+v", v)
 	}
@@ -139,7 +139,7 @@ func TestFetchOrganizationRoleHoldersUnderenhet(t *testing.T) {
 	})
 	revisoradressat, _ := FindOrganizationRole("revisoradressat")
 
-	v, err := fetchOrganizationRoleHolders(context.Background(), c, revisoradressat, nil, 1)
+	v, err := fetchOrganizationRoleHolders(context.Background(), c, revisoradressat, personRoleFilter{}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

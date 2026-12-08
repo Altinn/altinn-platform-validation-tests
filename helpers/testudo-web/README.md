@@ -10,7 +10,9 @@ bookmarked.
 Under Persons, a verge role finds verges with the ward instead, as
 [--verge](../testudo/README.md#verges) does. Under Organizations, Organization
 role finds revisorer, regnskapsførere and the other organizations that hold an
-[organization role](../testudo/README.md#organization-roles).
+[organization role](../testudo/README.md#organization-roles), and Exactly these
+roles under Person role gives a person with the chosen roles and no others, as
+`--exact-person-roles` does.
 
 Under Roles, each organization is a card with its unit type, place, næring,
 when it was founded and its party in Register, followed by a card per role

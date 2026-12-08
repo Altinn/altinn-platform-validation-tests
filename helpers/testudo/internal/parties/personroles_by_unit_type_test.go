@@ -157,7 +157,7 @@ func personRoleCodesIn(md tenor.Metadata) map[string]bool {
 func hovedenheterOf(ctx context.Context, c *tenor.Client, documents []tenor.Metadata) ([]tenor.Metadata, error) {
 	var numbers []string
 	for _, md := range documents {
-		if k, ok := toOrganizationCandidate(md, nil); ok && k.hovedenhet != "" && !slices.Contains(numbers, k.hovedenhet) {
+		if k, ok := toOrganizationCandidate(md, personRoleFilter{}); ok && k.hovedenhet != "" && !slices.Contains(numbers, k.hovedenhet) {
 			numbers = append(numbers, k.hovedenhet)
 		}
 	}

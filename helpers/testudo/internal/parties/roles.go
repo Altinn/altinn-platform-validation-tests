@@ -123,7 +123,7 @@ func roleHolderIn(md tenor.Metadata, code string) string {
 // have enough unique candidates, the candidates' own documents are fetched many at a time, and
 // then they are filtered on the person. More candidates than count are
 // fetched, since some are dropped.
-func fetchOrganizationRoleHolders(ctx context.Context, c *tenor.Client, role OrganizationRole, personRoles []PersonRole, count int) ([]organizationCandidate, error) {
+func fetchOrganizationRoleHolders(ctx context.Context, c *tenor.Client, role OrganizationRole, personRoles personRoleFilter, count int) ([]organizationCandidate, error) {
 	candidateCount := 2*count + 10
 
 	// Many enheter share a rolleinnehaver, so only enheter that give a new
@@ -137,7 +137,7 @@ func fetchOrganizationRoleHolders(ctx context.Context, c *tenor.Client, role Org
 		if organizationNumber == "" {
 			return false
 		}
-		roleIn, _ := toOrganizationCandidate(md, nil)
+		roleIn, _ := toOrganizationCandidate(md, personRoleFilter{})
 		if seen[organizationNumber] {
 			// A later enhet with a leader replaces one without, so its leader
 			// can be used too.

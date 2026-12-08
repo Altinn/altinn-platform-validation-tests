@@ -244,6 +244,7 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
 | `--unit-type` | `AS` | Comma-separated organisasjonsformer, for example `AS`, `ENK`, `ESEK`, `BRL`, `NUF`, `KBO` or `PRE`. Any hovedenhet Access Management has roles from Enhetsregisteret for, and `ADOS`, whose units come with their hovedenhet, see [ADOS units](#ados-units). `--help` lists all 46. |
 | `--person-role` | the leader | The person has this role in Enhetsregisteret instead, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 25: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. |
+| `--exact-person-roles` | | The person has exactly the roles in `--person-role`, and no others in the organization. For example, `--person-role kontaktperson --exact-person-roles` gives a kontaktperson who is not also daglig leder or norsk representant. Every role the person holds in Tenor counts, also one that is not a person role in testudo; resigned roles do not. Needs `--person-role`. |
 | `--organization-role` | | Finds organizations that hold the role in another enhet instead, see [Organization roles](#organization-roles). The `roleIn…` columns describe an enhet the role is registered in. |
 | `--subunits` | | Finds underenheter (`BEDR` and `AAFY`) instead, one per hovedenhet. The person is the hovedenhet's, since underenheter have no persons of their own. |
 | `--min-subunits` | | Only organizations with at least this many underenheter. With `--subunits`, it applies to the hovedenheter. |
@@ -466,7 +467,7 @@ an endpoint, and its flags are query parameters with the same names:
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
 | `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `verge`, `name`, `json`, `env`, `format`, `columns` |
-| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `organization-role`, `person-role`, `json`, `env`, `format`, `columns` |
+| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `organization-role`, `person-role`, `exact-person-roles`, `json`, `env`, `format`, `columns` |
 | `GET /find/roles` | `testudo find roles` | `orgno`, `json`, `env`, `format`, `columns` |
 
 ```bash
@@ -638,6 +639,15 @@ styreleder, for tests of what a person with both roles can do:
 ```bash
 testudo find organizations --count 10 --env at23 --person-role daglig-leder,styreleder --format csv \
   --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyUuid
+```
+
+**A person with only the ER roles you choose.** For tests where other roles
+would give the person more access, add `--exact-person-roles`, for example a
+kontaktperson in an `NUF` who has no other role there:
+
+```bash
+testudo find organizations --count 10 --env at23 --unit-type NUF --person-role kontaktperson --exact-person-roles \
+  --format csv --columns organizationIdentifier,displayName,partyId,partyUuid,ssn
 ```
 
 **Organization roles.** Organizations that are regnskapsfører (or revisor, or

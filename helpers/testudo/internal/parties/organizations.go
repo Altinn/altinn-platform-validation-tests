@@ -222,12 +222,23 @@ type OrganizationQuery struct {
 	// where one person has all of them are fetched, and Person is that
 	// person. Empty gives the leader.
 	PersonRoles []string
+	// ExactPersonRoles requires that the person has no other roles in the
+	// organization than PersonRoles, which must not be empty.
+	ExactPersonRoles bool
 	// Env is the environment in Register.
 	Env string
 }
 
+// personRoleFilter is who the person in an organization is: one who has all
+// the roles, and with exact no others. Without roles it is the leader.
+type personRoleFilter struct {
+	roles []PersonRole
+	exact bool
+}
+
 // FindOrganizations fetches q.Count organizations with a person who has all
-// the roles in q.PersonRoles, or with a leader, where both the organization
+// the roles in q.PersonRoles (with q.ExactPersonRoles, and no others), or
+// with a leader, where both the organization
 // and the person exist in Register for q.Env. For underenheter the person is
 // from the hovedenhet, which must also exist in Register, as must the enhet a
 // rolleinnehaver holds its role in. Others are replaced with new
@@ -241,10 +252,13 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 	if q.Count < 1 || q.Count > MaxCount {
 		return nil, fmt.Errorf("%w: count must be between 1 and %d, got %d", errs.Invalid, MaxCount, q.Count)
 	}
-	personRoles := make([]PersonRole, len(q.PersonRoles))
+	if q.ExactPersonRoles && len(q.PersonRoles) == 0 {
+		return nil, fmt.Errorf("%w: exact person roles need at least one person role", errs.Invalid)
+	}
+	personRoles := personRoleFilter{roles: make([]PersonRole, len(q.PersonRoles)), exact: q.ExactPersonRoles}
 	for i, name := range q.PersonRoles {
 		var err error
-		if personRoles[i], err = FindPersonRole(name); err != nil {
+		if personRoles.roles[i], err = FindPersonRole(name); err != nil {
 			return nil, err
 		}
 	}
@@ -343,7 +357,7 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 // unit types. Only organizations with a person who has all the personRoles,
 // or with a leader when there are none, are kept. Nothing has been looked up
 // in Register yet.
-func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, personRoles []PersonRole, count int) ([]organizationCandidate, error) {
+func fetchForQuery(ctx context.Context, c *tenor.Client, q OrganizationQuery, personRoles personRoleFilter, count int) ([]organizationCandidate, error) {
 	switch {
 	case len(q.OrganizationNumbers) > 0:
 		candidates, err := fetchGivenOrganizations(ctx, c, q.OrganizationNumbers, personRoles)
@@ -390,7 +404,7 @@ const underenheterPerSearch = 20
 // hovedenhet. The hovedenheter match kql, which must require underenheter,
 // and have a person who has all the personRoles, or a leader, whom the
 // underenhet gets.
-func fetchUnderenheter(ctx context.Context, c *tenor.Client, kql string, personRoles []PersonRole, count int) ([]organizationCandidate, error) {
+func fetchUnderenheter(ctx context.Context, c *tenor.Client, kql string, personRoles personRoleFilter, count int) ([]organizationCandidate, error) {
 	hovedenheter, err := fetchOrganizations(ctx, c, kql, personRoles, count)
 	if err != nil {
 		return nil, err
@@ -436,7 +450,7 @@ func fetchFirstUnderenhet(ctx context.Context, c *tenor.Client, hovedenheter []s
 			if err != nil {
 				continue
 			}
-			u, ok := toOrganizationCandidate(md, nil)
+			u, ok := toOrganizationCandidate(md, personRoleFilter{})
 			if _, exists := underenheter[u.hovedenhet]; ok && u.hovedenhet != "" && !exists {
 				underenheter[u.hovedenhet] = u
 			}
@@ -450,7 +464,7 @@ func fetchFirstUnderenhet(ctx context.Context, c *tenor.Client, hovedenheter []s
 // all the personRoles, or the leader, from the hovedenhet. Underenheter whose
 // hovedenhet does not exist in Tenor or lacks the person are dropped. Other
 // candidates are unchanged.
-func withHovedenheter(ctx context.Context, c *tenor.Client, candidates []organizationCandidate, personRoles []PersonRole) ([]organizationCandidate, error) {
+func withHovedenheter(ctx context.Context, c *tenor.Client, candidates []organizationCandidate, personRoles personRoleFilter) ([]organizationCandidate, error) {
 	var organizationNumbers []string
 	for _, k := range candidates {
 		if k.hovedenhet != "" && !slices.Contains(organizationNumbers, k.hovedenhet) {
@@ -548,14 +562,15 @@ func leader(unitType string, groups []rollegruppe) (personIdentifier, code strin
 // code, e.g. DAGL or MEDL. Resigned roles and roles without a fødselsnummer
 // are skipped.
 func personWithRole(groups []rollegruppe, code string) string {
-	return personWithRoles(groups, []string{code})
+	return personWithRoles(groups, []string{code}, false)
 }
 
 // personWithRoles returns the fødselsnummer of the first person who has all
-// the role codes, e.g. DAGL and LEDE. A role can have several holders, e.g.
-// MEDL or SIGN, so every holder of the first code is tried, in order.
-// Resigned roles and roles without a fødselsnummer are skipped.
-func personWithRoles(groups []rollegruppe, codes []string) string {
+// the role codes, e.g. DAGL and LEDE, and with exact no other roles in the
+// organization. A role can have several holders, e.g. MEDL or SIGN, so every
+// holder of the first code is tried, in order. Resigned roles and roles
+// without a fødselsnummer are skipped, and do not count as other roles.
+func personWithRoles(groups []rollegruppe, codes []string, exact bool) string {
 	if len(codes) == 0 {
 		return ""
 	}
@@ -578,7 +593,11 @@ func personWithRoles(groups []rollegruppe, codes []string) string {
 		hasAll := !slices.ContainsFunc(codes[1:], func(code string) bool {
 			return !slices.Contains(codesOf[personIdentifier], code)
 		})
-		if hasAll {
+		// Any role, also one that is not in PersonRoles, is one too many.
+		hasOther := slices.ContainsFunc(codesOf[personIdentifier], func(code string) bool {
+			return !slices.Contains(codes, code)
+		})
+		if hasAll && !(exact && hasOther) {
 			return personIdentifier
 		}
 	}
@@ -608,7 +627,7 @@ func (k organizationCandidate) hasPersonOrHovedenhet() bool {
 // match kql and have a person who has all the personRoles, or a leader when
 // there are none. Underenheter are included when they have a hovedenhet, and
 // must get the person with withHovedenheter.
-func fetchOrganizations(ctx context.Context, c *tenor.Client, kql string, personRoles []PersonRole, count int) ([]organizationCandidate, error) {
+func fetchOrganizations(ctx context.Context, c *tenor.Client, kql string, personRoles personRoleFilter, count int) ([]organizationCandidate, error) {
 	// Not all the roles in PersonRoles have a search field in Tenor (e.g.
 	// prokurist), and a search cannot say that one person has several roles,
 	// so the person requirement is checked here.
@@ -632,7 +651,7 @@ func fetchOrganizations(ctx context.Context, c *tenor.Client, kql string, person
 // fetchGivenOrganizations fetches the organizations with the organization
 // numbers, in the same order. Those that do not exist in Tenor or lack the
 // person are skipped. Underenheter must get the person with withHovedenheter.
-func fetchGivenOrganizations(ctx context.Context, c *tenor.Client, organizationNumbers []string, personRoles []PersonRole) ([]organizationCandidate, error) {
+func fetchGivenOrganizations(ctx context.Context, c *tenor.Client, organizationNumbers []string, personRoles personRoleFilter) ([]organizationCandidate, error) {
 	documents, err := fetchByOrganizationNumber(ctx, c, organizationNumbers)
 	if err != nil {
 		return nil, err
@@ -656,7 +675,7 @@ func fetchGivenOrganizations(ctx context.Context, c *tenor.Client, organizationN
 // hovedenhet, from the role BEDR, AAFY or ADOS, or from underenhet.hovedenhet
 // if the role is missing. Documents without a valid organization number are
 // skipped.
-func toOrganizationCandidate(md tenor.Metadata, personRoles []PersonRole) (organizationCandidate, bool) {
+func toOrganizationCandidate(md tenor.Metadata, personRoles personRoleFilter) (organizationCandidate, bool) {
 	var kildedata struct {
 		Organisasjonsnummer string `json:"organisasjonsnummer"`
 		Organisasjonsform   struct {
@@ -684,9 +703,9 @@ func toOrganizationCandidate(md tenor.Metadata, personRoles []PersonRole) (organ
 		if k.hovedenhet == "" && organizationNumberRe.MatchString(kildedata.Underenhet.Hovedenhet) {
 			k.hovedenhet = kildedata.Underenhet.Hovedenhet
 		}
-	} else if len(personRoles) > 0 {
-		k.person = personWithRoles(kildedata.Rollegrupper, personRoleCodes(personRoles))
-		k.personRole = joinPersonRoles(personRoles)
+	} else if len(personRoles.roles) > 0 {
+		k.person = personWithRoles(kildedata.Rollegrupper, personRoleCodes(personRoles.roles), personRoles.exact)
+		k.personRole = joinPersonRoles(personRoles.roles)
 	} else if personIdentifier, code := leader(kildedata.Organisasjonsform.Kode, kildedata.Rollegrupper); personIdentifier != "" {
 		k.person, k.personRole = personIdentifier, personRoleByCode(code).Name
 	}

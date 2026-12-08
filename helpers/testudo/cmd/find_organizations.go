@@ -35,7 +35,10 @@ type organizationsOptions struct {
 	// personRoles are the roles one person has in the organization, e.g.
 	// styreleder, or daglig-leder and styreleder. Empty means the leader.
 	personRoles []string
-	output      outputOptions
+	// exactPersonRoles requires that the person has no other roles in the
+	// organization than personRoles.
+	exactPersonRoles bool
+	output           outputOptions
 }
 
 // defaultOrganizationColumns are the CSV columns without --columns.
@@ -139,6 +142,9 @@ func (o *organizationsOptions) validate(countSet bool) error {
 			return fmt.Errorf("%w: --person-role has %q more than once", errs.Invalid, name)
 		}
 	}
+	if o.exactPersonRoles && len(o.personRoles) == 0 {
+		return fmt.Errorf("%w: --exact-person-roles needs --person-role", errs.Invalid)
+	}
 
 	// --unit-type, --orgno and --organization-role each select the
 	// organizations in their own way.
@@ -203,7 +209,9 @@ With --person-role it is a person with that role in Enhetsregisteret, e.g.
 styreleder or styremedlem. Some unit types have no leader, e.g. VPFO, so use
 --person-role kontaktperson for them. With several comma-separated roles, e.g.
 --person-role daglig-leder,styreleder, it is one person who has them all, and
-organizations without such a person are left out.
+organizations without such a person are left out. With --exact-person-roles
+the person has those roles and no others in the organization, e.g. a
+kontaktperson who is not also daglig leder.
 
 Without flags, AS organizations are fetched. Choose other unit types with
 --unit-type, specific organizations with --orgno, or organizations that hold a
@@ -234,6 +242,7 @@ underenheter, or with --subunits, the hovedenheter.`,
   testudo find organizations --unit-type pre --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
+  testudo find organizations --unit-type nuf --person-role kontaktperson --exact-person-roles --count 5 --format csv --columns organizationIdentifier,personRole,ssn
   testudo find organizations --orgno 313490114 --format csv
   testudo find organizations --organization-role regnskapsforer --count 5 --format csv
   testudo find organizations --organization-role konkursdebitor --count 5 --format csv --columns organizationIdentifier,roleInOrganizationIdentifier`,
@@ -290,6 +299,10 @@ underenheter, or with --subunits, the hovedenheter.`,
 		"Comma-separated roles one person has in the organization (default: the leader): "+parties.PersonRoleNames(),
 	)
 	cmd.Flags().BoolVar(
+		&opts.exactPersonRoles, "exact-person-roles", false,
+		"The person has exactly the roles in --person-role, and no others in the organization",
+	)
+	cmd.Flags().BoolVar(
 		&opts.jsonOutput, "json", false,
 		"Print as JSON, with the parties from Register",
 	)
@@ -328,12 +341,17 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		OrganizationNumbers: opts.organizationNumbers,
 		OrganizationRole:    opts.organizationRole,
 		PersonRoles:         opts.personRoles,
+		ExactPersonRoles:    opts.exactPersonRoles,
 		Env:                 opts.env,
 	}
 	person := "the leader"
 	switch n := len(opts.personRoles); {
+	case n == 1 && opts.exactPersonRoles:
+		person = "a person who is only " + opts.personRoles[0]
 	case n == 1:
 		person = opts.personRoles[0]
+	case n > 1 && opts.exactPersonRoles:
+		person = "one person who is only " + strings.Join(opts.personRoles[:n-1], ", ") + " and " + opts.personRoles[n-1]
 	case n > 1:
 		person = "one person who is " + strings.Join(opts.personRoles[:n-1], ", ") + " and " + opts.personRoles[n-1]
 	}

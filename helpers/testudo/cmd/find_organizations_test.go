@@ -174,6 +174,8 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		{"one unknown person role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", "sjef"}}, false, `unknown --person-role "sjef"`},
 		{"empty person role", organizationsOptions{count: 1, personRoles: []string{"daglig-leder", ""}}, false, "--person-role has an empty role"},
 		{"person role twice", organizationsOptions{count: 1, personRoles: []string{"styreleder", "daglig-leder", "styreleder"}}, false, `--person-role has "styreleder" more than once`},
+		{"exact person roles", organizationsOptions{count: 1, personRoles: []string{"kontaktperson"}, exactPersonRoles: true}, false, ""},
+		{"exact person roles without a role", organizationsOptions{count: 1, exactPersonRoles: true}, false, "--exact-person-roles needs --person-role"},
 		{"subunits", organizationsOptions{count: 1, subunits: true, unitTypes: []string{"ENK"}}, false, ""},
 		{"BEDR is not a unit type", organizationsOptions{count: 1, unitTypes: []string{"BEDR"}}, false, "unknown --unit-type"},
 		{"ADOS", organizationsOptions{count: 1, unitTypes: []string{"ados"}}, false, ""},
@@ -454,5 +456,52 @@ func TestRunOrganizationsRoleCSVAndJSON(t *testing.T) {
 	}
 	if _, exists := rows[0]["klienter"]; exists {
 		t.Errorf("klienter should not be present: %v", rows[0])
+	}
+}
+
+func TestRunOrganizationsExactPersonRoles(t *testing.T) {
+	holder := func(code, personIdentifier string) string {
+		return `{"type":{"kode":"` + code + `"},"person":{"foedselsnummer":"` + personIdentifier + `"},"fratraadt":"N"}`
+	}
+	group := func(code string, roles ...string) string {
+		return `{"type":{"kode":"` + code + `"},"roller":[` + strings.Join(roles, ",") + `]}`
+	}
+	doc := func(orgNumber string, groups ...string) map[string]any {
+		source := `{"organisasjonsnummer":"` + orgNumber + `","organisasjonsform":{"kode":"NUF"},"rollegrupper":[` + strings.Join(groups, ",") + `]}`
+		return map[string]any{"tenorMetadata": map[string]any{"id": orgNumber, "kildedata": source}}
+	}
+	// The kontaktperson of the first is also daglig leder. The second has a
+	// kontaktperson who is only that. The third has two kontaktpersoner, and
+	// the second of them is only that.
+	docs := []map[string]any{
+		doc("000000001", group("DAGL", holder("DAGL", "11111111111")), group("KONT", holder("KONT", "11111111111"))),
+		doc("000000002", group("DAGL", holder("DAGL", "11111111112")), group("KONT", holder("KONT", "22222222222"))),
+		doc("000000003", group("DAGL", holder("DAGL", "11111111113")), group("KONT", holder("KONT", "11111111113"), holder("KONT", "33333333333"))),
+	}
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		tenortest.Respond(w, len(docs), docs...)
+	})
+
+	var out, log bytes.Buffer
+	opts := &organizationsOptions{count: 3, unitTypes: []string{"NUF"}, personRoles: []string{"kontaktperson"}, exactPersonRoles: true,
+		output: outputOptions{format: "csv", columns: "organizationIdentifier,personRole,ssn"}}
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	if want := "organizationIdentifier,personRole,ssn\n000000002,kontaktperson,22222222222\n000000003,kontaktperson,33333333333\n"; out.String() != want {
+		t.Errorf("csv = %q", out.String())
+	}
+	if !strings.Contains(log.String(), "Fetching 3 organizations with a person who is only kontaktperson from Tenor") {
+		t.Errorf("log = %q", log.String())
+	}
+
+	// Without --exact-person-roles, the first kontaktperson of each.
+	out.Reset()
+	opts.exactPersonRoles = false
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	if want := "organizationIdentifier,personRole,ssn\n000000001,kontaktperson,11111111111\n000000002,kontaktperson,22222222222\n000000003,kontaktperson,11111111113\n"; out.String() != want {
+		t.Errorf("csv without exact = %q", out.String())
 	}
 }
