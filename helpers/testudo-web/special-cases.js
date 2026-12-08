@@ -1,0 +1,207 @@
+// Special cases: test subjects that testudo cannot find by searching Tenor,
+// but that the tests in this repository already use, such as persons with
+// thousands of parties. Each case lists its test data per environment, with
+// links to where it is used in Altinn and to where it comes from. The data is
+// copied from the tests, which say it drifts over time; the source link says
+// where to check it.
+
+import { accessManagementUrl, appsUrl, arbeidsflateUrl } from "./links.js";
+
+const repo = "https://github.com/Altinn/altinn-platform-validation-tests/blob/main/";
+
+/**
+ * @typedef {{label: string, value: string, copy?: boolean}} Fact
+ * @typedef {{title: string, facts: Fact[], note?: string}} Subject
+ * @typedef {{text: string, href: string}} Link
+ */
+
+/**
+ * A special case.
+ *
+ * @typedef {object} SpecialCase
+ * @property {string} id A name for it, for the page.
+ * @property {string} title What the test subjects are.
+ * @property {string} icon The icon, from icons.js.
+ * @property {string} summary One line about them.
+ * @property {string} use What to test with them.
+ * @property {{[env: string]: Subject[]}} subjects The test subjects in each environment.
+ * @property {function(string): Link[]} links The pages in Altinn to test, for an environment.
+ * @property {Link[]} sources Where the test data comes from.
+ * @property {string} [missing] What is missing, if anything.
+ */
+
+/**
+ * A person to log in as, with how many of something they have.
+ *
+ * @param {string} pid The fødselsnummer.
+ * @param {string} name The name, or empty if the tests do not say.
+ * @param {string} count How many, e.g. "15 000 avgivere".
+ * @returns {Subject} The subject.
+ */
+function person(pid, name, count) {
+    // Without a name, the number is the title.
+    const facts = [{ label: "Fødselsnr.", value: pid, copy: true }];
+    if (name) {
+        facts.push({ label: "Antall", value: count });
+    }
+    return { title: name || count, facts };
+}
+
+/** @type {SpecialCase[]} */
+export const specialCases = [
+    {
+        id: "many-parties",
+        title: "Personer med mange avgivere",
+        icon: "people",
+        summary: "Personer som kan handle på vegne av tusenvis av virksomheter og personer.",
+        use: "Aktørvalget, «Alle virksomheter» i arbeidsflaten, og ytelsen til authorized parties.",
+        subjects: {
+            tt02: [
+                person("06095101567", "", "≈ 48 000 avgivere"),
+                person("22877497392", "", "≈ 15 000 avgivere"),
+                person("05897398887", "", "≈ 15 000 avgivere"),
+                person("13886499404", "", "≈ 13 000 avgivere"),
+                person("14836599080", "BAKTANKE USYMMETRISK", "6 088 avgivere"),
+                person("24856398710", "AKTOR SIKKER", "5 795 avgivere"),
+            ],
+            at23: [
+                person("22877497392", "", "≈ 15 000 avgivere"),
+                person("13886499404", "", "≈ 13 000 avgivere"),
+                person("14836599080", "", "≈ 6 000 avgivere"),
+                person("24856398710", "AKTOR SIKKER", "5 784 avgivere"),
+                person("30867297010", "BEVILLING STANDHAFTIG", "5 517 avgivere"),
+                person("11866598926", "HANDEL OPTIMISTISK", "5 513 avgivere"),
+            ],
+            yt01: [
+                person("20041065185", "", "≈ 95 000 avgivere"),
+                person("14022216091", "", "≈ 80 000 avgivere"),
+                person("21070450361", "", "≈ 47 000 avgivere"),
+                person("10121251049", "", "≈ 30 000 avgivere"),
+            ],
+        },
+        links: (env) => [
+            { text: "Arbeidsflaten", href: arbeidsflateUrl(env) },
+            { text: "Fullmakter jeg har fått", href: accessManagementUrl(env, "received-from") },
+        ],
+        sources: [
+            { text: "K6: authorized parties for brukere med mange avgivere", href: `${repo}K6/api/tests/access-management/resource-owner/get-authorized-parties/for-user-many-parties/end-users.js` },
+            { text: "K6: åpne arbeidsflaten", href: `${repo}K6/browser/arbeidsflate/open-arbeidsflate.js` },
+        ],
+    },
+    {
+        id: "many-consents",
+        title: "Personer med mange samtykker",
+        icon: "check",
+        summary: "Personer med hundrevis av samtykkeforespørsler.",
+        use: "Samtykkeloggen og lista over samtykkeforespørsler, særlig hvor fort de laster.",
+        subjects: {
+            yt01: [
+                { title: "879 samtykkeforespørsler", facts: [{ label: "User ID", value: "4503247", copy: true }, { label: "Party UUID", value: "7274d8d6-231a-42a6-b311-0d3a425268ef", copy: true }] },
+                { title: "787 samtykkeforespørsler", facts: [{ label: "User ID", value: "4547151", copy: true }, { label: "Party UUID", value: "1d536653-c312-4b6d-8b78-a260120beab3", copy: true }] },
+                { title: "622 samtykkeforespørsler", facts: [{ label: "User ID", value: "4540067", copy: true }, { label: "Party UUID", value: "3f392def-da31-4284-af0d-1bcca530c81c", copy: true }] },
+                { title: "502 samtykkeforespørsler", facts: [{ label: "User ID", value: "4549387", copy: true }, { label: "Party UUID", value: "20451a46-0aa8-4d55-b620-f7aef42657c5", copy: true }] },
+            ],
+        },
+        missing: "Testene har bare personer med mange samtykker i yt01, og bare med user ID og party UUID, ikke fødselsnummer.",
+        links: (env) => [
+            { text: "Aktive samtykker", href: accessManagementUrl(env, "consent/active") },
+            { text: "Samtykkelogg", href: accessManagementUrl(env, "consent/log") },
+        ],
+        sources: [
+            { text: "K6: samtykker i verste fall", href: `${repo}K6/api/tests/access-management-bff/consent/commons.js` },
+        ],
+    },
+    {
+        id: "system-users",
+        title: "Systembrukere",
+        icon: "gear",
+        summary: "Virksomheter med systembrukere, og personene som kan styre dem.",
+        use: "Oversikten over systembrukere, endringsforespørsler med sideinndeling, og godkjenning av forespørsler.",
+        subjects: {
+            tt02: [
+                {
+                    title: "DYREBAR FIRKANTET TIGER AS – kunde med 120 endringsforespørsler",
+                    facts: [
+                        { label: "Org.nr.", value: "313490114", copy: true },
+                        { label: "Logg inn som", value: "03874998779", copy: true },
+                        { label: "System", value: "312605031_PaginationChangeRequests" },
+                    ],
+                    note: "Daglig leder kan godkjenne. 120 ventende endringsforespørsler, så lista har tre sider.",
+                },
+                {
+                    title: "Leverandør med egen Maskinporten-klient",
+                    facts: [
+                        { label: "Org.nr.", value: "313175650", copy: true },
+                        { label: "System", value: "313175650_ForretningsføringLeverandør" },
+                    ],
+                    note: "Brukes til systembrukertoken. Bare i tt02, siden test.maskinporten.no hører til tt02.",
+                },
+            ],
+            at23: [
+                {
+                    title: "DYREBAR FIRKANTET TIGER AS – kunde med 120 endringsforespørsler",
+                    facts: [
+                        { label: "Org.nr.", value: "313490114", copy: true },
+                        { label: "Logg inn som", value: "03874998779", copy: true },
+                        { label: "System", value: "312605031_PaginationChangeRequests" },
+                    ],
+                    note: "Daglig leder kan godkjenne. 120 ventende endringsforespørsler, så lista har tre sider.",
+                },
+            ],
+            at22: [
+                {
+                    title: "Systembruker som er tilgangsstyrer",
+                    facts: [
+                        { label: "System", value: "314242726_bruno-systembruker-som-tilgangsstyrer" },
+                        { label: "Eier", value: "314242726", copy: true },
+                        { label: "Logg inn som", value: "30856499983", copy: true },
+                    ],
+                    note: "Eies av regnskapsføreren ULASTELIG RETTFERDIG TIGER AS. Logg inn som daglig leder.",
+                },
+            ],
+        },
+        links: (env) => [
+            { text: "Systembrukere", href: accessManagementUrl(env, "systemuser/overview") },
+        ],
+        sources: [
+            { text: "K6: endringsforespørsler for systembrukere", href: `${repo}K6/api/tests/authentication/change-request-system-user/commons.js` },
+            { text: "K6: systembrukertoken", href: `${repo}K6/api/tests/authentication/system-user-token/commons.js` },
+        ],
+    },
+    {
+        id: "system-user-app",
+        title: "Altinn-app som kan sendes inn med systembruker",
+        icon: "app",
+        summary: "En app som tar imot innsending fra en systembruker.",
+        use: "Innsending fra fagsystem via systembruker, fra start til slutt.",
+        subjects: {},
+        missing: "Ingen tester i repoet sender inn en app med systembruker ennå. Det nærmeste er Bruksmønster-testtjenesten, som en person sender inn i Playwright-testene.",
+        links: (env) => appsUrl(env) ? [{ text: "Bruksmønster-testtjenesten (ttd/brukermonster-test-app)", href: `${appsUrl(env)}/brukermonster-test-app` }] : [],
+        sources: [
+            { text: "Playwright: innsending av app", href: `${repo}playwright/tests/apps/innsending.spec.ts` },
+        ],
+    },
+    {
+        id: "many-poa-holders",
+        title: "Virksomhet med mange fullmaktshavere",
+        icon: "building",
+        summary: "En virksomhet der tilgangspakkene er gitt til mange personer, opptil 100 på én pakke.",
+        use: "Lister over hvem som har en tilgangspakke, og forhåndsvisning av fullmaktshavere.",
+        subjects: Object.fromEntries(["at22", "at23", "tt02"].map((env) => [env, [{
+            title: "KORREKT LIKEGYLDIG TIGER AS",
+            facts: [
+                { label: "Org.nr.", value: "311715666", copy: true },
+                { label: "Logg inn som", value: "24855497162", copy: true },
+                { label: "Fullmakter", value: "Skatt næring 100, Posttjenester 10, Byggesøknad 5, Plansak 3, Skattegrunnlag 2, Bærekraft 1" },
+            ],
+            note: "Logg inn som daglig leder og velg virksomheten.",
+        }]])),
+        links: (env) => [
+            { text: "Brukere", href: accessManagementUrl(env, "users") },
+            { text: "Fullmaktsoversikt", href: accessManagementUrl(env, "poa-overview") },
+        ],
+        sources: [
+            { text: "altinn-auth#829: testdata", href: "https://github.com/Altinn/altinn-auth/issues/829#issuecomment-5538789708" },
+        ],
+    },
+];

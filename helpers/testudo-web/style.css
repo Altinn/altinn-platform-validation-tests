@@ -630,3 +630,91 @@ select[multiple].ds-input {
 .choices legend {
     margin-bottom: 4px;
 }
+
+/* Spesial-caser: a page of cards, one per case. */
+.special-page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+}
+
+.special-intro {
+    max-width: 52rem;
+    margin-bottom: 24px;
+}
+
+.special-intro .subtle {
+    margin-top: 6px;
+}
+
+.special-cases {
+    display: grid;
+    gap: 20px;
+}
+
+.special-case {
+    padding: 24px;
+}
+
+.special-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.special-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 20px;
+}
+
+.special-head .subtle {
+    margin-top: 2px;
+}
+
+.special-use {
+    margin-top: 14px;
+}
+
+.subjects {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.subject {
+    padding: 14px 16px;
+    border: var(--border);
+    border-radius: 6px;
+    background: var(--ds-color-neutral-background-tinted);
+}
+
+.subject-title {
+    font-weight: 500;
+}
+
+.special-empty {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 1px dashed var(--ds-color-neutral-border-default);
+    border-radius: 6px;
+    color: var(--ds-color-neutral-text-subtle);
+}
+
+.special-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.special-sources {
+    margin-top: 14px;
+}

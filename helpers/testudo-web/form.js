@@ -36,8 +36,8 @@ let personRoles = [];
 let personRolesByUnitType = {};
 let personRolesByOrganizationRole = {};
 
-// What to find: persons or organizations. It is also the id of the
-// fieldset with the fields for it.
+// What to find: persons or organizations, the id of the fieldset with the
+// fields for it, or special for the Spesial-caser tab, which has no form.
 let mode = modes[0];
 
 /**
@@ -189,6 +189,9 @@ function setMode(newMode) {
             link.removeAttribute("aria-current");
         }
     }
+    // Spesial-caser is a page of its own instead of the form and the result.
+    document.getElementById("search-page").hidden = mode === "special";
+    document.getElementById("special-page").hidden = mode !== "special";
     update();
 }
 
@@ -299,7 +302,10 @@ function update() {
         }
     }
 
-    command.textContent = commandLine(activeFieldset().dataset.command, parameters());
+    // Spesial-caser has no form, so no command.
+    if (activeFieldset()) {
+        command.textContent = commandLine(activeFieldset().dataset.command, parameters());
+    }
 }
 
 /**

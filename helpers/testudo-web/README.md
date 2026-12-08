@@ -61,6 +61,14 @@ environment, for example `?orgno=310343013&env=tt02#organizations`, so a link
 opens the same roles. A link to `#roles`, from when the roles had a tab of
 their own, opens Virksomheter.
 
+Spesial-caser, the third tab, lists test subjects that cannot be found by
+searching Tenor but that the tests in this repository use: persons with many
+avgivere, persons with many samtykker, system users, an app that takes a
+system user, and a virksomhet with many fullmaktshavere. Each shows its test
+data for the environment chosen in the top bar, links to the pages in Altinn
+to test, and the test or issue the data comes from. The data drifts, so the
+source is where to check it.
+
 It is plain HTML, JavaScript and CSS, with
 [Designsystemet](https://designsystemet.no) and its Altinn theme from a CDN
 (`@digdir/designsystemet-css`, `@digdir/designsystemet-theme` and
@@ -82,6 +90,8 @@ independent of testudo, and can be served by any static web server.
 | `links.js` | Links to Altinn, such as the vergemål in Access Management, for each environment. |
 | `icons.js` | Icons from Bootstrap Icons, inlined as SVG. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
+| `special.js` | The Spesial-caser tab: the cases as cards for the chosen environment. |
+| `special-cases.js` | The special cases: test subjects testudo cannot search for, such as persons with many avgivere, copied from the tests in this repository, with links to Altinn and to their source. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
 

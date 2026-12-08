@@ -47,10 +47,11 @@
         <nav class="modes" aria-label="Hva du vil finne">
             <a aria-current="page" href="#persons" data-mode="persons">Personer</a>
             <a href="#organizations" data-mode="organizations">Virksomheter</a>
+            <a href="#special" data-mode="special">Spesial-caser</a>
         </nav>
     </header>
 
-    <main class="layout">
+    <main id="search-page" class="layout">
         <form id="find-form" class="surface panel" novalidate>
             <fieldset id="persons" data-endpoint="/find/persons" data-command="find persons">
                 <div class="panel-head">
@@ -199,6 +200,16 @@
                 <pre id="raw" class="mono" hidden></pre>
             </div>
         </section>
+    </main>
+
+    <!-- Spesial-caser: test subjects testudo cannot search for, from the tests. -->
+    <main id="special-page" class="special-page" hidden>
+        <div class="special-intro">
+            <h2 class="head">Spesial-caser</h2>
+            <p class="subtle">Testdata som ikke kan søkes fram i Tenor, men som testene i dette repoet bruker. Dataene vises for
+                miljøet du har valgt øverst til høyre. De kan endre seg over tid, så sjekk kilden hvis noe ikke stemmer.</p>
+        </div>
+        <div id="special-cases" class="special-cases"></div>
     </main>
 </body>
 </html>

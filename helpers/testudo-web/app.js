@@ -10,6 +10,7 @@
 //               when its row is opened, errors, Copy and Download
 //   roles.js    the roles in organizations as cards
 //   csv.js      parses the CSV from testudo serve
+//   special.js  the Spesial-caser tab, with the cases in special-cases.js
 //
 // The navbar chooses what to find, and the address says which, e.g.
 // #organizations. ?orgno=310343013&env=tt02 in the address finds those
@@ -19,6 +20,7 @@
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
 import { currentSearch, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
 import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
+import { renderSpecialCases } from "./special.js";
 
 init();
 
@@ -37,6 +39,11 @@ async function init() {
     }
     setUpForm(options, find);
     setUpResult(rolesOf);
+    // Spesial-caser shows the test data for the chosen environment.
+    const specialCases = document.getElementById("special-cases");
+    const env = document.getElementById("env");
+    renderSpecialCases(specialCases, env.value);
+    env.addEventListener("change", () => renderSpecialCases(specialCases, env.value));
 
     const linked = new URLSearchParams(location.search);
     if (linked.get("orgno")) {
