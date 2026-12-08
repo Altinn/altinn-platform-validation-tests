@@ -17,11 +17,13 @@ FROM ${TESTUDO_IMAGE} AS testudo
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 RUN apk upgrade --no-cache && \
     apk add --no-cache git && \
-    adduser -D -u 12345 k6 && \
-    install -d -o k6 -g k6 /workspace
+    adduser -D -u 12345 k6-action && \
+    install -d -o k6-action -g k6-action /workspace
 COPY --from=registry.k8s.io/kubectl:v1.37.3@sha256:82f06779a0dcd86225ffdb96c005418b9716093a39907a5ecf686d7a22e6b788 /bin/kubectl /usr/local/bin/kubectl
 COPY --from=k6 /usr/bin/k6 /usr/bin/k6
 COPY --from=testudo /usr/local/bin/testudo /usr/local/bin/testudo
-USER 12345
+# uid 12345. A pod with runAsNonRoot: true must also set runAsUser: 12345,
+# since Kubernetes cannot check a user name.
+USER k6-action
 WORKDIR /workspace
 CMD ["testudo", "--help"]

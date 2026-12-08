@@ -25,4 +25,6 @@ FROM release
 COPY --from=checked /tmp/k6 /usr/bin/k6
 USER root
 RUN apk upgrade --no-cache
-USER 12345
+# k6 is the user in Grafana's image, uid 12345. A pod with runAsNonRoot: true
+# must also set runAsUser: 12345, since Kubernetes cannot check a user name.
+USER k6
