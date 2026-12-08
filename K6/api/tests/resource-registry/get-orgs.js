@@ -47,5 +47,3 @@ export default function () {
     OrgListDomainChecks.CheckOrgNumbers(orgList, EXPECTED_ORG_NUMBERS, "ResourceOwnerGetOrgs");
 }
 
-// add the custom reporting for this test to the default summary
-export { handleSummary } from "../../../common-imports.js";
