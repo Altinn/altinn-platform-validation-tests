@@ -1,0 +1,7 @@
+Hey Claude
+
+We want to deploy testudo soon.
+Can you fork this repo and open a PR to add a namespace (testudo) where we can deploy testudo?
+https://github.com/Altinn/altinn-platform/blob/main/infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_namespaces.tf
+
+Then you can come back to this repo and create a k8s Deployment in the infra/k8s folder for example. Use the testudo namespace created above and the Docker image we built previously.
