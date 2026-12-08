@@ -1,12 +1,16 @@
 // The form: fills it with the choices from GET /options, shows the fields
 // that apply to what is chosen, and turns it into the query parameters of
 // the endpoint. Only what is shown is sent, since a disabled field is left
-// out of the form data.
+// out of the form data. What to find, persons, organizations or roles, is
+// chosen in the navbar, and is in the address, e.g. #roles.
 
 import { commandLine } from "./command.js";
 
+const navLinks = [...document.querySelectorAll("a[data-mode]")];
+const modes = navLinks.map((link) => link.dataset.mode);
 const form = document.getElementById("find-form");
 const findButton = document.getElementById("find");
+const randomButton = document.getElementById("random-organization");
 const jsonBox = document.getElementById("json");
 const command = document.getElementById("command");
 const unitTypeSelect = document.getElementById("unit-type");
@@ -17,6 +21,10 @@ const personRoleSelect = document.getElementById("person-role");
 let personRoles = [];
 let personRolesByUnitType = {};
 let defaultUnitType = "";
+
+// What to find: persons, organizations or roles. It is also the id of the
+// fieldset with the fields for it.
+let mode = modes[0];
 
 /**
  * Fills the form with the choices and wires up its events.
@@ -45,17 +53,88 @@ export function setUpForm(options, onSubmit) {
         event.preventDefault();
         onSubmit();
     });
-    update();
+    for (const link of navLinks) {
+        link.addEventListener("click", (event) => {
+            // Ctrl+click and the like open the link in a new tab, as usual.
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            // Followed, the link would scroll to the fieldset with the same
+            // id. The organizations of a roles search are dropped from the
+            // address, since they would bring Roles back on reload.
+            event.preventDefault();
+            history.pushState(null, "", `${location.pathname}#${link.dataset.mode}`);
+            setMode(link.dataset.mode);
+        });
+    }
+    // Back and Forward go to what was chosen before.
+    window.addEventListener("popstate", () => setMode(modeInAddress()));
+    setMode(modeInAddress());
 }
 
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons or organizations, the path of the endpoint, and its query parameters.
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons, organizations or roles, the path of the endpoint, and its query parameters.
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
     return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters() };
+}
+
+/**
+ * Gives the chosen environment.
+ *
+ * @returns {string} The environment, e.g. at23.
+ */
+export function currentEnv() {
+    return form.elements.env.value;
+}
+
+/**
+ * Switches to Roles and puts organization numbers in the form, as if they
+ * were typed.
+ *
+ * @param {string} organizationNumbers Comma-separated organization numbers.
+ * @param {string} [env] The environment, if it should change and is one of the choices.
+ */
+export function setRoleOrganizations(organizationNumbers, env) {
+    document.getElementById("roles-orgno").value = organizationNumbers;
+    if (env && [...form.elements.env.options].some((option) => option.value === env)) {
+        form.elements.env.value = env;
+    }
+    setMode("roles");
+}
+
+/**
+ * Shows the fields for persons, organizations or roles, and marks it in the
+ * navbar.
+ *
+ * @param {string} newMode persons, organizations or roles.
+ */
+function setMode(newMode) {
+    mode = newMode;
+    for (const link of navLinks) {
+        const active = link.dataset.mode === mode;
+        link.classList.toggle("active", active);
+        if (active) {
+            link.setAttribute("aria-current", "page");
+        } else {
+            link.removeAttribute("aria-current");
+        }
+    }
+    update();
+}
+
+/**
+ * Gives what to find from the address, e.g. #roles, or persons when it says
+ * nothing.
+ *
+ * @returns {string} persons, organizations or roles.
+ */
+function modeInAddress() {
+    const fromHash = location.hash.slice(1);
+    return modes.includes(fromHash) ? fromHash : modes[0];
 }
 
 /**
@@ -65,7 +144,7 @@ export function currentSearch() {
  * @param {boolean} busy Whether a request is running.
  */
 export function setBusy(busy) {
-    findButton.disabled = busy;
+    findButton.disabled = randomButton.disabled = busy;
     findButton.querySelector(".spinner-border").hidden = !busy;
     findButton.querySelector(".label").textContent = busy ? "Finding…" : "Find";
 }
@@ -117,7 +196,6 @@ function fillColumns(mode, options) {
  * Shows the fields for what is chosen, and the command that does the same.
  */
 function update() {
-    const mode = form.elements.mode.value;
     for (const fieldset of form.querySelectorAll("fieldset[data-endpoint]")) {
         fieldset.disabled = fieldset.hidden = fieldset.id !== mode;
     }
@@ -133,6 +211,8 @@ function update() {
     for (const input of form.querySelectorAll("input[name=column]")) {
         input.disabled = jsonBox.checked;
     }
+    // Roles are always JSON, shown as cards.
+    document.getElementById("json-option").hidden = mode === "roles";
 
     command.textContent = commandLine(activeFieldset().dataset.command, parameters());
 }
@@ -165,12 +245,13 @@ function listPersonRoles(by) {
 }
 
 /**
- * Gives the fieldset for persons or organizations, whichever is chosen.
+ * Gives the fieldset for persons, organizations or roles, whichever is
+ * chosen.
  *
  * @returns {HTMLFieldSetElement} The fieldset.
  */
 function activeFieldset() {
-    return document.getElementById(form.elements.mode.value);
+    return document.getElementById(mode);
 }
 
 /**
@@ -183,12 +264,13 @@ function parameters() {
     const data = new FormData(form);
     const params = new URLSearchParams();
     for (const [name, value] of data) {
-        if (!["mode", "by", "column"].includes(name) && value !== "") {
+        if (!["by", "column"].includes(name) && value !== "") {
             params.append(name, value);
         }
     }
 
-    if (jsonBox.checked) {
+    // The roles are shown as cards, made from the JSON.
+    if (jsonBox.checked || mode === "roles") {
         params.set("format", "json");
     } else {
         params.set("format", "csv");

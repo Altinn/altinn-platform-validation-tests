@@ -22,6 +22,7 @@ build, which is the one to use on your own machine, leaves them out, see
 - [How it picks parties](#how-it-picks-parties)
 - [find persons](#find-persons)
 - [find organizations](#find-organizations)
+- [find roles](#find-roles)
 - [Output](#output)
 - [API](#api)
 - [notify playwright](#notify-playwright)
@@ -248,13 +249,131 @@ the organization in the `ADOS` role. This also applies to `--orgno`.
 
 The default is `organizationIdentifier,displayName,partyId,partyUuid`.
 
+## find roles
+
+Shows who has the roles in organizations in Enhetsregisteret: daglig leder,
+the board, regnskapsfører, revisor, prokura, signatur and so on, resigned roles
+included. The roles are read from Tenor, so no access to
+Brønnøysundregistrene is needed. Persons get their name, date of birth and
+status from Folkeregisteret, and organizations that hold a role get their name
+and unit type from Enhetsregisteret, both in Tenor.
+
+Unlike the other find commands, it shows the roles whether or not the holders
+exist in Register. Those that do get their party for `--env`: `partyUuid`,
+`partyId` and `userId`.
+
+```bash
+testudo find roles --orgno 310343013 --env tt02
+```
+```
+Fetching the roles in 310343013 from Tenor
+310343013	DAGL	Daglig leder	13812848970	USIKKER KUNDE
+310343013	DAGL	Daglig leder	26878799320	ALLSLAGS PRIS
+310343013	DTPR	Deltaker med proratarisk ansvar (delt ansvar)	13812848970	USIKKER KUNDE
+310343013	DTPR	Deltaker med proratarisk ansvar (delt ansvar)	26878799320	ALLSLAGS PRIS
+310343013	REGN	Regnskapsfører	314255275	ELEKTRONISK FANTASIFULL TIGER AS
+310343013	LEDE	Styrets leder	13812848970	USIKKER KUNDE
+310343013	MEDL	Styremedlem	26878799320	ALLSLAGS PRIS
+-> 7 roles in 1 organization
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--orgno` | | Required. Comma-separated organization numbers, at most 1000. Those Tenor does not have are named and left out. |
+| `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
+| `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
+
+The roles in a group come together, for example both daglig ledere, then the
+board. A signing or prokura rule, such as "Styret i fellesskap", is a role
+without a holder, with the rule in `text`. To see who leads an organization
+that holds a role, such as the regnskapsfører, run the command again with its
+organization number. The [web page](#web-page) shows the roles as cards, with
+a button for that.
+
+**JSON** is not the kildedata, as for the other find commands, but a model of
+its own: each organization with what Enhetsregisteret says about it, and its
+roles in groups.
+
+```json
+[
+  {
+    "organizationIdentifier": "310343013",
+    "name": "TRYGG STØYFRI HUND DA",
+    "unitType": "DA",
+    "unitTypeDescription": "Ansvarlig selskap med delt ansvar",
+    "postalArea": "VINJEØRA",
+    "municipality": "HEIM",
+    "industryCode": "95.310",
+    "industryDescription": "Reparasjon og vedlikehold av motorvogner",
+    "foundedDate": "2003-06-16",
+    "party": { "partyUuid": "e6e9b010-…", "partyId": 51555103, "…": "…" },
+    "groups": [
+      {
+        "code": "DAGL",
+        "description": "Daglig leder",
+        "roles": [
+          {
+            "code": "DAGL",
+            "description": "Daglig leder",
+            "personRole": "daglig-leder",
+            "resigned": false,
+            "holder": {
+              "partyType": "person",
+              "identifier": "13812848970",
+              "name": "USIKKER KUNDE",
+              "dateOfBirth": "1928-01-13",
+              "personStatus": "bosatt",
+              "party": { "partyUuid": "2e257c3a-…", "user": { "userId": 1660656 }, "…": "…" }
+            }
+          }
+        ]
+      }
+    ]
+  }
+]
+```
+
+An organization also has `statuses` when it is `slettet`, `konkurs`,
+`under avvikling` or `under tvangsavvikling`. A role can have
+`liabilityShare`, for example `50 %` for a deltaker with delt ansvar, and
+`text`. An organization that holds a role has `unitType`, and `deleted` when
+it is slettet, instead of `dateOfBirth` and `personStatus`. `party` is left out
+when the organization or holder does not exist in Register, and `holder` is
+empty for a rule.
+
+**CSV columns:**
+
+| Column | Description |
+| --- | --- |
+| `organizationIdentifier` | The organization the role is in. |
+| `organizationName`, `unitType` | Its name and organisasjonsform in Enhetsregisteret. |
+| `partyId`, `partyUuid` | Its party id and party uuid in Register. |
+| `roleGroup`, `roleGroupDescription` | The role group, for example `STYR` and `Styre`. |
+| `role`, `roleDescription` | The role, for example `LEDE` and `Styrets leder`. |
+| `personRole` | The role's name in `--person-role` of `find organizations`, for example `styreleder`, when a person holds it. |
+| `holderType` | `person` or `organization`. |
+| `holderIdentifier` | The holder's fødselsnummer or organization number. |
+| `holderName` | The person's name in Folkeregisteret, or the organization's name in Enhetsregisteret. When Tenor does not have it, the name in Register. |
+| `dateOfBirth`, `personStatus` | A person's date of birth and status in Folkeregisteret, for example `bosatt` or `doed`. |
+| `holderUnitType` | An organization's organisasjonsform. |
+| `holderPartyId`, `holderPartyUuid` | The holder's party id and party uuid in Register. |
+| `userId` | A person's user id in Register. |
+| `resigned` | `true` when the holder has resigned (fratrådt). |
+| `liabilityShare` | A deltaker's share of the liability, for example `50 %`, as Enhetsregisteret writes it. |
+| `text` | Free text about the role, for example `Styret i fellesskap` for a signing rule. |
+
+The default is
+`organizationIdentifier,role,roleDescription,holderIdentifier,holderName,resigned`.
+A rule has no `holderIdentifier`, so CSV with these columns leaves it out;
+text and JSON show it.
+
 ## Output
 
 | Flag | Description |
 | --- | --- |
-| `--format text` | Default. One line per party, tab-separated: the fødselsnummer (and name with `--name`) for persons, and organization number, name and the person's fødselsnummer for organizations. |
+| `--format text` | Default. One line per party, tab-separated: the fødselsnummer (and name with `--name`) for persons, and organization number, name and the person's fødselsnummer for organizations. For roles, one line per role: organization number, role, role text, holder and name, then any free text and `resigned`. |
 | `--format csv` | A header row and one row per party. Choose and order the columns with `--columns`. |
-| `--format json`, `--json` | Everything: the party from Register, and the kildedata from Tenor. Useful for finding out what a party looks like, not for test data. |
+| `--format json`, `--json` | Everything: the party from Register, and the kildedata from Tenor. Useful for finding out what a party looks like, not for test data. For roles, a model of its own, see [find roles](#find-roles). |
 | `--columns a,b,c` | The CSV columns, in that order. Only with `--format csv`. |
 | `--out <file>` | Writes to the file instead of stdout. The file is only written when everything went well. Missing folders are created. |
 
@@ -274,6 +393,7 @@ an endpoint, and its flags are query parameters with the same names:
 | --- | --- | --- |
 | `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `name`, `json`, `env`, `format`, `columns` |
 | `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `role`, `person-role`, `json`, `env`, `format`, `columns` |
+| `GET /find/roles` | `testudo find roles` | `orgno`, `json`, `env`, `format`, `columns` |
 
 ```bash
 testudo serve                  # listens on localhost:8080
@@ -286,6 +406,7 @@ curl "localhost:8080/find/persons?env=at23&count=20&columns=personIdentifier,use
 curl "localhost:8080/find/organizations?env=at23&count=10&unit-type=ENK&columns=organizationIdentifier,ssn,userId"
 curl "localhost:8080/find/organizations?env=at23&count=5&subunits&columns=organizationIdentifier,hovedenhetOrganizationIdentifier"
 curl "localhost:8080/find/organizations?env=at23&count=5&person-role=daglig-leder,styreleder&columns=organizationIdentifier,personRole,ssn"
+curl "localhost:8080/find/roles?env=tt02&orgno=310343013&columns=role,holderIdentifier,holderName,userId"
 ```
 
 The parameters work as the flags do, with these differences:
@@ -304,7 +425,7 @@ The parameters work as the flags do, with these differences:
 | --- | --- |
 | `200` | The result, as `text/csv`, `application/json` or `text/plain`. |
 | `400` | Invalid parameters, or an environment that is not configured. |
-| `404` | Nothing that exists in Register was found. |
+| `404` | Nothing that exists in Register was found, or for `/find/roles`, Tenor has none of the organizations. |
 | `502` | Tenor or Register failed. |
 
 Errors are JSON, for example
@@ -317,7 +438,7 @@ each request and what it fetched to stderr. Stop it with Ctrl+C.
 
 ### Web page
 
-[helpers/testudo-web](../testudo-web/README.md) is a web page for the two
+[helpers/testudo-web](../testudo-web/README.md) is a web page for the find
 endpoints. It is deployed on its own and calls testudo serve from the browser,
 so testudo serve must allow its origin with `--cors-origin`, or the browser
 does not let the page read the responses:

@@ -12,10 +12,15 @@
     <script type="module" src="app.js"></script>
 </head>
 <body class="bg-body-tertiary">
-    <nav class="navbar bg-dark" data-bs-theme="dark">
+    <nav class="navbar navbar-expand bg-dark" data-bs-theme="dark" aria-label="What to find">
         <div class="container-fluid">
             <span class="navbar-brand mb-0 h1">🐢 testudo</span>
-            <span class="navbar-text small">Test persons and organizations from Tenor that exist in Register</span>
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link active" aria-current="page" href="#persons" data-mode="persons">Persons</a></li>
+                <li class="nav-item"><a class="nav-link" href="#organizations" data-mode="organizations">Organizations</a></li>
+                <li class="nav-item"><a class="nav-link" href="#roles" data-mode="roles">Roles</a></li>
+            </ul>
+            <span class="navbar-text small d-none d-lg-inline">Test persons and organizations from Tenor that exist in Register</span>
         </div>
     </nav>
 
@@ -23,13 +28,6 @@
         <div class="row g-3">
             <div class="col-lg-4">
                 <form id="find-form" class="card card-body" novalidate>
-                    <div class="btn-group w-100 mb-3" role="group" aria-label="What to find">
-                        <input type="radio" class="btn-check" name="mode" id="mode-persons" value="persons" checked>
-                        <label class="btn btn-outline-primary" for="mode-persons">Persons</label>
-                        <input type="radio" class="btn-check" name="mode" id="mode-organizations" value="organizations">
-                        <label class="btn btn-outline-primary" for="mode-organizations">Organizations</label>
-                    </div>
-
                     <div class="mb-3">
                         <label for="env" class="form-label">Environment</label>
                         <select id="env" name="env" class="form-select"></select>
@@ -116,7 +114,19 @@
                         </div>
                     </fieldset>
 
-                    <div class="form-check mb-3">
+                    <fieldset id="roles" data-endpoint="/find/roles" data-command="find roles" disabled hidden>
+                        <div class="mb-3">
+                            <label for="roles-orgno" class="form-label">Organization numbers</label>
+                            <div class="input-group">
+                                <input id="roles-orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="310343013,314255275">
+                                <button id="random-organization" type="button" class="btn btn-outline-secondary">Random</button>
+                            </div>
+                            <div class="form-text">Comma-separated. Shows who has each role, resigned roles too.
+                                Random picks an AS that exists in Register.</div>
+                        </div>
+                    </fieldset>
+
+                    <div id="json-option" class="form-check mb-3">
                         <input id="json" type="checkbox" class="form-check-input">
                         <label for="json" class="form-check-label">Everything as JSON instead of columns</label>
                     </div>
@@ -139,6 +149,7 @@
                         <button id="download" type="button" class="btn btn-sm btn-outline-secondary" disabled>Download</button>
                     </div>
                     <div id="error" class="alert m-3" role="alert" hidden></div>
+                    <div id="roles-view" class="result p-3" hidden></div>
                     <div class="table-responsive result">
                         <table id="table" class="table table-sm table-striped table-hover mb-0" hidden>
                             <thead class="table-light"></thead>
