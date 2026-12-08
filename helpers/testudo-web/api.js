@@ -34,7 +34,7 @@ export async function getOptions() {
 /**
  * Calls a find endpoint.
  *
- * @param {string} endpoint The path, /find/persons or /find/organizations.
+ * @param {string} endpoint The path, e.g. /find/persons.
  * @param {URLSearchParams} params The query parameters.
  * @returns {Promise<Response>} The response.
  */
