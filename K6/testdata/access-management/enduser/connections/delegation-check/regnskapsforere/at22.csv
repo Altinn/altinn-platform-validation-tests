@@ -1,4 +1,4 @@
-organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyId,userPartyUuid,clientOrganizationIdentifier,clientPartyUuid,clientPersonRole,clientSsn,clientUserId,clientUserPartyId,clientUserPartyUuid
+organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyId,userPartyUuid,roleInOrganizationIdentifier,roleInPartyUuid,roleInPersonRole,roleInSsn,roleInUserId,roleInUserPartyId,roleInUserPartyUuid
 314240413,b22b86c8-fd7f-46b5-a5e3-942cf53b9b0d,daglig-leder,30817599024,20357229,50657951,48dae4d7-ac06-4294-936a-c9b0386c778a,313098109,df0c0a6e-223f-4155-8f2d-627693886035,innehaver,10845798910,20060732,51155043,09fcbee1-2262-4fdc-99b9-239f17933cf8
 312790300,87a4375e-f061-4b64-a972-2e29151e7330,daglig-leder,25854198923,20365350,50886629,4a9b09a0-2519-4557-a4d5-adbbe4f43289,313889912,0fd1e290-2688-418e-91e0-a7b107a84298,innehaver,12907095507,20085819,50724108,0f54dc62-e587-4083-90e6-0ff15a992524
 214240122,be96ec3f-9801-43e5-9053-20f8ebe5d027,daglig-leder,05868498341,20552375,50295161,722cbe43-378f-467b-a2d4-b3888262c972,312682419,e600af2d-2fd4-4ae5-852d-582bcd214c3c,daglig-leder,31908597624,20149889,50396346,1cef6359-ed0b-4789-8757-26f04368aa3d
