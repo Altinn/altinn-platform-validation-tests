@@ -18,6 +18,13 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
+Under Virksomheter the table shows each organization with the person it was
+found with: Organisasjonsnummer, Navn, Rolle and Fødselsnummer. Rolle i annen
+enhet adds the role and the enhet it is registered in (Registrert hos), and
+Finn underenheter i stedet adds the hovedenhet. Columns that are empty
+outside such a search can only be checked under Teknisk during it, since
+testudo leaves out rows with an empty column.
+
 Under Personer, Hvilke personer? is a list with Alle personer, the default,
 Personer som er verge, Personer som har verge and Døde personer, so it stays
 one line as kinds of persons are added. Døde personer is `--dead`, with the

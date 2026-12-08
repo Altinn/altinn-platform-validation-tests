@@ -6,8 +6,14 @@
 // What the page calls a column, by testudo's name for it.
 const labels = {
     personIdentifier: "Fødselsnummer",
+    ssn: "Fødselsnummer",
     organizationIdentifier: "Organisasjonsnummer",
     displayName: "Navn",
+    lastName: "Etternavn",
+    firstName: "Fornavn",
+    unitType: "Organisasjonsform",
+    personRole: "Rolle",
+    organizationRole: "Rolle i annen enhet",
     dateOfDeath: "Dødsdato",
     vergemaalType: "Vergemålstype",
     vergeRoles: "Vergeroller",
@@ -17,7 +23,14 @@ const labels = {
 // defaults.
 const defaultColumns = {
     persons: ["personIdentifier", "displayName"],
+    // The person each organization comes with, and the party for Download.
+    organizations: ["organizationIdentifier", "displayName", "partyId", "partyUuid", "personRole", "ssn"],
 };
+
+// Columns about another party than the row's, by the start of their names,
+// and what the page calls that party: e.g. roleInDisplayName is the name of
+// the enhet a role is registered in.
+const prefixes = { roleIn: "Registrert hos", hovedenhet: "Hovedenhet" };
 
 // Columns that are for export, not for reading: the party IDs and UUIDs, e.g.
 // partyUuid, wardPartyUuid and hovedenhetPartyId. They are left out of the
@@ -56,6 +69,12 @@ export function isVergeColumn(name) {
  * @returns {string} The name to show.
  */
 export function columnLabel(name, verges = false) {
+    for (const [prefix, party] of Object.entries(prefixes)) {
+        if (name.startsWith(prefix) && name.length > prefix.length) {
+            const own = name[prefix.length].toLowerCase() + name.slice(prefix.length + 1);
+            return `${party}: ${(labels[own] ?? own).toLowerCase()}`;
+        }
+    }
     const ward = name.startsWith("ward");
     if (!verges || (isVergeColumn(name) && !ward)) {
         return labels[name] ?? name;
@@ -76,11 +95,16 @@ export function columnLabel(name, verges = false) {
  * @param {string} mode persons or organizations.
  * @param {string[]} header testudo's names for the columns, in order.
  * @param {boolean} verges Whether verges were found.
- * @returns {Array<{label: string, icon?: string, columns: number[], identifier?: boolean, person?: {fnr?: number, name?: number}}>} The columns, with the indexes of testudo's columns they show.
+ * @returns {Array<{label: string, icon?: string, columns: number[], identifier?: boolean, role?: boolean, person?: {fnr?: number, name?: number}}>} The columns, with the indexes of testudo's columns they show.
  */
 export function tableColumns(mode, header, verges) {
     const shown = header.flatMap((name, i) => shownInTable(name) ? [i] : []);
-    const single = (i, label) => ({ label, columns: [i], identifier: /(Identifier|Id|Uuid)$/.test(header[i]) });
+    const single = (i, label) => ({
+        label,
+        columns: [i],
+        identifier: /(Identifier|Id|Uuid|Ssn)$|^ssn$/.test(header[i]),
+        role: /(Role|^personRole|^organizationRole)$/.test(header[i]),
+    });
     if (!verges) {
         return shown.map((i) => single(i, columnLabel(header[i])));
     }

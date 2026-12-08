@@ -164,7 +164,9 @@ function showTable(search, rows) {
                     Object.assign(document.createElement("span"), { className: "person-fnr", textContent: values[column.person.fnr] ?? "" }),
                 );
             } else {
-                cell.textContent = values[column.columns[0]];
+                // Roles come as e.g. daglig-leder.
+                const value = values[column.columns[0]];
+                cell.textContent = column.role ? value.replaceAll("-", " ") : value;
                 cell.classList.toggle("mono", Boolean(column.identifier));
             }
         }

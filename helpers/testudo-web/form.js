@@ -22,13 +22,39 @@ const vergeSelect = document.getElementById("verge");
 // testudo finds verges by their roles, and this one many verges have.
 const defaultVergeRole = "skatteetaten-skatt";
 
-// The ward columns checked when verges are chosen, so the table shows both
-// persons in each pair, and links to the vergemål.
-const wardColumns = ["wardPersonIdentifier", "wardDisplayName", "wardPartyUuid"];
-
-// Only dead persons have a date of death; testudo leaves out rows with an
-// empty column, so it is checked only for them.
-const deathColumn = "dateOfDeath";
+// Columns that only have values for some searches. testudo leaves out rows
+// with an empty column, so each can only be checked when its search is
+// chosen, and the ones in auto are checked then, and unchecked otherwise.
+// They are for verges (the ward, so the table shows both persons in each
+// pair, and links to the vergemål), dead persons, organizations that hold a
+// role in another enhet (where it is registered), and underenheter (their
+// hovedenhet).
+const conditionalColumns = [
+    {
+        mode: "persons",
+        has: (/** @type {string} */ name) => isVergeColumn(name),
+        when: () => Boolean(vergeRelationChosen()),
+        auto: ["wardPersonIdentifier", "wardDisplayName", "wardPartyUuid"],
+    },
+    {
+        mode: "persons",
+        has: (/** @type {string} */ name) => name === "dateOfDeath",
+        when: () => personKindChosen() === "dead",
+        auto: ["dateOfDeath"],
+    },
+    {
+        mode: "organizations",
+        has: (/** @type {string} */ name) => name === "organizationRole" || name.startsWith("roleIn"),
+        when: () => form.elements.by.value === "organization-role",
+        auto: ["organizationRole", "roleInOrganizationIdentifier", "roleInDisplayName"],
+    },
+    {
+        mode: "organizations",
+        has: (/** @type {string} */ name) => name.startsWith("hovedenhet"),
+        when: () => form.elements.by.value === "unit-type" && form.elements.subunits.checked,
+        auto: ["hovedenhetOrganizationIdentifier", "hovedenhetDisplayName"],
+    },
+];
 
 // From GET /options: all the person roles, and the ones organizations of each
 // unit type, and the holders of each organization role, have.
@@ -67,6 +93,9 @@ export function setUpForm(options, onSubmit) {
 
     // Before the form's own change event, which updates the command.
     form.elements["person-kind"].addEventListener("change", choosePersonKind);
+    for (const input of [...form.elements.by, form.elements.subunits]) {
+        input.addEventListener("change", checkConditionalColumns);
+    }
     form.addEventListener("input", update);
     // The environment is in the top bar, outside the form, so its events do
     // not reach the form.
@@ -128,25 +157,41 @@ function vergeRelationChosen() {
 /**
  * Sets up the form for the persons chosen in Hvilke personer?. Verges and
  * persons with one are the same pairs of a verge and a ward with --verge, so
- * a role is chosen if none is, and the ward columns are checked. Dead persons
- * get their date of death. A column that would be empty is unchecked, since
- * testudo leaves out rows with empty columns.
+ * a role is chosen if none is.
  */
 function choosePersonKind() {
-    const kind = personKindChosen();
-    const verges = Boolean(vergeRelationChosen());
-    if (verges && vergeSelect.selectedOptions.length === 0) {
+    if (vergeRelationChosen() && vergeSelect.selectedOptions.length === 0) {
         for (const option of vergeSelect.options) {
             option.selected = option.value === defaultVergeRole;
         }
     }
-    for (const input of form.querySelectorAll("[data-columns=persons] input[name=column]")) {
-        if (isVergeColumn(input.value)) {
-            input.checked = verges && wardColumns.includes(input.value);
-        } else if (input.value === deathColumn) {
-            input.checked = kind === "dead";
+    checkConditionalColumns();
+}
+
+/**
+ * Checks the columns for the search that is chosen, and unchecks those for
+ * the others, as conditionalColumns says.
+ */
+function checkConditionalColumns() {
+    for (const rule of conditionalColumns) {
+        const chosen = rule.when();
+        for (const input of form.querySelectorAll(`[data-columns=${rule.mode}] input[name=column]`)) {
+            if (rule.has(input.value)) {
+                input.checked = chosen && rule.auto.includes(input.value);
+            }
         }
     }
+}
+
+/**
+ * Tells whether a column has values in the search that is chosen.
+ *
+ * @param {string} columnMode persons or organizations.
+ * @param {string} name testudo's name for the column.
+ * @returns {boolean} False for a column whose search is not chosen.
+ */
+function columnAvailable(columnMode, name) {
+    return conditionalColumns.every((rule) => rule.mode !== columnMode || !rule.has(name) || rule.when());
 }
 
 /**
@@ -296,8 +341,7 @@ function update() {
     for (const container of form.querySelectorAll("[data-columns]")) {
         container.hidden = container.dataset.columns !== mode;
         for (const input of container.querySelectorAll("input[name=column]")) {
-            const persons = container.dataset.columns === "persons";
-            const empty = persons && ((!vergeRelation && isVergeColumn(input.value)) || (kind !== "dead" && input.value === deathColumn));
+            const empty = !columnAvailable(container.dataset.columns, input.value);
             input.disabled = container.hidden || jsonBox.checked || empty;
         }
     }
