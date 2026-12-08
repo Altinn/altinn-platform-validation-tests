@@ -1,33 +1,49 @@
 # testudo web
 
 A web page for [testudo serve](../testudo/README.md#api): a form for finding
-test persons and organizations, and who has the roles in an organization, the
-result as a table (or JSON) with Copy and Download, and the `testudo find`
+test persons and organizations, the result as a table (or JSON) with Copy and
+Download, who has the roles in each organization, and the `testudo find`
 command that does the same. The navbar chooses what to find, and the address
 says which, for example `#organizations`, so Back works and a mode can be
 bookmarked.
 
-Under Persons, a verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does. Under Organizations, no unit type
+The page is in Norwegian, with the words Altinn 3 uses for users, from
+[Ordliste Altinn autorisasjon](https://docs.altinn.studio/nb/authorization/getting-started/terms/):
+an organization is a virksomhet. Only the text on the page is translated. The
+addresses, query parameters, column names, the `testudo find` command, and
+Copy and Download are as testudo has them, so they work with the CLI and the
+API.
+
+Teknisk, under the Finn button and closed at first, has what is only
+needed now and then: the columns, JSON instead of columns, and the
+`testudo find` command that does the same as the form.
+
+Under Personer, a verge role finds verges with the ward instead, as
+[--verge](../testudo/README.md#verges) does. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
-does. Organization role finds revisorer, regnskapsførere and the other
+does. Rolle i annen enhet finds revisorer, regnskapsførere and the other
 organizations that hold an
-[organization role](../testudo/README.md#organization-roles), and then Person
-role lists only the roles the holders of that role have in Tenor. Exactly these
-roles under Person role gives a person with the chosen roles and no others, as
+[organization role](../testudo/README.md#organization-roles), and then
+Personrolle lists only the roles the holders of that role have in Tenor.
+Akkurat disse rollene under Personrolle gives a person with the chosen roles
+and no others, as
 `--exact-person-roles` does.
 
-Under Roles, each organization is a card with its unit type, place, næring,
-when it was founded and its party in Register, followed by a card per role
-group with who holds each role: fødselsnummer or organization number, date of
-birth, user ID and party UUID, each with Copy, and tags for resigned, dead,
-deleted and not in Register. For an organization that holds a role, such as
-the regnskapsfører, a button shows its daglig leder. Random picks an AS that
-exists in Register and shows its roles. The address has the organization
-numbers and environment, for example `?orgno=310343013&env=tt02`, so a link
-opens the same roles.
+A click on an organization in the table opens it to the roles in it, from
+`GET /find/roles`: a card with its unit type, place, næring and when it was
+founded, followed by a card per role group with who holds each role:
+fødselsnummer or organization number, date of birth and user ID, each with
+Copy, and tags for resigned, dead, deleted and not in Register. The party IDs
+and UUIDs of organizations are left out of the table and the cards, since
+they are for export: Copy and Download have them. For an organization that holds a role, such as the
+regnskapsfører, a button shows its daglig leder. This needs the
+`organizationIdentifier` column. Found by organization number, the
+organizations are open from the start, and the address has the numbers and
+environment, for example `?orgno=310343013&env=tt02#organizations`, so a link
+opens the same roles. A link to `#roles`, from when the roles had a tab of
+their own, opens Virksomheter.
 
 It is plain HTML, JavaScript and CSS, with Bootstrap from a CDN, and has no
 build step: the files in this folder are what the browser gets. It is
@@ -41,8 +57,9 @@ independent of testudo, and can be served by any static web server.
 | `api.js` | Talks to testudo serve: reads its address from `config.json`, and calls `GET /options` and the find endpoints. |
 | `form.js` | The form: fills it with the choices, shows the fields that apply, and turns it into query parameters. |
 | `command.js` | The `testudo find` command that does the same as the form. |
-| `result.js` | The result: the status line, the table, JSON or role cards, errors, Copy and Download. |
-| `roles.js` | The roles in organizations as cards, from `GET /find/roles` in JSON. |
+| `result.js` | The result: the status line, the table or JSON, the roles in an organization when its row is opened, errors, Copy and Download. |
+| `roles.js` | The roles in an organization as cards, from `GET /find/roles` in JSON. |
+| `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
 

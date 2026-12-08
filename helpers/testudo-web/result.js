@@ -1,17 +1,23 @@
-// The result: the status line, the table, JSON or role cards, errors, and
-// Copy and Download. Data from Register is written with textContent, never
-// as HTML.
+// The result: the status line, the table or JSON, errors, and Copy and
+// Download. An organization in the table opens to the roles in it, as cards.
+// Data from Register is written with textContent, never as HTML.
 
+import { columnLabel, shownInTable } from "./columns.js";
 import { parseCSV } from "./csv.js";
-import { renderRoles, roleCount } from "./roles.js";
+import { renderRoles } from "./roles.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
 const table = document.getElementById("table");
 const raw = document.getElementById("raw");
-const rolesView = document.getElementById("roles-view");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
+
+// What the status line calls what was found, one and several.
+const modeNames = {
+    persons: ["person", "personer"],
+    organizations: ["virksomhet", "virksomheter"],
+};
 
 // The last result, for Copy and Download.
 let result = null;
@@ -22,7 +28,7 @@ let findRoles = null;
 /**
  * Wires up Copy and Download.
  *
- * @param {function(string, string): Promise<object[]>} rolesOf Gets the roles in an organization with an organization number in an environment, to show who leads an organization that holds a role.
+ * @param {function(string, string): Promise<object[]>} rolesOf Gets the roles in an organization with an organization number in an environment, for the role cards.
  */
 export function setUpResult(rolesOf) {
     findRoles = rolesOf;
@@ -35,7 +41,7 @@ export function setUpResult(rolesOf) {
  *
  * @param {string} [message] What is being done.
  */
-export function showSearching(message = "Searching Tenor and looking the hits up in Register…") {
+export function showSearching(message = "Søker i Tenor og slår opp treffene i Register…") {
     statusText.textContent = message;
 }
 
@@ -56,23 +62,11 @@ export function showResult(search, body, seconds) {
 
     copyButton.disabled = downloadButton.disabled = false;
 
-    if (search.mode === "roles") {
-        const organizations = JSON.parse(body);
-        // The cards look up in the environment they were found in, even if
-        // the form has changed since.
-        const env = search.params.get("env");
-        rolesView.replaceChildren(renderRoles(organizations, (organizationNumber) => findRoles(organizationNumber, env)));
-        rolesView.hidden = false;
-        const unit = organizations.length === 1 ? "organization" : "organizations";
-        statusText.textContent = `${roleCount(organizations)} roles in ${organizations.length} ${unit} in ${seconds} s`;
-        return;
-    }
-
-    const count = isJSON ? showJSON(body) : showTable(parseCSV(body));
-    statusText.textContent = `${count} ${search.mode} in ${seconds} s`;
+    const count = isJSON ? showJSON(body) : showTable(search, parseCSV(body));
+    statusText.textContent = `${count} ${modeNames[search.mode][count === 1 ? 0 : 1]} på ${seconds} s`;
     const asked = search.params.get("count");
     if (asked && count < Number(asked)) {
-        statusText.textContent += ` (asked for ${asked}; rows with an empty column are left out)`;
+        statusText.textContent += ` (ba om ${asked}; rader med en tom kolonne er utelatt)`;
     }
 }
 
@@ -98,35 +92,121 @@ export function showError(message, level, status) {
 export function clearResult() {
     result = null;
     copyButton.disabled = downloadButton.disabled = true;
-    errorBox.hidden = table.hidden = raw.hidden = rolesView.hidden = true;
+    errorBox.hidden = table.hidden = raw.hidden = true;
     table.tHead.replaceChildren();
     table.tBodies[0].replaceChildren();
     raw.textContent = "";
-    rolesView.replaceChildren();
 }
 
 /**
- * Shows the CSV rows as a table.
+ * Shows the CSV rows as a table, with the page's names for the columns. An
+ * organization opens to the roles in it when its row is clicked; found by
+ * organization number, they are all open from the start. That needs the
+ * organizationIdentifier column. Columns for export only are left out; Copy
+ * and Download have them.
  *
+ * @param {{mode: string, params: URLSearchParams}} search What was asked for.
  * @param {string[][]} rows The rows, the header first.
  * @returns {number} The number of rows, without the header.
  */
-function showTable(rows) {
+function showTable(search, rows) {
     const [header = [], ...body] = rows;
+    const orgnoColumn = search.mode === "organizations" ? header.indexOf("organizationIdentifier") : -1;
+    const shown = header.flatMap((name, i) => shownInTable(search.mode, name) ? [i] : []);
     const headRow = table.tHead.insertRow();
-    for (const name of header) {
+    if (orgnoColumn >= 0) {
+        headRow.append(document.createElement("th"));
+    }
+    for (const name of shown.map((i) => header[i])) {
         const th = document.createElement("th");
-        th.textContent = name;
+        th.textContent = columnLabel(name);
         headRow.append(th);
     }
+    // The cards look up in the environment the organizations were found in,
+    // even if the form has changed since.
+    const env = search.params.get("env");
+    const openAll = search.params.has("orgno");
     for (const values of body) {
         const tr = table.tBodies[0].insertRow();
-        for (const value of values) {
-            tr.insertCell().textContent = value;
+        if (orgnoColumn >= 0) {
+            const toggle = rolesToggle(tr, values[orgnoColumn], headRow.cells.length, env);
+            tr.insertCell().append(toggle);
+            if (openAll) {
+                toggle.click();
+            }
+        }
+        for (const i of shown) {
+            tr.insertCell().textContent = values[i];
         }
     }
     table.hidden = false;
     return body.length;
+}
+
+/**
+ * Makes the button that opens an organization's row to the roles in it, and
+ * closes it again. The whole row opens it too. The roles are looked up the
+ * first time it opens.
+ *
+ * @param {HTMLTableRowElement} tr The organization's row.
+ * @param {string} organizationNumber The organization number.
+ * @param {number} width The number of columns, for the row with the roles.
+ * @param {string} env The environment the organization was found in.
+ * @returns {HTMLButtonElement} The button.
+ */
+function rolesToggle(tr, organizationNumber, width, env) {
+    const button = document.createElement("button");
+    Object.assign(button, { type: "button", className: "btn btn-link btn-sm p-0 roles-toggle", textContent: "▸" });
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", `Roller i ${organizationNumber}`);
+    let rolesRow = null;
+
+    button.addEventListener("click", (event) => {
+        // The click would reach the row too, which clicks the button.
+        event.stopPropagation();
+        const open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        button.textContent = open ? "▾" : "▸";
+        if (rolesRow) {
+            rolesRow.hidden = !open;
+            return;
+        }
+        rolesRow = document.createElement("tr");
+        rolesRow.className = "roles-row";
+        const cell = rolesRow.insertCell();
+        cell.colSpan = width;
+        cell.textContent = "Finner rollene…";
+        tr.after(rolesRow);
+        showRoles(cell, organizationNumber, env);
+    });
+    tr.classList.add("organization-row");
+    tr.addEventListener("click", () => {
+        // Selecting text in the row should not open it.
+        if (!getSelection()?.toString()) {
+            button.click();
+        }
+    });
+    return button;
+}
+
+/**
+ * Looks up the roles in an organization and shows them as cards.
+ *
+ * @param {HTMLTableCellElement} cell Where the cards go.
+ * @param {string} organizationNumber The organization number.
+ * @param {string} env The environment the organization was found in.
+ */
+async function showRoles(cell, organizationNumber, env) {
+    try {
+        const organizations = await findRoles(organizationNumber, env);
+        cell.replaceChildren(renderRoles(organizations, (number) => findRoles(number, env)));
+    } catch (err) {
+        cell.replaceChildren();
+        cell.append(Object.assign(document.createElement("span"), {
+            className: "text-danger",
+            textContent: `Kunne ikke finne rollene: ${err.message}`,
+        }));
+    }
 }
 
 /**
@@ -148,10 +228,10 @@ function showJSON(body) {
 async function copy() {
     try {
         await navigator.clipboard.writeText(result.body);
-        copyButton.textContent = "Copied";
-        setTimeout(() => copyButton.textContent = "Copy", 1500);
+        copyButton.textContent = "Kopiert";
+        setTimeout(() => copyButton.textContent = "Kopier", 1500);
     } catch (err) {
-        showError(`Could not copy: ${err.message}`, "warning");
+        showError(`Kunne ikke kopiere: ${err.message}`, "warning");
     }
 }
 

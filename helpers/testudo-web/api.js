@@ -11,7 +11,7 @@ let apiUrl = "";
 export async function readApiUrl() {
     const response = await fetch("config.json");
     if (!response.ok) {
-        throw new Error(`config.json answered ${response.status}`);
+        throw new Error(`config.json svarte ${response.status}`);
     }
     const config = await response.json();
     apiUrl = String(config.apiUrl || "").replace(/\/+$/, "");
@@ -26,7 +26,7 @@ export async function readApiUrl() {
 export async function getOptions() {
     const response = await callApi("/options");
     if (!response.ok) {
-        throw new Error(`GET /options answered ${response.status}`);
+        throw new Error(`GET /options svarte ${response.status}`);
     }
     return response.json();
 }
@@ -68,7 +68,7 @@ async function callApi(path) {
     try {
         return await fetch(`${apiUrl}${path}`);
     } catch (err) {
-        throw new Error(`Could not reach testudo serve at ${apiUrl} (${err.message}). ` +
-            `Check that it is running, and that it was started with --cors-origin ${location.origin}.`);
+        throw new Error(`Får ikke kontakt med testudo serve på ${apiUrl} (${err.message}). ` +
+            `Sjekk at den kjører, og at den ble startet med --cors-origin ${location.origin}.`);
     }
 }
