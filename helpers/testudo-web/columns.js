@@ -8,6 +8,8 @@ const labels = {
     personIdentifier: "Fødselsnummer",
     organizationIdentifier: "Organisasjonsnummer",
     displayName: "Navn",
+    vergemaalType: "Vergemålstype",
+    vergeRoles: "Vergeroller",
 };
 
 // The columns checked at first, where the page differs from testudo's
@@ -33,13 +35,39 @@ export function shownInTable(mode, name) {
 }
 
 /**
- * Gives what the page calls a column.
+ * Tells whether a column of persons describes a verge's ward, and so only
+ * has values when verges are found: the ward columns, vergemaalType and
+ * vergeRoles.
  *
  * @param {string} name testudo's name for the column.
+ * @returns {boolean} Whether it is about the ward.
+ */
+export function isVergeColumn(name) {
+    return name.startsWith("ward") || name === "vergemaalType" || name === "vergeRoles";
+}
+
+/**
+ * Gives what the page calls a column. A search for verges finds pairs of a
+ * verge and a ward (vergehaver): the person asked for, the verge or the
+ * ward, gets the plain names, and the other one is named as Verge or
+ * Vergehaver.
+ *
+ * @param {string} name testudo's name for the column.
+ * @param {string} [vergeRelation] is for persons who are verges, has for persons who have one, or empty.
  * @returns {string} The name to show.
  */
-export function columnLabel(name) {
-    return labels[name] ?? name;
+export function columnLabel(name, vergeRelation = "") {
+    const ward = name.startsWith("ward");
+    if (!vergeRelation || (isVergeColumn(name) && !ward)) {
+        return labels[name] ?? name;
+    }
+    // e.g. wardDisplayName is the ward's displayName.
+    const own = ward ? name[4].toLowerCase() + name.slice(5) : name;
+    const label = labels[own] ?? own;
+    if (vergeRelation === "is") {
+        return ward ? `Vergehaver: ${label}` : label;
+    }
+    return ward ? label : `Verge: ${label}`;
 }
 
 /**

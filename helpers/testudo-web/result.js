@@ -13,9 +13,12 @@ const raw = document.getElementById("raw");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
 
-// What the status line calls what was found, one and several.
-const modeNames = {
+// What the status line calls what was found, one and several: persons,
+// verges, persons with a verge, or organizations.
+const foundNames = {
     persons: ["person", "personer"],
+    is: ["verge", "verger"],
+    has: ["person med verge", "personer med verge"],
     organizations: ["virksomhet", "virksomheter"],
 };
 
@@ -48,7 +51,7 @@ export function showSearching(message = "Søker i Tenor og slår opp treffene i 
 /**
  * Shows the result of a search, and keeps it for Copy and Download.
  *
- * @param {{mode: string, params: URLSearchParams}} search What was asked for.
+ * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string} body The response, CSV or JSON as the format parameter says.
  * @param {string} seconds How long the search took.
  */
@@ -63,7 +66,8 @@ export function showResult(search, body, seconds) {
     copyButton.disabled = downloadButton.disabled = false;
 
     const count = isJSON ? showJSON(body) : showTable(search, parseCSV(body));
-    statusText.textContent = `${count} ${modeNames[search.mode][count === 1 ? 0 : 1]} på ${seconds} s`;
+    const names = foundNames[search.vergeRelation || search.mode];
+    statusText.textContent = `${count} ${names[count === 1 ? 0 : 1]} på ${seconds} s`;
     const asked = search.params.get("count");
     if (asked && count < Number(asked)) {
         statusText.textContent += ` (ba om ${asked}; rader med en tom kolonne er utelatt)`;
@@ -103,9 +107,10 @@ export function clearResult() {
  * organization opens to the roles in it when its row is clicked; found by
  * organization number, they are all open from the start. That needs the
  * organizationIdentifier column. Columns for export only are left out; Copy
- * and Download have them.
+ * and Download have them. For persons with a verge, the ward columns come
+ * first, since the ward is the person asked for.
  *
- * @param {{mode: string, params: URLSearchParams}} search What was asked for.
+ * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string[][]} rows The rows, the header first.
  * @returns {number} The number of rows, without the header.
  */
@@ -113,13 +118,16 @@ function showTable(search, rows) {
     const [header = [], ...body] = rows;
     const orgnoColumn = search.mode === "organizations" ? header.indexOf("organizationIdentifier") : -1;
     const shown = header.flatMap((name, i) => shownInTable(search.mode, name) ? [i] : []);
+    if (search.vergeRelation === "has") {
+        shown.sort((a, b) => Number(!header[a].startsWith("ward")) - Number(!header[b].startsWith("ward")));
+    }
     const headRow = table.tHead.insertRow();
     if (orgnoColumn >= 0) {
         headRow.append(document.createElement("th"));
     }
     for (const name of shown.map((i) => header[i])) {
         const th = document.createElement("th");
-        th.textContent = columnLabel(name);
+        th.textContent = columnLabel(name, search.vergeRelation);
         headRow.append(th);
     }
     // The cards look up in the environment the organizations were found in,

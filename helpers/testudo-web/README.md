@@ -18,8 +18,13 @@ Teknisk, under the Finn button and closed at first, has what is only
 needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
-Under Personer, a verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does. Under Virksomheter, no unit type
+Under Personer, Verge chooses Er verge, for persons who are a verge, or Har
+verge, for persons who have one. Both find pairs of a verge and a ward
+(vergehaver) with [--verge](../testudo/README.md#verges), which needs a verge
+role, so `skatteetaten-skatt` is chosen if no role is; the table shows the
+person asked for first, by the plain column names, and the other one as
+Verge or Vergehaver. The ward columns are checked for this, and can only be
+checked with Er verge or Har verge, since they are empty without them. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)

@@ -4,7 +4,7 @@
 // out of the form data. What to find, persons or organizations, is chosen in
 // the navbar, and is in the address, e.g. #organizations.
 
-import { columnLabel, defaultColumnsFor } from "./columns.js";
+import { columnLabel, defaultColumnsFor, isVergeColumn } from "./columns.js";
 import { commandLine } from "./command.js";
 
 const navLinks = [...document.querySelectorAll("a[data-mode]")];
@@ -17,6 +17,14 @@ const unitTypeSelect = document.getElementById("unit-type");
 const personRoleSelect = document.getElementById("person-role");
 const organizationRoleSelect = document.getElementById("organization-role");
 const vergeSelect = document.getElementById("verge");
+
+// The verge role chosen when Er verge or Har verge is picked and no role is:
+// testudo finds verges by their roles, and this one many verges have.
+const defaultVergeRole = "skatteetaten-skatt";
+
+// The ward columns checked when Er verge or Har verge is picked, so the
+// table shows both persons in each pair.
+const wardColumns = ["wardPersonIdentifier", "wardDisplayName"];
 
 // From GET /options: all the person roles, and the ones organizations of each
 // unit type, and the holders of each organization role, have.
@@ -52,6 +60,9 @@ export function setUpForm(options, onSubmit) {
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
 
+    for (const radio of form.elements["verge-relation"]) {
+        radio.addEventListener("change", chooseVergeRelation);
+    }
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     form.addEventListener("submit", (event) => {
@@ -80,11 +91,42 @@ export function setUpForm(options, onSubmit) {
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons or organizations, the path of the endpoint, and its query parameters.
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams, vergeRelation: string}} persons or organizations, the path of the endpoint, its query parameters, and for persons whether they are verges (is) or have one (has).
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
-    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters() };
+    const vergeRelation = mode === "persons" ? vergeRelationChosen() : "";
+    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters(), vergeRelation };
+}
+
+/**
+ * Gives whether persons who are verges (is) or have one (has) are asked for.
+ *
+ * @returns {string} is, has, or empty for any person.
+ */
+function vergeRelationChosen() {
+    return form.elements["verge-relation"].value;
+}
+
+/**
+ * Sets up the form for Er verge, Har verge or neither. Both find the same
+ * pairs of a verge and a ward with --verge, so a role is chosen if none is,
+ * and the ward columns are checked. Without verges the ward columns have no
+ * values, and testudo leaves out rows with empty columns, so they are
+ * unchecked.
+ */
+function chooseVergeRelation() {
+    const relation = vergeRelationChosen();
+    if (relation && vergeSelect.selectedOptions.length === 0) {
+        for (const option of vergeSelect.options) {
+            option.selected = option.value === defaultVergeRole;
+        }
+    }
+    for (const input of form.querySelectorAll("[data-columns=persons] input[name=column]")) {
+        if (isVergeColumn(input.value)) {
+            input.checked = Boolean(relation) && wardColumns.includes(input.value);
+        }
+    }
 }
 
 /**
@@ -217,15 +259,20 @@ function update() {
     listPersonRoles(by);
     // --exact-person-roles needs --person-role.
     form.elements["exact-person-roles"].disabled = personRoleSelect.selectedOptions.length === 0;
-    // --verge cannot be used with --kql.
-    form.elements.kql.disabled = vergeSelect.selectedOptions.length > 0;
+    // The verge roles are for Er verge and Har verge, and --verge cannot be
+    // used with --kql.
+    const vergeRelation = vergeRelationChosen();
+    const vergeFieldset = form.querySelector("fieldset[data-verge]");
+    vergeFieldset.disabled = vergeFieldset.hidden = !vergeRelation;
+    form.elements.kql.disabled = Boolean(vergeRelation);
 
     // The columns are under Teknisk, outside the fieldsets, so only those
     // for what is chosen are shown and sent.
     for (const container of form.querySelectorAll("[data-columns]")) {
         container.hidden = container.dataset.columns !== mode;
         for (const input of container.querySelectorAll("input[name=column]")) {
-            input.disabled = container.hidden || jsonBox.checked;
+            const noVerges = container.dataset.columns === "persons" && !vergeRelation && isVergeColumn(input.value);
+            input.disabled = container.hidden || jsonBox.checked || noVerges;
         }
     }
 
@@ -283,7 +330,7 @@ function parameters() {
     const data = new FormData(form);
     const params = new URLSearchParams();
     for (const [name, value] of data) {
-        if (!["by", "column"].includes(name) && value !== "") {
+        if (!["by", "verge-relation", "column"].includes(name) && value !== "") {
             params.append(name, value);
         }
     }

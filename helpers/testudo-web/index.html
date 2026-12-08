@@ -44,11 +44,24 @@
                             <div class="form-text">Tomt gir personer som er bosatt og minst 18 år.</div>
                         </div>
                         <div class="mb-3">
-                            <label for="verge" class="form-label">Vergerolle <span class="text-body-secondary">(valgfritt)</span></label>
-                            <select id="verge" name="verge" class="form-select" multiple size="5"></select>
-                            <div class="form-text">Finner i stedet verger med rollene for en vergehaver, med vergehaveren i ward-kolonnene.
-                                Flere gir en verge med alle rollene for samme vergehaver. KQL brukes ikke da.</div>
+                            <span class="form-label d-block">Verge</span>
+                            <div class="btn-group btn-group-sm w-100" role="group" aria-label="Verge">
+                                <input type="radio" class="btn-check" name="verge-relation" id="verge-none" value="" checked>
+                                <label class="btn btn-outline-secondary" for="verge-none">Uansett</label>
+                                <input type="radio" class="btn-check" name="verge-relation" id="verge-is" value="is">
+                                <label class="btn btn-outline-secondary" for="verge-is">Er verge</label>
+                                <input type="radio" class="btn-check" name="verge-relation" id="verge-has" value="has">
+                                <label class="btn btn-outline-secondary" for="verge-has">Har verge</label>
+                            </div>
                         </div>
+                        <fieldset data-verge disabled hidden>
+                            <div class="mb-3">
+                                <label for="verge" class="form-label">Vergerolle</label>
+                                <select id="verge" name="verge" class="form-select" multiple size="5"></select>
+                                <div class="form-text">Hva vergen kan gjøre på vegne av vergehaveren. Flere gir en verge med alle
+                                    rollene for samme vergehaver. Hvert treff er et par: vergen og vergehaveren. KQL brukes ikke.</div>
+                            </div>
+                        </fieldset>
                     </fieldset>
 
                     <fieldset id="organizations" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
