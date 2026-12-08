@@ -19,9 +19,15 @@ TAGS_FLAG = $(if $(TAGS),-tags $(TAGS))
 # .exe on Windows, empty elsewhere.
 EXE := $(shell go env GOEXE)
 
+# The GitHub release the binaries are built for, e.g.
+# make build-all RELEASE=testudo-latest. A binary that knows its release warns
+# when a newer build of it is out. Empty, as for your own builds, means no
+# warning.
+RELEASE ?=
+
 # Builds for other machines are static (no cgo) and leave out local paths and
 # debug info.
-RELEASE_FLAGS := -trimpath -ldflags="-s -w"
+RELEASE_FLAGS = -trimpath -ldflags="-s -w -X github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/buildinfo.release=$(RELEASE)"
 
 # GOOS and GOARCH of the platform target being built, e.g. linux/amd64.
 os   = $(word 1,$(subst /, ,$@))
