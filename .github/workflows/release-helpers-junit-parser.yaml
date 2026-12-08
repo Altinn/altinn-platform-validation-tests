@@ -39,18 +39,26 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing version $VERSION"
 
-      - name: Log in to Azure Container Registry
-        uses: ./.github/actions/acr-login
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
-          azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
-          azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
-          azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
-          registry-name: "${{ env.REGISTRY_NAME }}"
+          client-id: "${{ secrets.AZURE_CLIENT_ID }}"
+          tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+          subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+
+      - name: Log in to Azure Container Registry
+        run: |
+          az acr login --name "$REGISTRY_NAME"
 
       - name: Build and push Docker image
-        uses: ./.github/actions/build-and-push-image
-        with:
-          registry: "${{ env.REGISTRY }}"
-          image: "${{ env.IMAGE_NAME }}"
-          tags: "${{ steps.version.outputs.version }} latest"
-          context: helpers/junitparser
+        working-directory: helpers/junitparser
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}"
+
+          docker build \
+            -t "${IMAGE}:${{ steps.version.outputs.version }}" \
+            -t "${IMAGE}:latest" \
+            .
+
+          docker push "${IMAGE}:${{ steps.version.outputs.version }}"
+          docker push "${IMAGE}:latest"
