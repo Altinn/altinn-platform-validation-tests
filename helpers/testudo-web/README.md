@@ -50,7 +50,7 @@ and no others, as
 A click on an organization in the table opens it to the roles in it, from
 `GET /find/roles`: a card with its unit type, place, næring and when it was
 founded, followed by a card per role group with who holds each role:
-fødselsnummer or organization number, date of birth and user ID, each with
+fødselsnummer or organization number and date of birth, each with
 Copy, and tags for resigned, dead, deleted and not in Register. The party IDs
 and UUIDs, of organizations and persons, are left out of the table and the
 cards, since they are for export: Copy and Download have them. For an organization that holds a role, such as the
@@ -63,8 +63,11 @@ their own, opens Virksomheter.
 
 Spesial-caser, the third tab, lists test subjects that cannot be found by
 searching Tenor but that the tests in this repository use: persons with many
-avgivere, persons with many samtykker, system users, an app that takes a
-system user, and a virksomhet with many fullmaktshavere. Each shows its test
+avgivere, persons with many samtykker (from the consent tests in
+altinn-access-management-frontend), system users, an app that takes a system
+user, and a virksomhet with many fullmaktshavere. They are given by
+fødselsnummer and organization number, the identifiers people log in and
+search with, not by party IDs or UUIDs. Each shows its test
 data for the environment chosen in the top bar, links to the pages in Altinn
 to test, and the test or issue the data comes from. The data drifts, so the
 source is where to check it.

@@ -148,18 +148,17 @@ function roleItem(group, role, findRoles) {
 }
 
 /**
- * Gives the fields about a holder: identifier, date of birth or unit type,
- * and the user ID in Register.
+ * Gives the fields about a holder: the fødselsnummer and date of birth, or the
+ * organization number and unit type. Technical identifiers in Register, such
+ * as the user ID, are left out; Download has them.
  *
  * @param {object} holder The holder of a role.
  * @returns {Array<[string, *, boolean?]>} Label, value, and whether the value can be copied.
  */
 function holderFields(holder) {
-    const rows = holder.partyType === "person"
+    return holder.partyType === "person"
         ? [["Fødselsnr.", holder.identifier, true], ["Født", holder.dateOfBirth]]
         : [["Org.nr.", holder.identifier, true], ["Organisasjonsform", holder.unitType]];
-    rows.push(["User ID", holder.party?.user?.userId, true]);
-    return rows;
 }
 
 /**

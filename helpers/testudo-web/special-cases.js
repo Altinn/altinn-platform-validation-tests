@@ -8,6 +8,7 @@
 import { accessManagementUrl, appsUrl, arbeidsflateUrl } from "./links.js";
 
 const repo = "https://github.com/Altinn/altinn-platform-validation-tests/blob/main/";
+const amFrontend = "https://github.com/Altinn/altinn-access-management-frontend/blob/main/src/apps/Altinn.AMUI/frontend/playwright/";
 
 /**
  * @typedef {{label: string, value: string, copy?: boolean}} Fact
@@ -45,6 +46,18 @@ function person(pid, name, count) {
         facts.push({ label: "Antall", value: count });
     }
     return { title: name || count, facts };
+}
+
+/**
+ * A person who gets consent requests of one kind from the tests.
+ *
+ * @param {string} pid The fødselsnummer, to log in with.
+ * @param {string} kind What kind of consent requests.
+ * @param {string} [note] More about the person.
+ * @returns {Subject} The subject.
+ */
+function consentPerson(pid, kind, note) {
+    return { title: kind, facts: [{ label: "Logg inn som", value: pid, copy: true }], note };
 }
 
 /** @type {SpecialCase[]} */
@@ -92,23 +105,38 @@ export const specialCases = [
         id: "many-consents",
         title: "Personer med mange samtykker",
         icon: "check",
-        summary: "Personer med hundrevis av samtykkeforespørsler.",
-        use: "Samtykkeloggen og lista over samtykkeforespørsler, særlig hvor fort de laster.",
-        subjects: {
-            yt01: [
-                { title: "879 samtykkeforespørsler", facts: [{ label: "User ID", value: "4503247", copy: true }, { label: "Party UUID", value: "7274d8d6-231a-42a6-b311-0d3a425268ef", copy: true }] },
-                { title: "787 samtykkeforespørsler", facts: [{ label: "User ID", value: "4547151", copy: true }, { label: "Party UUID", value: "1d536653-c312-4b6d-8b78-a260120beab3", copy: true }] },
-                { title: "622 samtykkeforespørsler", facts: [{ label: "User ID", value: "4540067", copy: true }, { label: "Party UUID", value: "3f392def-da31-4284-af0d-1bcca530c81c", copy: true }] },
-                { title: "502 samtykkeforespørsler", facts: [{ label: "User ID", value: "4549387", copy: true }, { label: "Party UUID", value: "20451a46-0aa8-4d55-b620-f7aef42657c5", copy: true }] },
-            ],
-        },
-        missing: "Testene har bare personer med mange samtykker i yt01, og bare med user ID og party UUID, ikke fødselsnummer.",
+        summary: "Personer som får nye samtykkeforespørsler hver ukedag fra Playwright-testene i tilgangsstyring.",
+        use: "Aktive samtykker og samtykkeloggen, med samtykker av ulike typer, godkjente og avviste.",
+        subjects: Object.fromEntries(["at22", "at23", "tt02"].map((env) => [env, [
+            consentPerson("10829996974", "Standard samtykke"),
+            consentPerson("15811148722", "Samtykke med krav"),
+            consentPerson("10916898504", "Fullmakt til å utføre en tjeneste"),
+            consentPerson("28818798565", "Lånesøknad"),
+            consentPerson("13874899199", "Enkelt samtykke, med metadata"),
+            consentPerson("54927600946", "Avviste samtykker", "D-nummer."),
+            {
+                title: "Samtykke fra virksomhet til virksomhet",
+                facts: [
+                    { label: "Org.nr.", value: "314250184", copy: true },
+                    { label: "Logg inn som", value: "12867198324", copy: true },
+                ],
+                note: "Godkjenner med rollen Utfyller/innsender.",
+            },
+            {
+                title: "eBevis, via Maskinporten",
+                facts: [
+                    { label: "Org.nr.", value: "312530422", copy: true },
+                    { label: "Logg inn som", value: "09917096101", copy: true },
+                ],
+            },
+        ]])),
         links: (env) => [
             { text: "Aktive samtykker", href: accessManagementUrl(env, "consent/active") },
             { text: "Samtykkelogg", href: accessManagementUrl(env, "consent/log") },
         ],
         sources: [
-            { text: "K6: samtykker i verste fall", href: `${repo}K6/api/tests/access-management-bff/consent/commons.js` },
+            { text: "Tilgangsstyring: testdata for samtykke", href: `${amFrontend}e2eTests/altinn3/consent/helper/consentTestdata.ts` },
+            { text: "consent.spec.ts", href: `${amFrontend}e2eTests/altinn3/consent/consent.spec.ts` },
         ],
     },
     {
@@ -172,13 +200,33 @@ export const specialCases = [
         id: "system-user-app",
         title: "Altinn-app som kan sendes inn med systembruker",
         icon: "app",
-        summary: "En app som tar imot innsending fra en systembruker.",
+        summary: "Bruksmønster-testtjenesten, som en systembruker kan instansiere og sende inn.",
         use: "Innsending fra fagsystem via systembruker, fra start til slutt.",
-        subjects: {},
-        missing: "Ingen tester i repoet sender inn en app med systembruker ennå. Det nærmeste er Bruksmønster-testtjenesten, som en person sender inn i Playwright-testene.",
-        links: (env) => appsUrl(env) ? [{ text: "Bruksmønster-testtjenesten (ttd/brukermonster-test-app)", href: `${appsUrl(env)}/brukermonster-test-app` }] : [],
+        subjects: {
+            tt02: [
+                {
+                    title: "ttd/brukermonster-test-app",
+                    facts: [
+                        { label: "Tilgangspakke", value: "Jordbruk" },
+                        { label: "Leverandør", value: "313175650", copy: true },
+                        { label: "System", value: "313175650_ForretningsføringLeverandør" },
+                    ],
+                    note: "Appen gir Jordbruk rett til å instansiere, skrive og lese. Systembrukeren får Jordbruk hos kunden.",
+                },
+                {
+                    title: "Kunde som godkjenner systembrukeren",
+                    facts: [
+                        { label: "Org.nr.", value: "313490114", copy: true },
+                        { label: "Logg inn som", value: "03874998779", copy: true },
+                    ],
+                    note: "Testen trekker en kunde fra samme liste; dette er den første.",
+                },
+            ],
+        },
+        missing: "Bare i tt02: test.maskinporten.no slår opp systembrukere der. Testen ligger foreløpig på en branch.",
+        links: (env) => appsUrl(env) ? [{ text: "Bruksmønster-testtjenesten", href: `${appsUrl(env)}/brukermonster-test-app` }] : [],
         sources: [
-            { text: "Playwright: innsending av app", href: `${repo}playwright/tests/apps/innsending.spec.ts` },
+            { text: "K6: send inn app med systembrukertoken (branch)", href: "https://github.com/Altinn/altinn-platform-validation-tests/blob/test/systembruker-innsending-app/K6/api/tests/authentication/system-user-token/submit-app-instance-with-system-user-token.js" },
         ],
     },
     {
