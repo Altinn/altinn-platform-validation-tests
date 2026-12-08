@@ -251,7 +251,7 @@ function fields(rows) {
  * @param {string} label What the value is, for screen readers.
  * @returns {HTMLButtonElement} The button.
  */
-function copyButton(value, label) {
+export function copyButton(value, label) {
     const button = element("button", "btn btn-link btn-sm p-0 ms-2 align-baseline", "Kopier");
     button.type = "button";
     button.setAttribute("aria-label", `Kopier ${label}`);

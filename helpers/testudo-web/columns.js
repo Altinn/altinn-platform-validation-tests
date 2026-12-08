@@ -18,20 +18,19 @@ const defaultColumns = {
     persons: ["personIdentifier", "displayName"],
 };
 
-// Columns of organizations that are for export, not for reading: the party
-// IDs and UUIDs, e.g. partyUuid and hovedenhetPartyId. They are left out of
-// the table, but Copy and Download have them.
-const exportOnly = { organizations: /party(Id|Uuid)$/i };
+// Columns that are for export, not for reading: the party IDs and UUIDs, e.g.
+// partyUuid, wardPartyUuid and hovedenhetPartyId. They are left out of the
+// table, but Copy and Download have them.
+const exportOnly = /party(Id|Uuid)$/i;
 
 /**
  * Tells whether a column is shown in the table.
  *
- * @param {string} mode persons or organizations.
  * @param {string} name testudo's name for the column.
  * @returns {boolean} Whether the table shows it.
  */
-export function shownInTable(mode, name) {
-    return !exportOnly[mode]?.test(name);
+export function shownInTable(name) {
+    return !exportOnly.test(name);
 }
 
 /**
@@ -77,7 +76,7 @@ export function columnLabel(name, verges = false) {
  * @returns {Array<{label: string, icon?: string, columns: number[]}>} The columns, with the indexes of testudo's columns they show.
  */
 export function tableColumns(mode, header, verges) {
-    const shown = header.flatMap((name, i) => shownInTable(mode, name) ? [i] : []);
+    const shown = header.flatMap((name, i) => shownInTable(name) ? [i] : []);
     if (!verges) {
         return shown.map((i) => ({ label: columnLabel(header[i]), columns: [i] }));
     }

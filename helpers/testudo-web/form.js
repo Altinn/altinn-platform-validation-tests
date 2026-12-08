@@ -23,8 +23,8 @@ const vergeSelect = document.getElementById("verge");
 const defaultVergeRole = "skatteetaten-skatt";
 
 // The ward columns checked when Er verge or Har verge is picked, so the
-// table shows both persons in each pair.
-const wardColumns = ["wardPersonIdentifier", "wardDisplayName"];
+// table shows both persons in each pair, and links to the vergemål.
+const wardColumns = ["wardPersonIdentifier", "wardDisplayName", "wardPartyUuid"];
 
 // From GET /options: all the person roles, and the ones organizations of each
 // unit type, and the holders of each organization role, have.

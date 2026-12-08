@@ -23,9 +23,15 @@ verge, for persons who have one, can be on one at a time, or neither. Both
 find pairs of a verge and a ward (vergehaver) with
 [--verge](../testudo/README.md#verges), which needs a verge role, so
 `skatteetaten-skatt` is chosen if no role is. The table shows the pair as two
-columns, Verge and Har verge, each with an icon and "fødselsnummer, name". The
-ward columns are checked for this, and can only be checked with Er verge or
-Har verge, since they are empty without them. Under Virksomheter, no unit type
+columns, Verge and Har verge, each with an icon and "fødselsnummer, name". A
+click on a row opens links to the vergemål in Access Management, in the
+environment it was found in: for the verge, Gå til vergemål i Altinn, the
+fullmakter received from the ward (`received-from/<ward party UUID>`), and
+for the ward, Gå til vergemål-fullmaktsoversikt (`poa-overview`), each with
+the fødselsnummer to log in with. The am.ui addresses are those in
+`K6/example_env`. The ward columns, with the ward's party UUID for the link,
+are checked for this, and can only be checked with Er verge or Har verge,
+since they are empty without them. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
@@ -42,8 +48,8 @@ A click on an organization in the table opens it to the roles in it, from
 founded, followed by a card per role group with who holds each role:
 fødselsnummer or organization number, date of birth and user ID, each with
 Copy, and tags for resigned, dead, deleted and not in Register. The party IDs
-and UUIDs of organizations are left out of the table and the cards, since
-they are for export: Copy and Download have them. For an organization that holds a role, such as the
+and UUIDs, of organizations and persons, are left out of the table and the
+cards, since they are for export: Copy and Download have them. For an organization that holds a role, such as the
 regnskapsfører, a button shows its daglig leder. This needs the
 `organizationIdentifier` column. Found by organization number, the
 organizations are open from the start, and the address has the numbers and
@@ -65,6 +71,7 @@ independent of testudo, and can be served by any static web server.
 | `command.js` | The `testudo find` command that does the same as the form. |
 | `result.js` | The result: the status line, the table or JSON, the roles in an organization when its row is opened, errors, Copy and Download. |
 | `roles.js` | The roles in an organization as cards, from `GET /find/roles` in JSON. |
+| `links.js` | Links to Altinn, such as the vergemål in Access Management, for each environment. |
 | `icons.js` | Icons from Bootstrap Icons, inlined as SVG. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
 | `csv.js` | Parses the CSV from testudo serve. |

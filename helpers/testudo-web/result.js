@@ -1,11 +1,13 @@
 // The result: the status line, the table or JSON, errors, and Copy and
-// Download. An organization in the table opens to the roles in it, as cards.
+// Download. An organization in the table opens to the roles in it, as cards,
+// and a verge to links to the vergemål in Altinn.
 // Data from Register is written with textContent, never as HTML.
 
 import { tableColumns } from "./columns.js";
 import { parseCSV } from "./csv.js";
 import { icon } from "./icons.js";
-import { renderRoles } from "./roles.js";
+import { guardianshipLinks } from "./links.js";
+import { copyButton as copyValueButton, renderRoles } from "./roles.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
@@ -109,7 +111,8 @@ export function clearResult() {
  * organization number, they are all open from the start. That needs the
  * organizationIdentifier column. Columns for export only are left out; Copy
  * and Download have them. When verges were found, the verge and the ward
- * are a column each.
+ * are a column each, and a row opens to links to the vergemål, which needs
+ * the ward's party UUID.
  *
  * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string[][]} rows The rows, the header first.
@@ -118,9 +121,10 @@ export function clearResult() {
 function showTable(search, rows) {
     const [header = [], ...body] = rows;
     const orgnoColumn = search.mode === "organizations" ? header.indexOf("organizationIdentifier") : -1;
+    const verges = Boolean(search.vergeRelation) && header.includes("wardPartyUuid");
     const columns = tableColumns(search.mode, header, Boolean(search.vergeRelation));
     const headRow = table.tHead.insertRow();
-    if (orgnoColumn >= 0) {
+    if (orgnoColumn >= 0 || verges) {
         headRow.append(document.createElement("th"));
     }
     for (const column of columns) {
@@ -138,11 +142,21 @@ function showTable(search, rows) {
     for (const values of body) {
         const tr = table.tBodies[0].insertRow();
         if (orgnoColumn >= 0) {
-            const toggle = rolesToggle(tr, values[orgnoColumn], headRow.cells.length, env);
+            const organizationNumber = values[orgnoColumn];
+            const toggle = rowToggle(tr, headRow.cells.length, `Roller i ${organizationNumber}`, (cell) => {
+                cell.textContent = "Finner rollene…";
+                showRoles(cell, organizationNumber, env);
+            });
             tr.insertCell().append(toggle);
             if (openAll) {
                 toggle.click();
             }
+        } else if (verges) {
+            const pair = Object.fromEntries(header.map((name, i) => [name, values[i]]));
+            const toggle = rowToggle(tr, headRow.cells.length, `Lenker for ${pair.personIdentifier}`, (cell) => {
+                cell.append(guardianshipView(pair, env));
+            });
+            tr.insertCell().append(toggle);
         }
         for (const column of columns) {
             tr.insertCell().textContent = column.columns.map((i) => values[i]).filter(Boolean).join(", ");
@@ -153,22 +167,22 @@ function showTable(search, rows) {
 }
 
 /**
- * Makes the button that opens an organization's row to the roles in it, and
- * closes it again. The whole row opens it too. The roles are looked up the
+ * Makes the button that opens a row to more about it, in a row below, and
+ * closes it again. The whole row opens it too. The row below is filled the
  * first time it opens.
  *
- * @param {HTMLTableRowElement} tr The organization's row.
- * @param {string} organizationNumber The organization number.
- * @param {number} width The number of columns, for the row with the roles.
- * @param {string} env The environment the organization was found in.
+ * @param {HTMLTableRowElement} tr The row.
+ * @param {number} width The number of columns, for the row below.
+ * @param {string} label What the button opens, for screen readers.
+ * @param {function(HTMLTableCellElement): void} fill Fills the row below.
  * @returns {HTMLButtonElement} The button.
  */
-function rolesToggle(tr, organizationNumber, width, env) {
+function rowToggle(tr, width, label, fill) {
     const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "btn btn-link btn-sm p-0 roles-toggle", textContent: "▸" });
+    Object.assign(button, { type: "button", className: "btn btn-link btn-sm p-0 row-toggle", textContent: "▸" });
     button.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-label", `Roller i ${organizationNumber}`);
-    let rolesRow = null;
+    button.setAttribute("aria-label", label);
+    let detailsRow = null;
 
     button.addEventListener("click", (event) => {
         // The click would reach the row too, which clicks the button.
@@ -176,19 +190,18 @@ function rolesToggle(tr, organizationNumber, width, env) {
         const open = button.getAttribute("aria-expanded") !== "true";
         button.setAttribute("aria-expanded", String(open));
         button.textContent = open ? "▾" : "▸";
-        if (rolesRow) {
-            rolesRow.hidden = !open;
+        if (detailsRow) {
+            detailsRow.hidden = !open;
             return;
         }
-        rolesRow = document.createElement("tr");
-        rolesRow.className = "roles-row";
-        const cell = rolesRow.insertCell();
+        detailsRow = document.createElement("tr");
+        detailsRow.className = "details-row";
+        const cell = detailsRow.insertCell();
         cell.colSpan = width;
-        cell.textContent = "Finner rollene…";
-        tr.after(rolesRow);
-        showRoles(cell, organizationNumber, env);
+        tr.after(detailsRow);
+        fill(cell);
     });
-    tr.classList.add("organization-row");
+    tr.classList.add("expandable-row");
     tr.addEventListener("click", () => {
         // Selecting text in the row should not open it.
         if (!getSelection()?.toString()) {
@@ -196,6 +209,69 @@ function rolesToggle(tr, organizationNumber, width, env) {
         }
     });
     return button;
+}
+
+/**
+ * Makes the links to a vergemål in Altinn: one for the verge and one for the
+ * ward, each with who to log in as.
+ *
+ * @param {{[column: string]: string}} pair The row, by testudo's column names.
+ * @param {string} env The environment the pair was found in.
+ * @returns {HTMLElement} The links.
+ */
+function guardianshipView(pair, env) {
+    const links = guardianshipLinks(env, pair.wardPartyUuid);
+    if (!links) {
+        return Object.assign(document.createElement("span"), {
+            className: "text-body-secondary",
+            textContent: `Har ikke lenker til Altinn for ${env}.`,
+        });
+    }
+    const row = document.createElement("div");
+    row.className = "row row-cols-1 row-cols-md-2 g-3";
+    row.append(
+        guardianshipCard("Verge", "shield-check", pair.personIdentifier, pair.displayName, "Gå til vergemål i Altinn", links.verge),
+        guardianshipCard("Har verge", "person", pair.wardPersonIdentifier, pair.wardDisplayName, "Gå til vergemål-fullmaktsoversikt", links.ward),
+    );
+    return row;
+}
+
+/**
+ * Makes a card for one of the persons in a vergemål: who to log in as, and
+ * the link.
+ *
+ * @param {string} title Verge or Har verge.
+ * @param {string} iconName The icon, as in the column name.
+ * @param {string} personIdentifier The person's fødselsnummer, to log in with.
+ * @param {string} name The person's name.
+ * @param {string} text The text of the link.
+ * @param {string} href The link.
+ * @returns {HTMLElement} The card, in a column.
+ */
+function guardianshipCard(title, iconName, personIdentifier, name, text, href) {
+    const heading = document.createElement("div");
+    heading.className = "small text-body-secondary text-uppercase";
+    heading.append(icon(iconName), ` ${title}`);
+    const who = document.createElement("div");
+    who.className = "mt-1";
+    const fnr = Object.assign(document.createElement("span"), { className: "font-monospace", textContent: personIdentifier ?? "" });
+    who.append(fnr, ", ", name ?? "");
+    if (personIdentifier) {
+        who.append(copyValueButton(personIdentifier, `fødselsnummeret til ${name ?? personIdentifier}`));
+    }
+    const link = Object.assign(document.createElement("a"), { className: "btn btn-outline-primary btn-sm mt-2", href, target: "_blank", rel: "noopener noreferrer", textContent: `${text} →` });
+    const hint = Object.assign(document.createElement("div"), { className: "form-text", textContent: "Logg inn med dette fødselsnummeret." });
+
+    const body = document.createElement("div");
+    body.className = "card-body";
+    body.append(heading, who, link, hint);
+    const card = document.createElement("section");
+    card.className = "card h-100";
+    card.append(body);
+    const column = document.createElement("div");
+    column.className = "col";
+    column.append(card);
+    return column;
 }
 
 /**
