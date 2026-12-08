@@ -1,0 +1,79 @@
+name: Build and push image
+description: "Builds a Docker image with one or more tags and pushes the tags to the container registry. Log in to the registry first, with acr-login."
+inputs:
+  image:
+    description: "Name of the image in the registry, for example k6"
+    required: true
+  tags:
+    description: "Tags for the image, separated by spaces or new lines, for example `1.2.3 latest`"
+    required: true
+  context:
+    description: "Build context"
+    required: false
+    default: "."
+  file:
+    description: "Path to the Dockerfile. Empty means the Dockerfile in the build context"
+    required: false
+    default: ""
+  build-args:
+    description: "Build arguments, one KEY=VALUE per line"
+    required: false
+    default: ""
+  push:
+    description: "Push the tags to the registry. false only builds the image"
+    required: false
+    default: "true"
+  registry:
+    description: "Registry the image is named after and pushed to"
+    required: false
+    default: "altinnplatformvalidationtests.azurecr.io"
+outputs:
+  image:
+    description: "The image with its first tag, for example altinnplatformvalidationtests.azurecr.io/k6:2.4.0-abc1234"
+    value: ${{ steps.build.outputs.image }}
+runs:
+  using: "composite"
+  steps:
+    - name: Build and push ${{ inputs.image }}
+      id: build
+      shell: bash
+      env:
+        IMAGE: "${{ inputs.registry }}/${{ inputs.image }}"
+        TAGS: ${{ inputs.tags }}
+        CONTEXT: ${{ inputs.context }}
+        FILE: ${{ inputs.file }}
+        BUILD_ARGS: ${{ inputs.build-args }}
+        PUSH: ${{ inputs.push }}
+      run: |
+        set -euo pipefail
+
+        read -r -d '' -a tags <<< "$TAGS" || true
+        if [ "${#tags[@]}" -eq 0 ]; then
+          echo "No tags given for $IMAGE"
+          exit 1
+        fi
+
+        args=(
+          --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+        )
+        if [ -n "$FILE" ]; then
+          args+=(-f "$FILE")
+        fi
+        while IFS= read -r build_arg; do
+          if [ -n "$build_arg" ]; then
+            args+=(--build-arg "$build_arg")
+          fi
+        done <<< "$BUILD_ARGS"
+        for tag in "${tags[@]}"; do
+          args+=(-t "${IMAGE}:${tag}")
+        done
+
+        docker build "${args[@]}" "$CONTEXT"
+        echo "image=${IMAGE}:${tags[0]}" >> "$GITHUB_OUTPUT"
+
+        if [ "$PUSH" = "true" ]; then
+          for tag in "${tags[@]}"; do
+            docker push "${IMAGE}:${tag}"
+          done
+        fi

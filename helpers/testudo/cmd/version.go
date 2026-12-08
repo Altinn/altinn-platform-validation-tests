@@ -17,8 +17,10 @@ func newVersionCmd() *cobra.Command {
 		Use:   "version",
 		Short: "Show which build of testudo this is",
 		Long: `Show the variant of testudo (full, or slim with only the commands for finding
-test data), the commit it was built from, when that commit was made, and the Go
-version and platform it was built for.
+test data), the release it was built for (testudo-latest or
+testudo-slim-latest, for a binary from a release), the commit it was built
+from, when that commit was made, and the Go version and platform it was built
+for.
 
 The commit is only known when testudo is built in a git checkout, for example
 with make build, make install or the testudo-latest release. go run does not
@@ -50,14 +52,18 @@ type versionInfo struct {
 	buildinfo.Info
 }
 
-// writeVersion prints info as text, one value on each line. The version line
-// is left out when there is no version, as for a build in a checkout.
+// writeVersion prints info as text, one value on each line. The version and
+// release lines are left out when they are empty, as for a build in a
+// checkout.
 func writeVersion(out io.Writer, info versionInfo) error {
 	var b strings.Builder
 	if info.Version != "" {
 		fmt.Fprintf(&b, "version:     %s\n", info.Version)
 	}
 	fmt.Fprintf(&b, "variant:     %s\n", info.Variant)
+	if info.Release != "" {
+		fmt.Fprintf(&b, "release:     %s\n", info.Release)
+	}
 	commit, commitTime := "unknown", "unknown"
 	if info.Commit != "" {
 		commit = info.Commit

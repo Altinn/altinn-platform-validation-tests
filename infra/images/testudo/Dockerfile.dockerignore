@@ -1,0 +1,3 @@
+# The build context is helpers/testudo. Leave out local builds.
+bin
+dist

@@ -4,6 +4,7 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -11,8 +12,12 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 )
 
-// Execute runs testudo. It is called from main.
+// Execute runs testudo. It is called from main. A warning about a newer build
+// is printed first, whichever command runs, see updatecheck.go.
 func Execute() {
+	if warning := updateWarning(); warning != "" {
+		fmt.Fprintln(os.Stderr, warning)
+	}
 	if err := newRootCmd().Execute(); err != nil {
 		os.Exit(1)
 	}

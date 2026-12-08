@@ -10,8 +10,17 @@ import (
 	"time"
 )
 
+// release is the GitHub release the binary is built for, testudo-latest or
+// testudo-slim-latest. The release workflow sets it with
+// -ldflags "-X github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/buildinfo.release=testudo-latest"
+// (make build-all RELEASE=testudo-latest). Other builds leave it empty.
+var release string
+
 // Info is what is known about the build.
 type Info struct {
+	// Release is the GitHub release the binary was built for, e.g.
+	// testudo-latest, or empty when it was built some other way.
+	Release string `json:"release,omitempty"`
 	// Version is the version of the testudo module, set when testudo is
 	// installed with go install ...@<version>, e.g.
 	// v0.0.0-20261126103750-19963b6680db. Go gives a build in a checkout of
@@ -34,9 +43,11 @@ type Info struct {
 func Read() Info {
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
-		return Info{GoVersion: runtime.Version(), Platform: platform()}
+		return Info{Release: release, GoVersion: runtime.Version(), Platform: platform()}
 	}
-	return fromBuildInfo(bi)
+	info := fromBuildInfo(bi)
+	info.Release = release
+	return info
 }
 
 func fromBuildInfo(bi *debug.BuildInfo) Info {

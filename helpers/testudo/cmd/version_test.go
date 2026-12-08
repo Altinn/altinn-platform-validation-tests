@@ -59,6 +59,23 @@ go:          go1.27.2
 platform:    windows/arm64
 `,
 		},
+		{
+			name: "from the testudo-latest release",
+			info: versionInfo{Variant: "full", Info: buildinfo.Info{
+				Release:    "testudo-latest",
+				Commit:     "19963b6680dbcbb1328e5a459a827fcf1590384d",
+				CommitTime: time.Date(2026, 11, 26, 11, 37, 50, 0, time.UTC),
+				GoVersion:  "go1.27.2",
+				Platform:   "linux/amd64",
+			}},
+			want: `variant:     full
+release:     testudo-latest
+commit:      19963b6680dbcbb1328e5a459a827fcf1590384d
+commit time: 2026-11-26T11:37:50Z
+go:          go1.27.2
+platform:    linux/amd64
+`,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
