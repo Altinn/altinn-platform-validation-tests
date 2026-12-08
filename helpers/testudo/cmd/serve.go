@@ -3,7 +3,7 @@
 package cmd
 
 // testudo serve: the find commands as an HTTP API. Each command is an
-// endpoint, and its flags are query parameters with the same names. The two
+// endpoint, and its flags are query parameters with the same names. The
 // handlers are written out in full rather than sharing a generic one, so each
 // can be read on its own next to the command it mirrors.
 
@@ -47,6 +47,7 @@ func newServeCmd() *cobra.Command {
 
   GET /find/persons          same as testudo find persons
   GET /find/organizations    same as testudo find organizations
+  GET /find/roles            same as testudo find roles
   GET /options               the environments, columns and lists the web page offers
 
 The query parameters are the flags of the command, with the same names and
@@ -64,7 +65,8 @@ with --cors-origin, so the browser lets it read the responses.`,
   testudo serve --addr :8080
   testudo serve --cors-origin http://localhost:8081
   curl "localhost:8080/find/persons?env=at23&count=3"
-  curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organizationIdentifier,ssn"`,
+  curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organizationIdentifier,ssn"
+  curl "localhost:8080/find/roles?env=tt02&orgno=310343013"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			for _, origin := range corsOrigins {
 				if err := validateOrigin(origin); err != nil {
@@ -117,6 +119,7 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /find/persons", s.findPersons)
 	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
+	mux.HandleFunc("GET /find/roles", s.findRoles)
 	mux.HandleFunc("GET /options", s.options)
 	return s.allowOrigins(mux)
 }
@@ -155,6 +158,7 @@ type formOptions struct {
 	DefaultEnv    string              `json:"defaultEnv"`
 	Persons       commandOptions      `json:"persons"`
 	Organizations organizationOptions `json:"organizations"`
+	Roles         commandOptions      `json:"roles"`
 }
 
 // commandOptions are the CSV columns of a find command.
@@ -208,6 +212,10 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 			PersonRolesByUnitType: parties.PersonRolesByUnitType,
 			Roles:                 roles,
 		},
+		Roles: commandOptions{
+			Columns:        columnNames(roleColumns),
+			DefaultColumns: defaultRoleColumns,
+		},
 	})
 }
 
@@ -237,7 +245,7 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations and GET /options\n", addr)
+	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations, GET /find/roles and GET /options\n", addr)
 	if len(s.corsOrigins) > 0 {
 		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
 	}
@@ -408,6 +416,64 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	// status rather than half a response.
 	var out bytes.Buffer
 	if err := runOrganizations(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeResult(w, opts.output.effectiveFormat(opts.jsonOutput), out.Bytes())
+}
+
+// findRoles is GET /find/roles. The query parameters are the flags of testudo
+// find roles: orgno, json, env, format and columns.
+func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
+	query := r.URL.Query()
+
+	if err := onlyParameters(query, "orgno", "json", "env", "format", "columns"); err != nil {
+		writeError(w, err)
+		return
+	}
+
+	jsonOutput, err := boolParameter(query, "json")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	// The API answers CSV unless told otherwise, where the command prints
+	// text. json=true still gives JSON, as --json does.
+	format := query.Get("format")
+	if format == "" && !jsonOutput {
+		format = formatCSV
+	}
+
+	opts := &rolesOptions{
+		organizationNumbers: listParameter(query, "orgno"),
+		jsonOutput:          jsonOutput,
+		env:                 cmp.Or(query.Get("env"), defaultEnv),
+		output: outputOptions{
+			format:  format,
+			columns: query.Get("columns"),
+		},
+	}
+
+	if err := opts.validate(); err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := validateOutput(opts.output, opts.jsonOutput, roleColumns, defaultRoleColumns); err != nil {
+		writeError(w, err)
+		return
+	}
+	reg, err := s.registerClient(opts.env)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	// The result is collected first, so an error halfway still gets an error
+	// status rather than half a response.
+	var out bytes.Buffer
+	if err := runRoles(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
 		writeError(w, err)
 		return
 	}
