@@ -20,7 +20,7 @@
  * Use {@link CreateRightHolderQueryBuilder} to construct this object.
  *
  * @typedef {object} CreateRightHolderQuery
- * @property {string} [rightholderPartyUuid] Party UUID of the person to add as
+ * @property {string} [rightholderPartyUuid] Party UUID of the party to add as
  * right holder.
  */
 

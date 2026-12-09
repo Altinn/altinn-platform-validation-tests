@@ -27,8 +27,8 @@ export function RevokeSingleRights(
     let revoked = false;
 
     const succeed = check(res, {
-        "RevokeSingleRights - status code is 200": (r) =>
-            r.status === 200,
+        "RevokeSingleRights - status code is 204": (r) =>
+            r.status === 204,
     });
 
     if (!succeed) {
