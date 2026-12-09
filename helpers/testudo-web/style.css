@@ -1,4 +1,51 @@
-/* What Bootstrap does not do for the testudo page. */
+/* Bootstrap with a look of Altinn: its blue, Inter, and a white top bar.
+   The rest is what Bootstrap does not do for the testudo page. */
+
+:root {
+    --bs-font-sans-serif: Inter, system-ui, sans-serif;
+    --bs-primary: #0062ba;
+    --bs-primary-rgb: 0, 98, 186;
+    --bs-link-color: #0062ba;
+    --bs-link-color-rgb: 0, 98, 186;
+    --bs-link-hover-color: #004e95;
+    --bs-link-hover-color-rgb: 0, 78, 149;
+    --bs-border-radius: 0.5rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: #0062ba;
+    --bs-btn-border-color: #0062ba;
+    --bs-btn-hover-bg: #004e95;
+    --bs-btn-hover-border-color: #004e95;
+    --bs-btn-active-bg: #003b70;
+    --bs-btn-active-border-color: #003b70;
+    --bs-btn-disabled-bg: #0062ba;
+    --bs-btn-disabled-border-color: #0062ba;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: #0062ba;
+    --bs-btn-border-color: #0062ba;
+    --bs-btn-hover-bg: #0062ba;
+    --bs-btn-hover-border-color: #0062ba;
+    --bs-btn-active-bg: #0062ba;
+    --bs-btn-active-border-color: #0062ba;
+}
+
+.nav-underline {
+    --bs-nav-link-color: var(--bs-secondary-color);
+    --bs-nav-link-hover-color: var(--bs-body-color);
+    --bs-nav-underline-link-active-color: var(--bs-primary);
+}
+
+.altinn-logo {
+    height: 1.25rem;
+}
+
+.brand {
+    font-weight: 700;
+    font-size: 1.125rem;
+}
 
 .columns {
     display: grid;

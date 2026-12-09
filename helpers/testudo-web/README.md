@@ -36,7 +36,7 @@ independent of testudo, and can be served by any static web server.
 | File | Contents |
 | --- | --- |
 | `index.html` | The page. |
-| `style.css` | What Bootstrap does not do. |
+| `style.css` | Altinn's blue and font on Bootstrap, and what Bootstrap does not do. |
 | `app.js` | Starts the page, and runs a search with the other modules. |
 | `api.js` | Talks to testudo serve: reads its address from `config.json`, and calls `GET /options` and the find endpoints. |
 | `form.js` | The form: fills it with the choices, shows the fields that apply, and turns it into query parameters. |
