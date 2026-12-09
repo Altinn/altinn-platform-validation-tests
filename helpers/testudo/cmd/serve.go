@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -98,9 +99,11 @@ func (s *server) handler() http.Handler {
 	return mux
 }
 
-// listen serves on addr until ctx is done or the process gets Ctrl+C.
+// listen serves on addr until ctx is done or the process gets Ctrl+C or
+// SIGTERM, which is how Kubernetes stops a pod. It then stops taking new
+// requests and waits up to 10 seconds for the ones it is answering.
 func (s *server) listen(ctx context.Context, addr string) error {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	srv := &http.Server{
@@ -108,7 +111,9 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -119,6 +124,9 @@ func (s *server) listen(ctx context.Context, addr string) error {
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	// ListenAndServe returns as soon as Shutdown starts, so wait for it to
+	// finish the requests in flight before the process exits.
+	<-shutdownDone
 	return nil
 }
 
@@ -140,17 +148,22 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 }
 
 // findPersons is GET /find/persons. The query parameters are the flags of
-// testudo find persons: count, kql, name, json, env, format and columns.
+// testudo find persons: count, kql, dead, name, json, env, format and columns.
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "kql", "dead", "name", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
 
 	count, err := intParameter(query, "count", 1)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	dead, err := boolParameter(query, "dead")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -176,6 +189,7 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	opts := &personsOptions{
 		count:      count,
 		kql:        query.Get("kql"),
+		dead:       dead,
 		name:       name,
 		jsonOutput: jsonOutput,
 		env:        cmp.Or(query.Get("env"), defaultEnv),
@@ -185,8 +199,8 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	if opts.count < 1 {
-		writeError(w, fmt.Errorf("%w: count must be at least 1", errs.Invalid))
+	if err := opts.validate(); err != nil {
+		writeError(w, err)
 		return
 	}
 	if err := validateOutput(opts.output, opts.jsonOutput, personColumns, defaultPersonColumns); err != nil {
