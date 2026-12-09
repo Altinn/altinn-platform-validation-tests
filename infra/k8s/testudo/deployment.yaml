@@ -34,7 +34,7 @@ spec:
       containers:
         - name: testudo
           image: altinnplatformvalidationtests.azurecr.io/testudo:56461dd
-          args: ["serve", "--addr", ":8080", "--config", "/config/testudo.yaml"]
+          args: ["serve", "--addr", ":8080", "--config", "/config/.testudo.yaml"]
           ports:
             - name: http
               containerPort: 8080

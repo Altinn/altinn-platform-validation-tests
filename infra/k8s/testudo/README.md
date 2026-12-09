@@ -1,9 +1,13 @@
 # testudo in the k6 cluster
 
 Runs [`testudo serve`](../../../helpers/testudo/README.md#api) in the `testudo`
-namespace of the k6 cluster (`k6tests-cluster` in `k6tests-rg`). The namespace
-is made by Terraform in altinn-platform, in
-`infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_namespaces.tf`.
+namespace of the k6 cluster (`k6tests-cluster` in `k6tests-rg`). The namespace,
+and who may use it, are made by Terraform in altinn-platform, in
+`infrastructure/adminservices-test/altinn-monitor-test-rg/`:
+`k6_tests_rg_namespaces.tf` and `k6_tests_rg_testudo_rbac.tf`. Members of
+`AltinnPlatform-K6-Cluster-Testudo-Users` may port-forward to testudo, and the
+service principal of the deploy workflow may apply the Deployment and the
+Service.
 
 | File | What it is |
 | --- | --- |
@@ -15,11 +19,12 @@ is made by Terraform in altinn-platform, in
 The keys are not in git. Write a configuration file as in
 [Configuration](../../../helpers/testudo/README.md#configuration), with a
 section for each environment testudo should answer for, and make it the Secret
-`testudo-config` with the key `testudo.yaml`:
+`testudo-config` with the key `.testudo.yaml`, the name testudo looks for in
+your home folder. The pod reads it as `/config/.testudo.yaml`:
 
 ```bash
 kubectl create secret generic testudo-config -n testudo \
-  --from-file=testudo.yaml=path/to/testudo.yaml
+  --from-file=.testudo.yaml=path/to/.testudo.yaml
 ```
 
 The pod reads the file only at start, so restart it after changing the Secret:
@@ -30,12 +35,19 @@ kubectl rollout restart deployment/testudo -n testudo
 
 ## Deploy
 
+The [Deploy testudo](../../../.github/workflows/deploy-testudo.yml) workflow
+applies the manifests when they change on main, and waits for the new pod to be
+ready. It can also be run by hand. The Secret must exist first: the workflow
+cannot make it, and without it the pod never starts.
+
+To deploy a new image, change the tag in `deployment.yaml` to the commit of the
+"Build and push k6 and testudo images" run that built it.
+
+By hand, with access to the cluster:
+
 ```bash
 kubectl apply -f infra/k8s/testudo/
 ```
-
-To deploy a new image, change the tag in `deployment.yaml` to the commit of the
-"Build and push k6 and testudo images" run that built it, and apply again.
 
 ## Try it
 
