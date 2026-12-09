@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,7 +29,7 @@ func TestFetchOrganizations(t *testing.T) {
 		}
 		w.Write(tenortest.BrregResponse(t, 2, 1, 1, 3))
 	})
-	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), nil, 5)
+	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), personRoleFilter{}, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestFetchOrganizationsRequiresDagligLeder(t *testing.T) {
 		w.Write(tenortest.BrregResponse(t, 1000, seed, start, start+3))
 	})
 
-	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), nil, 4)
+	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), personRoleFilter{}, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestFetchOrganizationsStopsWhenAllAreSeen(t *testing.T) {
 		// 3 hits in total, only 2 have a daglig leder.
 		w.Write(tenortest.BrregResponse(t, 3, 1, 1, 4))
 	})
-	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), nil, 10)
+	v, err := fetchOrganizations(context.Background(), c, OrganizationKQL(nil), personRoleFilter{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func TestFindOrganizationsRequiresDagligLederInRegister(t *testing.T) {
 		v[0].PersonRole != "daglig-leder" || v[0].Person.PersonIdentifier != tenortest.LeaderSSN(1) || v[0].Person.PartyID != 701 {
 		t.Fatalf("organizations = %+v", v)
 	}
-	if !strings.Contains(log.String(), "Register (at22): 1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
+	if !strings.Contains(log.String(), "Register (at22): 1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
 		t.Errorf("log = %q", log.String())
 	}
 }
@@ -192,7 +193,7 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	})
 	var log bytes.Buffer
 	v, err = FindOrganizations(context.Background(), c, withoutHovedenhet, OrganizationQuery{Count: 3, Subunits: true, Env: "at23"}, &log)
-	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or client, do not exist") {
+	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
 		t.Errorf("without hovedenhet in Register: organizations = %+v, err = %v, log = %q", v, err, log.String())
 	}
 }
@@ -273,8 +274,70 @@ func TestFindOrganizationsWithPersonRole(t *testing.T) {
 		t.Fatalf("organizations = %+v", v)
 	}
 
-	if _, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 1, PersonRoles: []string{"styrekaptein"}}, &bytes.Buffer{}); !errors.Is(err, errs.Invalid) {
+	if _, err := FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 1, PersonRoles: []string{"styrekaptein"}}, &bytes.Buffer{}); !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "unknown") {
 		t.Errorf("unknown person role: err = %v", err)
+	}
+}
+
+// Without unit types, person roles search the unit types that have them.
+func TestFindOrganizationsWithPersonRoleOfAnyUnitType(t *testing.T) {
+	var kqls []string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kqls = append(kqls, r.URL.Query().Get("kql"))
+		w.Write(tenortest.BrregResponse(t, 3, 1, 1, 4))
+	})
+	find := func(q OrganizationQuery) error {
+		kqls = nil
+		_, err := FindOrganizations(context.Background(), c, registertest.Echo(t), q, &bytes.Buffer{})
+		return err
+	}
+
+	if err := find(OrganizationQuery{Count: 1, PersonRoles: []string{"bostyrer"}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `organisasjonsform.kode:"KBO"`; len(kqls) == 0 || kqls[0] != want {
+		t.Errorf("bostyrer: kql = %q, want %q", kqls, want)
+	}
+
+	// No unit type has a bostyrer who is also styreleder, so Tenor is not
+	// searched.
+	err := find(OrganizationQuery{Count: 1, PersonRoles: []string{"bostyrer", "styreleder"}})
+	if !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "no unit type has all of bostyrer, styreleder") || len(kqls) > 0 {
+		t.Errorf("bostyrer and styreleder: err = %v, kql = %q", err, kqls)
+	}
+	// With a unit type, it is searched as asked.
+	if err := find(OrganizationQuery{Count: 1, UnitTypes: []string{"as"}, PersonRoles: []string{"bostyrer", "styreleder"}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `organisasjonsform.kode:"AS"`; len(kqls) == 0 || kqls[0] != want {
+		t.Errorf("with a unit type: kql = %q, want %q", kqls, want)
+	}
+}
+
+func TestUnitTypesWithPersonRoles(t *testing.T) {
+	// Only a konkursbo has a bostyrer.
+	if got := UnitTypesWithPersonRoles([]string{"bostyrer"}); !slices.Equal(got, []string{"KBO"}) {
+		t.Errorf("bostyrer: got %v", got)
+	}
+	if got := UnitTypesWithPersonRoles([]string{"bostyrer", "styreleder"}); len(got) != 0 {
+		t.Errorf("bostyrer and styreleder: got %v", got)
+	}
+	// ADOS has a kontaktperson in PersonRolesByUnitType, but in its
+	// hovedenhet, so it is left out. ENK has none.
+	got := UnitTypesWithPersonRoles([]string{"kontaktperson"})
+	if !slices.Contains(got, "AS") || !slices.Contains(got, "NUF") || slices.Contains(got, "ADOS") || slices.Contains(got, "ENK") {
+		t.Errorf("kontaktperson: got %v", got)
+	}
+	// Every unit type found has all the roles, in the order of UnitTypes.
+	roles := []string{"styreleder", "prokurist"}
+	got = UnitTypesWithPersonRoles(roles)
+	if len(got) == 0 || !slices.IsSortedFunc(got, func(a, b string) int { return slices.Index(UnitTypes, a) - slices.Index(UnitTypes, b) }) {
+		t.Errorf("styreleder and prokurist: got %v", got)
+	}
+	for _, unitType := range got {
+		if !slices.Contains(PersonRolesByUnitType[unitType], "styreleder") || !slices.Contains(PersonRolesByUnitType[unitType], "prokurist") {
+			t.Errorf("styreleder and prokurist: %s has %v", unitType, PersonRolesByUnitType[unitType])
+		}
 	}
 }
 
@@ -349,15 +412,15 @@ func TestFindOrganizationsWithPersonRoles(t *testing.T) {
 }
 
 // The roles are passed on to underenheter, which get the person from the
-// hovedenhet, and to tilretteleggere. Their hovedenheter and tilretteleggere
-// only have a daglig leder.
+// hovedenhet, and to organization role holders. Their hovedenheter and the enheter
+// they hold the role in only have a daglig leder.
 func TestFindOrganizationsWithPersonRolesPassedOn(t *testing.T) {
 	for name, q := range map[string]OrganizationQuery{
-		"subunits":        {Count: 3, Subunits: true},
-		"tilretteleggere": {Count: 3, Role: "revisor"},
+		"subunits":                  {Count: 3, Subunits: true},
+		"organization role holders": {Count: 3, OrganizationRole: "revisor"},
 	} {
 		c := tenortest.SubunitClient(t)
-		if q.Role != "" {
+		if q.OrganizationRole != "" {
 			c = tenortest.AuditorClient(t)
 		}
 		q.PersonRoles = []string{"daglig-leder"}
@@ -414,8 +477,37 @@ func TestPersonWithRoles(t *testing.T) {
 		if err := json.Unmarshal([]byte("["+strings.Join(tt.groups, ",")+"]"), &groups); err != nil {
 			t.Fatal(err)
 		}
-		if got := personWithRoles(groups, tt.codes); got != tt.want {
+		if got := personWithRoles(groups, tt.codes, false); got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+
+	// With exact, the person has no other roles.
+	exactTests := []struct {
+		name   string
+		groups []string
+		codes  []string
+		want   string
+	}{
+		{"only the role", []string{group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
+		{"another role", []string{group("DAGL", role("DAGL", a, "N")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, ""},
+		{"the second holder has no other role", []string{group("DAGL", role("DAGL", a, "N")), group("KONT", role("KONT", a, "N"), role("KONT", b, "N"))},
+			[]string{"KONT"}, b},
+		{"two roles and no others", []string{group("DAGL", role("DAGL", a, "N")), group("STYR", role("LEDE", a, "N"), role("MEDL", b, "N"))},
+			[]string{"DAGL", "LEDE"}, a},
+		{"two roles and a third", []string{group("DAGL", role("DAGL", a, "N")), group("STYR", role("LEDE", a, "N")), group("SIGN", role("SIGN", a, "N"))},
+			[]string{"DAGL", "LEDE"}, ""},
+		{"a role that is not a person role counts", []string{group("KONT", role("KONT", a, "N")), group("MVAG", role("MVAG", a, "N"))}, []string{"KONT"}, ""},
+		{"a resigned role does not count", []string{group("DAGL", role("DAGL", a, "J")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
+		{"the same role in two groups", []string{group("KONT", role("KONT", a, "N")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
+	}
+	for _, tt := range exactTests {
+		var groups []rollegruppe
+		if err := json.Unmarshal([]byte("["+strings.Join(tt.groups, ",")+"]"), &groups); err != nil {
+			t.Fatal(err)
+		}
+		if got := personWithRoles(groups, tt.codes, true); got != tt.want {
+			t.Errorf("exact, %s: got %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
@@ -468,6 +560,10 @@ func TestOrganizationQueryKQL(t *testing.T) {
 		// Hovedenheter must have at least one underenhet.
 		{OrganizationQuery{Subunits: true}, `(organisasjonsform.kode:"AS") AND (antallUnderenheter>=1)`},
 		{OrganizationQuery{Subunits: true, MinSubunits: 3, UnitTypes: []string{"enk"}}, `(organisasjonsform.kode:"ENK") AND (antallUnderenheter>=3)`},
+		// Without unit types, the unit types that have the person roles.
+		{OrganizationQuery{PersonRoles: []string{"bostyrer"}}, `organisasjonsform.kode:"KBO"`},
+		{OrganizationQuery{PersonRoles: []string{"bostyrer"}, Subunits: true}, `(organisasjonsform.kode:"KBO") AND (antallUnderenheter>=1)`},
+		{OrganizationQuery{PersonRoles: []string{"bostyrer"}, UnitTypes: []string{"as"}}, `organisasjonsform.kode:"AS"`},
 	} {
 		if got := tt.q.KQL(); got != tt.want {
 			t.Errorf("%+v: got %q, want %q", tt.q, got, tt.want)
@@ -485,6 +581,19 @@ func TestFindUnitType(t *testing.T) {
 	// Underenheter are fetched with Subunits.
 	if _, err := FindUnitType("BEDR"); !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "AS, ASA, BA") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// TestUnitTypeNames checks that every unit type has a name, and that there
+// are no names for others.
+func TestUnitTypeNames(t *testing.T) {
+	for _, unitType := range UnitTypes {
+		if UnitTypeNames[unitType] == "" {
+			t.Errorf("%s has no name", unitType)
+		}
+	}
+	if len(UnitTypeNames) != len(UnitTypes) {
+		t.Errorf("%d names for %d unit types", len(UnitTypeNames), len(UnitTypes))
 	}
 }
 
@@ -542,7 +651,7 @@ func TestLeader(t *testing.T) {
 
 func TestToOrganizationCandidate(t *testing.T) {
 	// Organization number from kildedata when the id is missing.
-	k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: `{"organisasjonsnummer":"123456789","navn":"X AS"}`}, nil)
+	k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: `{"organisasjonsnummer":"123456789","navn":"X AS"}`}, personRoleFilter{})
 	if !ok || k.organizationIdentifier != "123456789" || k.person != "" || k.kildedata == nil {
 		t.Errorf("k = %+v, ok = %v", k, ok)
 	}
@@ -550,15 +659,15 @@ func TestToOrganizationCandidate(t *testing.T) {
 	// gets the name from Access Management.
 	source := `{"organisasjonsnummer":"123456789","rollegrupper":[{"type":{"kode":"STYR"},"roller":[{"type":{"kode":"NEST"},"person":{"foedselsnummer":"77777777777"}}]}]}`
 	nest, _ := FindPersonRole("nestleder")
-	if k, _ := toOrganizationCandidate(tenor.Metadata{Kildedata: source}, []PersonRole{nest}); k.person != "77777777777" || k.personRole != "nestleder" {
+	if k, _ := toOrganizationCandidate(tenor.Metadata{Kildedata: source}, personRoleFilter{roles: []PersonRole{nest}}); k.person != "77777777777" || k.personRole != "nestleder" {
 		t.Errorf("nestleder: %+v", k)
 	}
 	// Invalid kildedata, but a valid id.
-	k, ok = toOrganizationCandidate(tenor.Metadata{ID: "123456789", Kildedata: "not json"}, nil)
+	k, ok = toOrganizationCandidate(tenor.Metadata{ID: "123456789", Kildedata: "not json"}, personRoleFilter{})
 	if !ok || k.organizationIdentifier != "123456789" || k.kildedata != nil {
 		t.Errorf("invalid kildedata: %+v", k)
 	}
-	if _, ok := toOrganizationCandidate(tenor.Metadata{ID: "01010112345"}, nil); ok {
+	if _, ok := toOrganizationCandidate(tenor.Metadata{ID: "01010112345"}, personRoleFilter{}); ok {
 		t.Error("fødselsnummer was accepted as organization number")
 	}
 
@@ -575,7 +684,7 @@ func TestToOrganizationCandidate(t *testing.T) {
 			{"type":{"kode":"KONT"},"roller":[{"type":{"kode":"KONT"},"person":{"foedselsnummer":"77777777777"}}]}]}`, "900000003"},
 		"none": {`{"organisasjonsnummer":"800000001","organisasjonsform":{"kode":"BEDR"}}`, ""},
 	} {
-		k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: tt.source}, nil)
+		k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: tt.source}, personRoleFilter{})
 		if !ok || k.hovedenhet != tt.want || k.person != "" || k.hasPersonOrHovedenhet() != (tt.want != "") {
 			t.Errorf("%s: k = %+v", name, k)
 		}
@@ -611,5 +720,12 @@ func TestFindPersonsAndOrganizationsLimitCount(t *testing.T) {
 	_, err := FindOrganizations(context.Background(), c, reg, OrganizationQuery{OrganizationNumbers: tooMany, Env: "at23"}, &bytes.Buffer{})
 	if !errors.Is(err, errs.Invalid) {
 		t.Errorf("1001 organization numbers: err = %v", err)
+	}
+}
+
+func TestFindOrganizationsExactWithoutPersonRoles(t *testing.T) {
+	_, err := FindOrganizations(context.Background(), nil, nil, OrganizationQuery{Count: 1, ExactPersonRoles: true}, &bytes.Buffer{})
+	if !errors.Is(err, errs.Invalid) {
+		t.Errorf("err = %v", err)
 	}
 }

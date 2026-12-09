@@ -14,12 +14,15 @@ import (
 )
 
 // Person is a test person from freg who exists in Register for the
-// environment. Everything except Kildedata is from Register. In JSON the
-// fields from Register (personIdentifier, partyUuid, user and so on) are at
-// the same level as kildedata.
+// environment. Everything except Kildedata and Ward is from Register. In JSON
+// the fields from Register (personIdentifier, partyUuid, user and so on) are
+// at the same level as kildedata.
 type Person struct {
 	// Kildedata is the whole freg document from Tenor.
 	Kildedata json.RawMessage `json:"kildedata,omitempty"`
+	// Ward is the person a verge was fetched with by FindVerges, and nil for
+	// other persons.
+	Ward *Ward `json:"ward,omitempty"`
 	register.Party
 }
 

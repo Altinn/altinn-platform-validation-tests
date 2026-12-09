@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>testudo</title>
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+          integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX"
+          crossorigin="anonymous">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body class="bg-body-tertiary">
+    <nav class="navbar navbar-expand bg-dark" data-bs-theme="dark" aria-label="What to find">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">🐢 testudo</span>
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link active" aria-current="page" href="#persons" data-mode="persons">Persons</a></li>
+                <li class="nav-item"><a class="nav-link" href="#organizations" data-mode="organizations">Organizations</a></li>
+                <li class="nav-item"><a class="nav-link" href="#roles" data-mode="roles">Roles</a></li>
+            </ul>
+            <span class="navbar-text small d-none d-lg-inline">Test persons and organizations from Tenor that exist in Register</span>
+        </div>
+    </nav>
+
+    <main class="container-fluid py-3">
+        <div class="row g-3">
+            <div class="col-lg-4">
+                <form id="find-form" class="card card-body" novalidate>
+                    <div class="mb-3">
+                        <label for="env" class="form-label">Environment</label>
+                        <select id="env" name="env" class="form-select"></select>
+                    </div>
+
+                    <fieldset id="persons" data-endpoint="/find/persons" data-command="find persons">
+                        <div class="mb-3">
+                            <label for="persons-count" class="form-label">Count</label>
+                            <input id="persons-count" name="count" type="number" class="form-control" min="1" max="1000" value="5">
+                        </div>
+                        <div class="mb-3">
+                            <label for="kql" class="form-label">Tenor KQL <span class="text-body-secondary">(optional)</span></label>
+                            <input id="kql" name="kql" type="text" class="form-control font-monospace"
+                                   placeholder='personstatus:"bosatt" AND sivilstand:"gift"'>
+                            <div class="form-text">Empty finds persons who are bosatt and 18 or older.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="verge" class="form-label">Verge role <span class="text-body-secondary">(optional)</span></label>
+                            <select id="verge" name="verge" class="form-select" multiple size="5"></select>
+                            <div class="form-text">Finds verges with the roles for a ward instead, with the ward in the ward columns.
+                                Several give a verge with all of them for the same ward. KQL is not used then.</div>
+                        </div>
+                        <div class="mb-3">
+                            <span class="form-label d-block">Columns</span>
+                            <div class="columns" data-columns="persons"></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset id="organizations" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
+                        <div class="mb-3">
+                            <span class="form-label d-block">Find by</span>
+                            <div class="btn-group btn-group-sm w-100" role="group" aria-label="Find organizations by">
+                                <input type="radio" class="btn-check" name="by" id="by-unit-type" value="unit-type" checked>
+                                <label class="btn btn-outline-secondary" for="by-unit-type">Unit type</label>
+                                <input type="radio" class="btn-check" name="by" id="by-orgno" value="orgno">
+                                <label class="btn btn-outline-secondary" for="by-orgno">Org. numbers</label>
+                                <input type="radio" class="btn-check" name="by" id="by-organization-role" value="organization-role">
+                                <label class="btn btn-outline-secondary" for="by-organization-role">Organization role</label>
+                            </div>
+                        </div>
+
+                        <fieldset data-by="unit-type">
+                            <div class="mb-3">
+                                <label for="unit-type" class="form-label">Unit type</label>
+                                <select id="unit-type" name="unit-type" class="form-select" multiple size="5"></select>
+                                <div class="form-text">Ctrl+click to pick several, or to unselect. None gives AS, or with a
+                                    person role, every unit type that has it.</div>
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-6 d-flex align-items-end">
+                                    <div class="form-check">
+                                        <input id="subunits" name="subunits" type="checkbox" class="form-check-input" value="true">
+                                        <label for="subunits" class="form-check-label">Underenheter</label>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <label for="min-subunits" class="form-label">Min. underenheter</label>
+                                    <input id="min-subunits" name="min-subunits" type="number" class="form-control" min="0">
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset data-by="orgno" disabled hidden>
+                            <div class="mb-3">
+                                <label for="orgno" class="form-label">Organization numbers</label>
+                                <input id="orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="313490114,312495333">
+                                <div class="form-text">Comma-separated. Fetches one of each, so count is not used.</div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset data-by="organization-role" disabled hidden>
+                            <div class="mb-3">
+                                <label for="organization-role" class="form-label">Role the organization holds in another enhet</label>
+                                <select id="organization-role" name="organization-role" class="form-select"></select>
+                                <div class="form-text">Revisor, regnskapsfører, eierkommune and the other roles organizations hold in
+                                    Enhetsregisteret. The roleIn columns describe an enhet the role is registered in.</div>
+                            </div>
+                        </fieldset>
+
+                        <div class="mb-3">
+                            <label for="organizations-count" class="form-label">Count</label>
+                            <input id="organizations-count" name="count" type="number" class="form-control" min="1" max="1000" value="10">
+                        </div>
+                        <div class="mb-3">
+                            <label for="person-role" class="form-label">Person role <span class="text-body-secondary">(optional)</span></label>
+                            <select id="person-role" name="person-role" class="form-select" multiple size="5"></select>
+                            <div class="form-text">Empty gives the leader. Several give one person with all of them.
+                                With a unit type or an organization role, only the roles its organizations have in Tenor
+                                are listed.</div>
+                            <div class="form-check mt-2">
+                                <input id="exact-person-roles" name="exact-person-roles" type="checkbox" class="form-check-input" value="true">
+                                <label for="exact-person-roles" class="form-check-label">Exactly these roles</label>
+                            </div>
+                            <div class="form-text">The person has no other roles in the organization, e.g. a kontaktperson who is not
+                                also daglig leder.</div>
+                        </div>
+                        <div class="mb-3">
+                            <span class="form-label d-block">Columns</span>
+                            <div class="columns" data-columns="organizations"></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset id="roles" data-endpoint="/find/roles" data-command="find roles" disabled hidden>
+                        <div class="mb-3">
+                            <label for="roles-orgno" class="form-label">Organization numbers</label>
+                            <div class="input-group">
+                                <input id="roles-orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="310343013,314255275">
+                                <button id="random-organization" type="button" class="btn btn-outline-secondary">Random</button>
+                            </div>
+                            <div class="form-text">Comma-separated. Shows who has each role, resigned roles too.
+                                Random picks an AS that exists in Register.</div>
+                        </div>
+                    </fieldset>
+
+                    <div id="json-option" class="form-check mb-3">
+                        <input id="json" type="checkbox" class="form-check-input">
+                        <label for="json" class="form-check-label">Everything as JSON instead of columns</label>
+                    </div>
+
+                    <button id="find" type="submit" class="btn btn-primary w-100">
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true" hidden></span>
+                        <span class="label">Find</span>
+                    </button>
+
+                    <div class="small text-body-secondary mt-3 mb-1">Same as</div>
+                    <code id="command" class="command"></code>
+                </form>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header d-flex align-items-center gap-2">
+                        <span id="status" class="me-auto text-body-secondary">Choose what to find and press Find.</span>
+                        <button id="copy" type="button" class="btn btn-sm btn-outline-secondary" disabled>Copy</button>
+                        <button id="download" type="button" class="btn btn-sm btn-outline-secondary" disabled>Download</button>
+                    </div>
+                    <div id="error" class="alert m-3" role="alert" hidden></div>
+                    <div id="roles-view" class="result p-3" hidden></div>
+                    <div class="table-responsive result">
+                        <table id="table" class="table table-sm table-striped table-hover mb-0" hidden>
+                            <thead class="table-light"></thead>
+                            <tbody class="font-monospace"></tbody>
+                        </table>
+                        <pre id="raw" class="m-0 p-3" hidden></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

@@ -207,8 +207,8 @@ client's leader had no user and testudo left that row out.
 
 ```bash
 for env in at22 tt02; do
-  testudo find organizations --role regnskapsfoerer --count 10 --env $env --format csv \
-    --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyId,userPartyUuid,clientOrganizationIdentifier,clientPartyUuid,clientPersonRole,clientSsn,clientUserId,clientUserPartyId,clientUserPartyUuid \
+  testudo find organizations --organization-role regnskapsforer --count 10 --env $env --format csv \
+    --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyId,userPartyUuid,roleInOrganizationIdentifier,roleInPartyUuid,roleInPersonRole,roleInSsn,roleInUserId,roleInUserPartyId,roleInUserPartyUuid \
     --out K6/testdata/access-management/enduser/connections/delegation-check/regnskapsforere/$env.csv
 done
 ```

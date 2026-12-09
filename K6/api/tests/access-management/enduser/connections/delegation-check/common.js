@@ -29,13 +29,13 @@ const ENDUSER_SCOPES = CreateScopeString([
  * The client of a regnskapsfører, and the client's leader.
  *
  * @typedef {object} RegnskapsforerClientColumns
- * @property {string} clientOrganizationIdentifier Organization number of the client.
- * @property {string} clientPartyUuid Party UUID of the client.
- * @property {string} clientPersonRole The client leader's role, for example daglig-leder.
- * @property {string} clientSsn National identity number of the client's leader.
- * @property {string} clientUserId Altinn user id of the client's leader.
- * @property {string} clientUserPartyId Party id of the client's leader.
- * @property {string} clientUserPartyUuid Party UUID of the client's leader.
+ * @property {string} roleInOrganizationIdentifier Organization number of the client.
+ * @property {string} roleInPartyUuid Party UUID of the client.
+ * @property {string} roleInPersonRole The client leader's role, for example daglig-leder.
+ * @property {string} roleInSsn National identity number of the client's leader.
+ * @property {string} roleInUserId Altinn user id of the client's leader.
+ * @property {string} roleInUserPartyId Party id of the client's leader.
+ * @property {string} roleInUserPartyUuid Party UUID of the client's leader.
  */
 
 /**
@@ -109,13 +109,13 @@ export function setupRegnskapsforerAsTilgangsstyrer(labels) {
 
     /** @type {OrganizationRow} */
     const client = {
-        organizationIdentifier: regnskapsforer.clientOrganizationIdentifier,
-        partyUuid: regnskapsforer.clientPartyUuid,
-        personRole: regnskapsforer.clientPersonRole,
-        ssn: regnskapsforer.clientSsn,
-        userId: regnskapsforer.clientUserId,
-        userPartyId: regnskapsforer.clientUserPartyId,
-        userPartyUuid: regnskapsforer.clientUserPartyUuid,
+        organizationIdentifier: regnskapsforer.roleInOrganizationIdentifier,
+        partyUuid: regnskapsforer.roleInPartyUuid,
+        personRole: regnskapsforer.roleInPersonRole,
+        ssn: regnskapsforer.roleInSsn,
+        userId: regnskapsforer.roleInUserId,
+        userPartyId: regnskapsforer.roleInUserPartyId,
+        userPartyUuid: regnskapsforer.roleInUserPartyUuid,
     };
 
     return delegateAccessPackage(client, regnskapsforer, "tilgangsstyrer", labels);

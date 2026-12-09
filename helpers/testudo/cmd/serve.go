@@ -3,7 +3,7 @@
 package cmd
 
 // testudo serve: the find commands as an HTTP API. Each command is an
-// endpoint, and its flags are query parameters with the same names. The two
+// endpoint, and its flags are query parameters with the same names. The
 // handlers are written out in full rather than sharing a generic one, so each
 // can be read on its own next to the command it mirrors.
 
@@ -28,13 +28,18 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 )
 
 func newServeCmd() *cobra.Command {
-	var addr string
+	var (
+		addr        string
+		corsOrigins []string
+	)
 
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -43,6 +48,8 @@ func newServeCmd() *cobra.Command {
 
   GET /find/persons          same as testudo find persons
   GET /find/organizations    same as testudo find organizations
+  GET /find/roles            same as testudo find roles
+  GET /options               the environments, columns and lists the web page offers
 
 The query parameters are the flags of the command, with the same names and
 values, e.g. ?env=at23&count=5&unit-type=ENK. Lists can be comma-separated or
@@ -51,12 +58,22 @@ available.
 
 The response is CSV unless format=json (or json) or format=text is given.
 Errors are JSON with an "error" field: 400 for invalid parameters, 404 when
-nothing was found, and 502 when Tenor or Register fails.`,
+nothing was found, and 502 when Tenor or Register fails.
+
+The web page in helpers/testudo-web is served from elsewhere. Give its origin
+with --cors-origin, so the browser lets it read the responses.`,
 		Example: `  testudo serve
   testudo serve --addr :8080
+  testudo serve --cors-origin http://localhost:8081
   curl "localhost:8080/find/persons?env=at23&count=3"
-  curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organizationIdentifier,ssn"`,
+  curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organizationIdentifier,ssn"
+  curl "localhost:8080/find/roles?env=tt02&orgno=310343013"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			for _, origin := range corsOrigins {
+				if err := validateOrigin(origin); err != nil {
+					return err
+				}
+			}
 			// Tenor is set up once, so a missing Maskinporten key stops the
 			// server at start rather than failing every request.
 			c, err := newTenorClient()
@@ -64,9 +81,10 @@ nothing was found, and 502 when Tenor or Register fails.`,
 				return err
 			}
 			s := &server{
-				tenor:     c,
-				registers: map[string]*register.Client{},
-				log:       cmd.ErrOrStderr(),
+				tenor:       c,
+				registers:   map[string]*register.Client{},
+				log:         cmd.ErrOrStderr(),
+				corsOrigins: corsOrigins,
 			}
 			return s.listen(cmd.Context(), addr)
 		},
@@ -75,6 +93,10 @@ nothing was found, and 502 when Tenor or Register fails.`,
 	cmd.Flags().StringVar(
 		&addr, "addr", "localhost:8080",
 		"Address to listen on, e.g. :8080 for all network interfaces",
+	)
+	cmd.Flags().StringSliceVar(
+		&corsOrigins, "cors-origin", nil,
+		"Origin of a web page that may read the responses, e.g. https://testudo.example.net (comma-separated or repeated for several)",
 	)
 
 	return cmd
@@ -86,6 +108,8 @@ nothing was found, and 502 when Tenor or Register fails.`,
 type server struct {
 	tenor *tenor.Client
 	log   io.Writer
+	// corsOrigins are the origins of web pages that may read the responses.
+	corsOrigins []string
 
 	mu        sync.Mutex
 	registers map[string]*register.Client
@@ -96,7 +120,132 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /find/persons", s.findPersons)
 	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
-	return mux
+	mux.HandleFunc("GET /find/roles", s.findRoles)
+	mux.HandleFunc("GET /options", s.options)
+	return s.allowOrigins(mux)
+}
+
+// allowOrigins lets a web page from one of s.corsOrigins read the responses.
+// The page sends plain GETs without headers of its own, so the browser sends
+// them without asking first (no preflight), and only needs
+// Access-Control-Allow-Origin on the response.
+func (s *server) allowOrigins(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); origin != "" && slices.Contains(s.corsOrigins, origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		}
+		// The header depends on the origin, so a cache must not give one
+		// origin's response to another.
+		w.Header().Add("Vary", "Origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// validateOrigin checks that origin is what a browser sends in the Origin
+// header, scheme and host only, since anything else would never match.
+func validateOrigin(origin string) error {
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("%w: --cors-origin %q must be a scheme and host, e.g. https://testudo.example.net, without a path or trailing slash", errs.Invalid, origin)
+	}
+	return nil
+}
+
+// formOptions are the choices the web page offers, so the lists are not
+// repeated in JavaScript.
+type formOptions struct {
+	Environments  []string            `json:"environments"`
+	DefaultEnv    string              `json:"defaultEnv"`
+	Persons       personOptions       `json:"persons"`
+	Organizations organizationOptions `json:"organizations"`
+	Roles         commandOptions      `json:"roles"`
+}
+
+// commandOptions are the CSV columns of a find command.
+type commandOptions struct {
+	Columns        []string `json:"columns"`
+	DefaultColumns []string `json:"defaultColumns"`
+}
+
+// personOptions are the choices for testudo find persons.
+type personOptions struct {
+	commandOptions
+	VergeRoles []string `json:"vergeRoles"`
+}
+
+// organizationOptions are the choices for testudo find organizations.
+type organizationOptions struct {
+	commandOptions
+	UnitTypes     []string          `json:"unitTypes"`
+	UnitTypeNames map[string]string `json:"unitTypeNames"`
+	// DefaultUnitType is searched when no unit type is chosen, and no person
+	// role either.
+	DefaultUnitType string   `json:"defaultUnitType"`
+	PersonRoles     []string `json:"personRoles"`
+	// PersonRolesByUnitType are the person roles organizations of each unit
+	// type have in Tenor, so the page only offers those.
+	PersonRolesByUnitType map[string][]string `json:"personRolesByUnitType"`
+	OrganizationRoles     []string            `json:"organizationRoles"`
+	// PersonRolesByOrganizationRole are the person roles the holders of each
+	// organization role have in Tenor, so the page only offers those.
+	PersonRolesByOrganizationRole map[string][]string `json:"personRolesByOrganizationRole"`
+}
+
+// options is GET /options: the environments, columns and lists the web page
+// builds its form from.
+func (s *server) options(w http.ResponseWriter, r *http.Request) {
+	personRoles := make([]string, len(parties.PersonRoles))
+	for i, role := range parties.PersonRoles {
+		personRoles[i] = role.Name
+	}
+	organizationRoles := make([]string, len(parties.OrganizationRoles))
+	for i, role := range parties.OrganizationRoles {
+		organizationRoles[i] = role.Name
+	}
+	vergeRoles := make([]string, len(parties.VergeRoles))
+	for i, role := range parties.VergeRoles {
+		vergeRoles[i] = role.Name
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(formOptions{
+		Environments: config.Environments,
+		DefaultEnv:   defaultEnv,
+		Persons: personOptions{
+			commandOptions: commandOptions{
+				Columns:        columnNames(personColumns),
+				DefaultColumns: defaultPersonColumns,
+			},
+			VergeRoles: vergeRoles,
+		},
+		Organizations: organizationOptions{
+			commandOptions: commandOptions{
+				Columns:        columnNames(organizationColumns),
+				DefaultColumns: defaultOrganizationColumns,
+			},
+			UnitTypes:                     parties.UnitTypes,
+			UnitTypeNames:                 parties.UnitTypeNames,
+			DefaultUnitType:               parties.DefaultUnitType,
+			PersonRoles:                   personRoles,
+			PersonRolesByUnitType:         parties.PersonRolesByUnitType,
+			OrganizationRoles:             organizationRoles,
+			PersonRolesByOrganizationRole: parties.PersonRolesByOrganizationRole,
+		},
+		Roles: commandOptions{
+			Columns:        columnNames(roleColumns),
+			DefaultColumns: defaultRoleColumns,
+		},
+	})
+}
+
+// columnNames are the names of columns, in order.
+func columnNames[T any](columns []column[T]) []string {
+	names := make([]string, len(columns))
+	for i, c := range columns {
+		names[i] = c.name
+	}
+	return names
 }
 
 // listen serves on addr until ctx is done or the process gets Ctrl+C or
@@ -120,7 +269,10 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons and GET /find/organizations\n", addr)
+	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations, GET /find/roles and GET /options\n", addr)
+	if len(s.corsOrigins) > 0 {
+		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
+	}
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -148,12 +300,13 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 }
 
 // findPersons is GET /find/persons. The query parameters are the flags of
-// testudo find persons: count, kql, dead, name, json, env, format and columns.
+// testudo find persons: count, kql, dead, verge, name, json, env, format and
+// columns.
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "dead", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "kql", "dead", "verge", "name", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -190,6 +343,7 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 		count:      count,
 		kql:        query.Get("kql"),
 		dead:       dead,
+		verge:      listParameter(query, "verge"),
 		name:       name,
 		jsonOutput: jsonOutput,
 		env:        cmp.Or(query.Get("env"), defaultEnv),
@@ -225,12 +379,13 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 
 // findOrganizations is GET /find/organizations. The query parameters are the
 // flags of testudo find organizations: count, unit-type, min-subunits,
-// subunits, orgno, role, person-role, json, env, format and columns.
+// subunits, orgno, organization-role, person-role, exact-person-roles, json,
+// env, format and columns.
 func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "role", "person-role", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "organization-role", "person-role", "exact-person-roles", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -246,6 +401,11 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	subunits, err := boolParameter(query, "subunits")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	exactPersonRoles, err := boolParameter(query, "exact-person-roles")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -269,8 +429,9 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		subunits:            subunits,
 		minSubunits:         minSubunits,
 		organizationNumbers: listParameter(query, "orgno"),
-		role:                query.Get("role"),
+		organizationRole:    query.Get("organization-role"),
 		personRoles:         listParameter(query, "person-role"),
+		exactPersonRoles:    exactPersonRoles,
 		jsonOutput:          jsonOutput,
 		env:                 cmp.Or(query.Get("env"), defaultEnv),
 		output: outputOptions{
@@ -297,6 +458,64 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	// status rather than half a response.
 	var out bytes.Buffer
 	if err := runOrganizations(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeResult(w, opts.output.effectiveFormat(opts.jsonOutput), out.Bytes())
+}
+
+// findRoles is GET /find/roles. The query parameters are the flags of testudo
+// find roles: orgno, json, env, format and columns.
+func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
+	query := r.URL.Query()
+
+	if err := onlyParameters(query, "orgno", "json", "env", "format", "columns"); err != nil {
+		writeError(w, err)
+		return
+	}
+
+	jsonOutput, err := boolParameter(query, "json")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	// The API answers CSV unless told otherwise, where the command prints
+	// text. json=true still gives JSON, as --json does.
+	format := query.Get("format")
+	if format == "" && !jsonOutput {
+		format = formatCSV
+	}
+
+	opts := &rolesOptions{
+		organizationNumbers: listParameter(query, "orgno"),
+		jsonOutput:          jsonOutput,
+		env:                 cmp.Or(query.Get("env"), defaultEnv),
+		output: outputOptions{
+			format:  format,
+			columns: query.Get("columns"),
+		},
+	}
+
+	if err := opts.validate(); err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := validateOutput(opts.output, opts.jsonOutput, roleColumns, defaultRoleColumns); err != nil {
+		writeError(w, err)
+		return
+	}
+	reg, err := s.registerClient(opts.env)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	// The result is collected first, so an error halfway still gets an error
+	// status rather than half a response.
+	var out bytes.Buffer
+	if err := runRoles(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
 		writeError(w, err)
 		return
 	}

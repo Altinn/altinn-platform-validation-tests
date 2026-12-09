@@ -232,6 +232,107 @@ func Respond(w io.Writer, hits int, docs ...map[string]any) {
 	json.NewEncoder(w).Encode(map[string]any{"treff": hits, "seed": 1, "dokumentListe": docs})
 }
 
+// The organizations and persons in RolesClient.
+const (
+	RolesOrganization    = "310000001"   // FIRMA EN DA, with the roles.
+	RolesMissing         = "310000002"   // Not in Tenor.
+	RolesAccountant      = "320000001"   // REGNSKAP AS, regnskapsfører for FIRMA EN DA.
+	RolesPerson          = "13812848970" // ANNE MARIE HANSEN in freg.
+	RolesPersonNotInFreg = "26878799320" // Not in freg.
+)
+
+// RolesClient is a fake Tenor with FIRMA EN DA and its regnskapsfører in
+// brreg-er-fr, and one of its two persons in freg. FIRMA EN DA is konkurs in
+// VINJEØRA, HEIM, and has, in this order: daglig leder RolesPerson, a board
+// with styreleder RolesPerson and the resigned styremedlem
+// RolesPersonNotInFreg, daglig leder RolesPersonNotInFreg in a second DAGL
+// group, as Tenor splits groups, deltaker RolesPerson with 50 %,
+// regnskapsfører RolesAccountant, which is slettet, and the signing rule
+// "Styret i fellesskap".
+// It answers searches by organization number (organisasjonsnummer:(a or b))
+// and by fødselsnummer (identifikator:(a or b)).
+func RolesClient(t *testing.T) *tenor.Client {
+	t.Helper()
+	role := func(code, text, person, organization, resigned string) map[string]any {
+		return map[string]any{"type": map[string]string{"kode": code, "beskrivelse": text},
+			"person": map[string]string{"foedselsnummer": person}, "virksomhet": map[string]string{"organisasjonsnummer": organization},
+			"fratraadt": resigned}
+	}
+	group := func(code, text string, roles ...map[string]any) map[string]any {
+		return map[string]any{"type": map[string]string{"kode": code, "beskrivelse": text}, "roller": roles}
+	}
+	deltaker := role("DTPR", "Deltaker med proratarisk ansvar (delt ansvar)", RolesPerson, "", "N")
+	deltaker["ansvarsandel"] = "50 %"
+	brreg := map[string]map[string]any{
+		RolesOrganization: {"organisasjonsnummer": RolesOrganization, "navn": "FIRMA\nEN  DA",
+			"organisasjonsform":  map[string]string{"kode": "DA", "beskrivelse": "Ansvarlig selskap med delt ansvar"},
+			"forretningsadresse": map[string]any{"poststed": "VINJEØRA", "kommune": "HEIM", "adresse": []string{"Sødalsveien 364A"}},
+			"postadresse":        map[string]any{"adresse": []string{}},
+			// The first næringskode is 95.310, its most detailed level.
+			"naeringskoder": []map[string]any{
+				{"kode": "95", "beskrivelse": "Reparasjon", "rekkefolge": 1, "nivaa": 1},
+				{"kode": "95.310", "beskrivelse": "Reparasjon og vedlikehold av motorvogner", "rekkefolge": 1, "nivaa": 4},
+				{"kode": "01.110", "beskrivelse": "Dyrking av korn", "rekkefolge": 2, "nivaa": 4},
+			},
+			"stiftelsesdato": "2003-06-16",
+			"konkurs":        "J",
+			"underAvvikling": "N",
+			"rollegrupper": []map[string]any{
+				group("DAGL", "Daglig leder", role("DAGL", "Daglig leder", RolesPerson, "", "N")),
+				group("STYR", "Styre", role("LEDE", "Styrets leder", RolesPerson, "", "N"),
+					role("MEDL", "Styremedlem", RolesPersonNotInFreg, "", "J")),
+				group("DAGL", "Daglig leder", role("DAGL", "Daglig leder", RolesPersonNotInFreg, "", "N")),
+				group("DELT", "Deltakere", deltaker),
+				group("REGN", "Regnskapsfører", role("REGN", "Regnskapsfører", "", RolesAccountant, "N")),
+				// A signing rule: a role without a type or holder, with the
+				// text in the group.
+				{"type": map[string]string{"kode": "SIGN", "beskrivelse": "Signatur"},
+					"fritekst": []map[string]string{{"plassering": "Styret i\nfellesskap"}},
+					"roller":   []map[string]any{{"type": map[string]string{}, "person": map[string]string{}, "virksomhet": map[string]string{}, "fritekst": []any{}}}},
+			}},
+		RolesAccountant: {"organisasjonsnummer": RolesAccountant, "navn": "REGNSKAP AS", "organisasjonsform": map[string]string{"kode": "AS"},
+			"slettetIEnhetsregisteret": "J"},
+	}
+	freg := map[string]map[string]any{
+		RolesPerson: {
+			"navn": []map[string]any{
+				{"fornavn": "ANNE", "etternavn": "GAMMELNAVN", "erGjeldende": false},
+				{"fornavn": "ANNE", "mellomnavn": "MARIE", "etternavn": "HANSEN", "erGjeldende": true},
+			},
+			"foedsel": []map[string]any{{"foedselsdato": "1928-01-13", "erGjeldende": true}},
+			"status":  []map[string]any{{"status": "bosatt", "erGjeldende": true}},
+		},
+	}
+	doc := func(id string, source map[string]any) map[string]any {
+		b, _ := json.Marshal(source)
+		return map[string]any{"tenorMetadata": map[string]any{"id": id, "kildedata": string(b)}}
+	}
+	ids := func(kql, field string) []string {
+		return strings.Split(strings.Trim(strings.TrimPrefix(kql, field+":"), "()"), " or ")
+	}
+	return NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql := r.URL.Query().Get("kql")
+		var docs []map[string]any
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/"+string(tenor.SourceBrreg)) && strings.HasPrefix(kql, "organisasjonsnummer:("):
+			for _, id := range ids(kql, "organisasjonsnummer") {
+				if source, ok := brreg[id]; ok {
+					docs = append(docs, doc(id, source))
+				}
+			}
+		case strings.HasSuffix(r.URL.Path, "/"+string(tenor.SourceFreg)) && strings.HasPrefix(kql, "identifikator:("):
+			for _, id := range ids(kql, "identifikator") {
+				if source, ok := freg[id]; ok {
+					docs = append(docs, doc(id, source))
+				}
+			}
+		default:
+			t.Errorf("unexpected %s with kql %q", r.URL.Path, kql)
+		}
+		Respond(w, len(docs), docs...)
+	})
+}
+
 // The auditors in AuditorClient.
 const (
 	AuditorWithLeader    = "900000001"
@@ -269,6 +370,72 @@ func AuditorClient(t *testing.T) *tenor.Client {
 			var docs []map[string]any
 			for _, id := range strings.Split(strings.Trim(strings.TrimPrefix(kql, "organisasjonsnummer:"), "()"), " or ") {
 				if d, ok := auditors[id]; ok {
+					docs = append(docs, d)
+				}
+			}
+			Respond(w, len(docs), docs...)
+		default:
+			t.Errorf("unexpected kql %q", kql)
+		}
+	})
+}
+
+// The persons in VergeClient.
+const (
+	Ward1  = "70000000001" // Verge1 has nav-pensjon for the ward.
+	Ward2  = "70000000002" // Verge1 again, so the ward is skipped.
+	Ward3  = "70000000003" // The verge has no fødselsnummer.
+	Ward4  = "70000000004" // The vergemål has ended.
+	Ward5  = "70000000005" // Verge5 has nav-pensjon, another verge nav-arbeid.
+	Verge1 = "80000000001" // In freg.
+	Verge5 = "80000000005" // Not in freg.
+)
+
+// VergeClient is a fake Tenor with five wards in freg, the persons under
+// guardianship, in this order: Ward1 to Ward5. Only Verge1 is in freg. It
+// answers searches with vergeTjenestevirksomhet with the wards, and searches
+// by fødselsnummer (identifikator:(a or b)) with the verges in freg.
+func VergeClient(t *testing.T) *tenor.Client {
+	t.Helper()
+	pair := func(virksomhet, oppgave string) map[string]string {
+		return map[string]string{"vergeTjenestevirksomhet": virksomhet, "vergeTjenesteoppgave": oppgave}
+	}
+	vergemaal := func(verge string, current bool, pairs ...map[string]string) map[string]any {
+		v := map[string]any{"tjenesteomraade": pairs}
+		if verge != "" {
+			v["foedselsEllerDNummer"] = verge
+		} else {
+			v["navnFoedselsdato"] = map[string]string{"foedselsdato": "1960-01-01"}
+		}
+		return map[string]any{"verge": v, "erGjeldende": current, "vergemaaltype": "voksen"}
+	}
+	doc := func(id string, vergemaal ...map[string]any) map[string]any {
+		source := map[string]any{"navn": []map[string]any{{"fornavn": "PERSON", "etternavn": id, "erGjeldende": true}}}
+		if vergemaal != nil {
+			source["vergemaalEllerFremtidsfullmakt"] = vergemaal
+		}
+		b, _ := json.Marshal(source)
+		return map[string]any{"tenorMetadata": map[string]any{"id": id, "kildedata": string(b)}}
+	}
+	pensjon, arbeid := pair("nav", "pensjon"), pair("nav", "arbeid")
+	wards := []map[string]any{
+		doc(Ward1, vergemaal(Verge1, true, arbeid, pensjon)),
+		doc(Ward2, vergemaal(Verge1, true, pensjon)),
+		doc(Ward3, vergemaal("", true, pensjon)),
+		doc(Ward4, vergemaal("80000000004", false, pensjon)),
+		doc(Ward5, vergemaal("80000000006", true, arbeid), vergemaal(Verge5, true, pensjon)),
+	}
+	verges := map[string]map[string]any{Verge1: doc(Verge1)}
+
+	return NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql := r.URL.Query().Get("kql")
+		switch {
+		case strings.Contains(kql, "vergeTjenestevirksomhet"):
+			Respond(w, len(wards), wards...)
+		case strings.HasPrefix(kql, "identifikator:("):
+			var docs []map[string]any
+			for _, id := range strings.Split(strings.Trim(strings.TrimPrefix(kql, "identifikator:"), "()"), " or ") {
+				if d, ok := verges[id]; ok {
 					docs = append(docs, d)
 				}
 			}
