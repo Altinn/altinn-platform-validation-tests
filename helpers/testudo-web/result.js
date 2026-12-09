@@ -13,6 +13,12 @@ const rolesView = document.getElementById("roles-view");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
 
+// What the status line calls what was found, one and several.
+const foundNames = {
+    persons: ["person", "personer"],
+    organizations: ["virksomhet", "virksomheter"],
+};
+
 // The last result, for Copy and Download.
 let result = null;
 
@@ -35,7 +41,7 @@ export function setUpResult(rolesOf) {
  *
  * @param {string} [message] What is being done.
  */
-export function showSearching(message = "Searching Tenor and looking the hits up in Register…") {
+export function showSearching(message = "Søker i Tenor og slår opp treffene i Register…") {
     statusText.textContent = message;
 }
 
@@ -63,16 +69,16 @@ export function showResult(search, body, seconds) {
         const env = search.params.get("env");
         rolesView.replaceChildren(renderRoles(organizations, (organizationNumber) => findRoles(organizationNumber, env)));
         rolesView.hidden = false;
-        const unit = organizations.length === 1 ? "organization" : "organizations";
-        statusText.textContent = `${roleCount(organizations)} roles in ${organizations.length} ${unit} in ${seconds} s`;
+        const unit = organizations.length === 1 ? "virksomhet" : "virksomheter";
+        statusText.textContent = `${roleCount(organizations)} roller i ${organizations.length} ${unit} på ${seconds} s`;
         return;
     }
 
     const count = isJSON ? showJSON(body) : showTable(parseCSV(body));
-    statusText.textContent = `${count} ${search.mode} in ${seconds} s`;
+    statusText.textContent = `${count} ${foundNames[search.mode][count === 1 ? 0 : 1]} på ${seconds} s`;
     const asked = search.params.get("count");
     if (asked && count < Number(asked)) {
-        statusText.textContent += ` (asked for ${asked}; rows with an empty column are left out)`;
+        statusText.textContent += ` (ba om ${asked}; rader med en tom kolonne er utelatt)`;
     }
 }
 
@@ -148,10 +154,10 @@ function showJSON(body) {
 async function copy() {
     try {
         await navigator.clipboard.writeText(result.body);
-        copyButton.textContent = "Copied";
-        setTimeout(() => copyButton.textContent = "Copy", 1500);
+        copyButton.textContent = "Kopiert";
+        setTimeout(() => copyButton.textContent = "Kopier", 1500);
     } catch (err) {
-        showError(`Could not copy: ${err.message}`, "warning");
+        showError(`Kunne ikke kopiere: ${err.message}`, "warning");
     }
 }
 

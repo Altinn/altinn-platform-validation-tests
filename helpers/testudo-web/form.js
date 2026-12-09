@@ -151,7 +151,7 @@ function modeInAddress() {
 export function setBusy(busy) {
     findButton.disabled = randomButton.disabled = busy;
     findButton.querySelector(".spinner-border").hidden = !busy;
-    findButton.querySelector(".label").textContent = busy ? "Finding…" : "Find";
+    findButton.querySelector(".label").textContent = busy ? "Finner…" : "Finn";
 }
 
 /**

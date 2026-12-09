@@ -7,24 +7,32 @@ command that does the same. The navbar chooses what to find, and the address
 says which, for example `#organizations`, so Back works and a mode can be
 bookmarked.
 
-Under Persons, a verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does. Under Organizations, no unit type
+The page is in Norwegian, with the words Altinn 3 uses for users, from
+[Ordliste Altinn autorisasjon](https://docs.altinn.studio/nb/authorization/getting-started/terms/):
+an organization is a virksomhet, and a role is a role in Enhetsregisteret, not
+one of the Altinn roles that access packages replace. Only the text on the
+page is translated. The addresses, query parameters, column names, the
+`testudo find` command, and Copy and Download are as testudo has them, so they
+work with the CLI and the API.
+
+Under Personer, a verge role finds verges with the ward instead, as
+[--verge](../testudo/README.md#verges) does. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
-does. Organization role finds revisorer, regnskapsførere and the other
+does. Rolle i annen enhet finds revisorer, regnskapsførere and the other
 organizations that hold an
-[organization role](../testudo/README.md#organization-roles), and then Person
-role lists only the roles the holders of that role have in Tenor. Exactly these
-roles under Person role gives a person with the chosen roles and no others, as
+[organization role](../testudo/README.md#organization-roles), and then
+Personens rolle i Enhetsregisteret lists only the roles the holders of that
+role have in Tenor. Akkurat disse rollene under it gives a person with the chosen roles and no others, as
 `--exact-person-roles` does.
 
-Under Roles, each organization is a card with its unit type, place, næring,
+Under Roller, each organization is a card with its unit type, place, næring,
 when it was founded and its party in Register, followed by a card per role
 group with who holds each role: fødselsnummer or organization number, date of
 birth, user ID and party UUID, each with Copy, and tags for resigned, dead,
 deleted and not in Register. For an organization that holds a role, such as
-the regnskapsfører, a button shows its daglig leder. Random picks an AS that
+the regnskapsfører, a button shows its daglig leder. Tilfeldig picks an AS that
 exists in Register and shows its roles. The address has the organization
 numbers and environment, for example `?orgno=310343013&env=tt02`, so a link
 opens the same roles.

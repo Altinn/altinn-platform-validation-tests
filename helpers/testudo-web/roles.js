@@ -42,13 +42,13 @@ function organizationCard(o) {
     const body = element("div", "card-body");
     const unitType = o.unitTypeDescription ? `${o.unitTypeDescription} (${o.unitType})` : o.unitType;
     body.append(
-        element("div", "small text-body-secondary text-uppercase", `Organization · ${spaced(o.organizationIdentifier)}`),
-        element("h2", "h5 mt-1 mb-1", o.name || "Unknown name"),
+        element("div", "small text-body-secondary text-uppercase", `Virksomhet · ${spaced(o.organizationIdentifier)}`),
+        element("h2", "h5 mt-1 mb-1", o.name || "Ukjent navn"),
         element("div", "fw-semibold", unitType),
     );
     const statuses = [...(o.statuses ?? [])];
     if (!o.party) {
-        statuses.push("not in Register");
+        statuses.push("ikke i Register");
     }
     if (statuses.length > 0) {
         body.append(tags(statuses));
@@ -56,14 +56,14 @@ function organizationCard(o) {
     // 00.000 is næring unknown.
     const industry = o.industryCode && o.industryCode !== "00.000" ? `${o.industryCode} ${o.industryDescription ?? ""}` : "";
     body.append(fields([
-        ["Place", [o.postalArea, o.municipality].filter(Boolean).join(", ")],
+        ["Sted", [o.postalArea, o.municipality].filter(Boolean).join(", ")],
         ["Næring", industry],
-        ["Founded", o.foundedDate],
-        ["Org. no.", o.organizationIdentifier, true],
+        ["Stiftet", o.foundedDate],
+        ["Org.nr.", o.organizationIdentifier, true],
         ["Party UUID", o.party?.partyUuid, true],
         ["Party ID", o.party?.partyId],
     ]));
-    const link = element("a", "d-inline-block small mt-2", "Open in Enhetsregisteret →");
+    const link = element("a", "d-inline-block small mt-2", "Åpne i Enhetsregisteret →");
     link.href = enhetsregisteretUrl + encodeURIComponent(o.organizationIdentifier);
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -84,7 +84,7 @@ function organizationCard(o) {
 function groupCards(groups, findRoles) {
     const row = element("div", "row row-cols-1 row-cols-xxl-2 g-3 mb-4");
     if (groups.length === 0) {
-        row.append(element("p", "text-body-secondary", "Tenor has no roles for this organization."));
+        row.append(element("p", "text-body-secondary", "Tenor har ingen roller for denne virksomheten."));
         return row;
     }
     for (const group of groups) {
@@ -92,7 +92,7 @@ function groupCards(groups, findRoles) {
         const count = group.roles.length;
         header.append(
             element("span", "fw-semibold text-uppercase", group.description || group.code),
-            element("span", "small text-body-secondary text-nowrap", `${count} ${count === 1 ? "role" : "roles"}`),
+            element("span", "small text-body-secondary text-nowrap", `${count} ${count === 1 ? "rolle" : "roller"}`),
         );
         const list = element("ul", "list-group list-group-flush");
         for (const role of group.roles) {
@@ -121,7 +121,7 @@ function roleItem(group, role, findRoles) {
     const item = element("li", "list-group-item");
     const top = element("div", "d-flex justify-content-between align-items-baseline gap-2");
     if (!holder.partyType) {
-        top.append(element("span", "fst-italic", role.text || "No holder"));
+        top.append(element("span", "fst-italic", role.text || "Ingen innehaver"));
     } else {
         const name = element("span", "fw-semibold");
         if (role.code === "LEDE") {
@@ -129,7 +129,7 @@ function roleItem(group, role, findRoles) {
             star.title = role.description;
             name.append(star);
         }
-        name.append(holder.name || "Unknown name");
+        name.append(holder.name || "Ukjent navn");
         top.append(name);
     }
     if (role.code !== group.code) {
@@ -138,11 +138,11 @@ function roleItem(group, role, findRoles) {
     item.append(top);
 
     if (holder.partyType) {
-        item.append(fields([...holderFields(holder), ["Share", role.liabilityShare], ["Text", role.text]]));
+        item.append(fields([...holderFields(holder), ["Andel", role.liabilityShare], ["Tekst", role.text]]));
     }
     const statuses = [];
     if (role.resigned) {
-        statuses.push("resigned");
+        statuses.push("fratrådt");
     }
     statuses.push(...holderStatuses(holder));
     if (statuses.length > 0) {
@@ -163,9 +163,9 @@ function roleItem(group, role, findRoles) {
  */
 function holderFields(holder) {
     const rows = holder.partyType === "person"
-        ? [["Fødselsnr", holder.identifier, true], ["Born", holder.dateOfBirth]]
-        : [["Org. no.", holder.identifier, true], ["Unit type", holder.unitType]];
-    rows.push(["User ID", holder.party?.user?.userId, true], ["Party UUID", holder.party?.partyUuid, true]);
+        ? [["Fødselsnr.", holder.identifier, true], ["Født", holder.dateOfBirth]]
+        : [["Org.nr.", holder.identifier, true], ["Organisasjonsform", holder.unitType]];
+    rows.push(["Bruker-ID", holder.party?.user?.userId, true], ["Party UUID", holder.party?.partyUuid, true]);
     return rows;
 }
 
@@ -179,13 +179,13 @@ function holderFields(holder) {
 function holderStatuses(holder) {
     const statuses = [];
     if (holder.personStatus && holder.personStatus !== "bosatt") {
-        statuses.push(holder.personStatus === "doed" ? "dead" : holder.personStatus);
+        statuses.push(holder.personStatus === "doed" ? "død" : holder.personStatus);
     }
     if (holder.deleted) {
-        statuses.push("deleted");
+        statuses.push("slettet");
     }
     if (holder.partyType && !holder.party) {
-        statuses.push("not in Register");
+        statuses.push("ikke i Register");
     }
     return statuses;
 }
@@ -200,24 +200,24 @@ function holderStatuses(holder) {
  */
 function leaderLookup(organizationNumber, findRoles) {
     const box = element("div", "mt-1");
-    const button = element("button", "btn btn-link btn-sm p-0", "Show daglig leder →");
+    const button = element("button", "btn btn-link btn-sm p-0", "Vis daglig leder →");
     button.type = "button";
     button.addEventListener("click", async () => {
         button.disabled = true;
-        button.textContent = "Finding the daglig leder…";
+        button.textContent = "Finner daglig leder…";
         try {
             const [organization] = await findRoles(organizationNumber);
             const leader = organization?.groups
                 .find((g) => g.code === "DAGL")?.roles
                 .find((r) => !r.resigned && r.holder.partyType);
             if (!leader) {
-                box.replaceChildren(element("span", "small text-body-secondary", "No daglig leder in Tenor."));
+                box.replaceChildren(element("span", "small text-body-secondary", "Ingen daglig leder i Tenor."));
                 return;
             }
             const block = element("div", "border-top pt-2 mt-1");
             block.append(
                 element("div", "small text-body-secondary text-uppercase", "Daglig leder"),
-                element("div", "fw-semibold", leader.holder.name || "Unknown name"),
+                element("div", "fw-semibold", leader.holder.name || "Ukjent navn"),
                 fields(holderFields(leader.holder)),
             );
             const statuses = holderStatuses(leader.holder);
@@ -226,7 +226,7 @@ function leaderLookup(organizationNumber, findRoles) {
             }
             box.replaceChildren(block);
         } catch (err) {
-            box.replaceChildren(element("span", "small text-danger", `Could not find the daglig leder: ${err.message}`));
+            box.replaceChildren(element("span", "small text-danger", `Kunne ikke finne daglig leder: ${err.message}`));
         }
     });
     box.append(button);
@@ -264,17 +264,17 @@ function fields(rows) {
  * @returns {HTMLButtonElement} The button.
  */
 function copyButton(value, label) {
-    const button = element("button", "btn btn-link btn-sm p-0 ms-2 align-baseline", "Copy");
+    const button = element("button", "btn btn-link btn-sm p-0 ms-2 align-baseline", "Kopier");
     button.type = "button";
-    button.setAttribute("aria-label", `Copy ${label}`);
+    button.setAttribute("aria-label", `Kopier ${label}`);
     button.addEventListener("click", async () => {
         try {
             await navigator.clipboard.writeText(value);
-            button.textContent = "Copied";
+            button.textContent = "Kopiert";
         } catch {
-            button.textContent = "Could not copy";
+            button.textContent = "Kunne ikke kopiere";
         }
-        setTimeout(() => button.textContent = "Copy", 1500);
+        setTimeout(() => button.textContent = "Kopier", 1500);
     });
     return button;
 }

@@ -32,7 +32,7 @@ async function init() {
         await readApiUrl();
         options = await getOptions();
     } catch (err) {
-        showError(`Could not load the form: ${err.message}`, "danger");
+        showError(`Kunne ikke laste skjemaet: ${err.message}`, "danger");
         return;
     }
     setUpForm(options, find);
@@ -99,10 +99,10 @@ async function find() {
             showResult(search, body, seconds);
         } else {
             const level = response.status === 404 ? "warning" : "danger";
-            showError(errorMessage(body), level, `${response.status} after ${seconds} s`);
+            showError(errorMessage(body), level, `${response.status} etter ${seconds} s`);
         }
     } catch (err) {
-        showError(`The request failed: ${err.message}`, "danger", "Failed");
+        showError(`Forespørselen feilet: ${err.message}`, "danger", "Feilet");
     } finally {
         setBusy(false);
     }
@@ -115,25 +115,25 @@ async function find() {
 async function findRandomOrganization() {
     clearResult();
     setBusy(true);
-    showSearching("Picking a random organization…");
+    showSearching("Velger en tilfeldig virksomhet…");
     let organizationNumber;
     try {
         const params = new URLSearchParams({ env: currentEnv(), count: "1", format: "csv", columns: "organizationIdentifier" });
         const response = await findParties("/find/organizations", params);
         const body = await response.text();
         if (!response.ok) {
-            showError(errorMessage(body), "danger", `${response.status} when picking an organization`);
+            showError(errorMessage(body), "danger", `${response.status} ved valg av virksomhet`);
             return;
         }
         organizationNumber = parseCSV(body)[1]?.[0];
     } catch (err) {
-        showError(`The request failed: ${err.message}`, "danger", "Failed");
+        showError(`Forespørselen feilet: ${err.message}`, "danger", "Feilet");
         return;
     } finally {
         setBusy(false);
     }
     if (!organizationNumber) {
-        showError("Found no organization to pick.", "warning", "No organization");
+        showError("Fant ingen virksomhet å velge.", "warning", "Ingen virksomhet");
         return;
     }
     setRoleOrganizations(organizationNumber);
