@@ -36,16 +36,16 @@ const amFrontend = "https://github.com/Altinn/altinn-access-management-frontend/
  *
  * @param {string} pid The fødselsnummer.
  * @param {string} name The name, or empty if the tests do not say.
- * @param {string} count How many, e.g. "15 000 avgivere".
+ * @param {string} count How many they can act for, e.g. "på vegne av ≈ 15 000".
  * @returns {Subject} The subject.
  */
 function person(pid, name, count) {
     // Without a name, the number is the title.
     const facts = [{ label: "Fødselsnr.", value: pid, copy: true }];
     if (name) {
-        facts.push({ label: "Antall", value: count });
+        facts.push({ label: "Handler", value: count });
     }
-    return { title: name || count, facts };
+    return { title: name || `Handler ${count}`, facts };
 }
 
 /**
@@ -61,8 +61,8 @@ function login(pid, name) {
 
 /**
  * A person who gets consent requests of one kind from the tests. The person
- * gives the consent on their own behalf, so they choose themselves as
- * avgiver.
+ * gives the consent on their own behalf, so they act on behalf of
+ * themselves.
  *
  * @param {string} pid The fødselsnummer, to log in with.
  * @param {string} name The name in Register.
@@ -71,39 +71,39 @@ function login(pid, name) {
  * @returns {Subject} The subject.
  */
 function consentPerson(pid, name, kind, note) {
-    return { title: kind, facts: [...login(pid, name), { label: "Velg avgiver", value: name }], note };
+    return { title: kind, facts: [...login(pid, name), { label: "Handle på vegne av", value: name }], note };
 }
 
 /** @type {SpecialCase[]} */
 export const specialCases = [
     {
         id: "many-parties",
-        title: "Personer med mange avgivere",
+        title: "Personer som kan handle på vegne av mange",
         icon: "people",
         summary: "Personer som kan handle på vegne av tusenvis av virksomheter og personer.",
         use: "Aktørvalget, «Alle virksomheter» i arbeidsflaten, og ytelsen til authorized parties.",
         subjects: {
             tt02: [
-                person("06095101567", "", "≈ 48 000 avgivere"),
-                person("22877497392", "PRODUKTIV KJEDE", "≈ 15 000 avgivere"),
-                person("05897398887", "SNILL AMBISJON", "≈ 15 000 avgivere"),
-                person("13886499404", "MUSIKALSK DOKTORGRAD", "≈ 13 000 avgivere"),
-                person("14836599080", "USYMMETRISK BAKTANKE", "6 088 avgivere"),
-                person("24856398710", "SIKKER AKTOR", "5 795 avgivere"),
+                person("06095101567", "", "på vegne av ≈ 48 000"),
+                person("22877497392", "PRODUKTIV KJEDE", "på vegne av ≈ 15 000"),
+                person("05897398887", "SNILL AMBISJON", "på vegne av ≈ 15 000"),
+                person("13886499404", "MUSIKALSK DOKTORGRAD", "på vegne av ≈ 13 000"),
+                person("14836599080", "USYMMETRISK BAKTANKE", "på vegne av 6 088"),
+                person("24856398710", "SIKKER AKTOR", "på vegne av 5 795"),
             ],
             at23: [
-                person("22877497392", "PRODUKTIV KJEDE", "≈ 15 000 avgivere"),
-                person("13886499404", "MUSIKALSK DOKTORGRAD", "≈ 13 000 avgivere"),
-                person("14836599080", "USYMMETRISK BAKTANKE", "≈ 6 000 avgivere"),
-                person("24856398710", "SIKKER AKTOR", "5 784 avgivere"),
-                person("30867297010", "STANDHAFTIG BEVILLING", "5 517 avgivere"),
-                person("11866598926", "OPTIMISTISK HANDEL", "5 513 avgivere"),
+                person("22877497392", "PRODUKTIV KJEDE", "på vegne av ≈ 15 000"),
+                person("13886499404", "MUSIKALSK DOKTORGRAD", "på vegne av ≈ 13 000"),
+                person("14836599080", "USYMMETRISK BAKTANKE", "på vegne av ≈ 6 000"),
+                person("24856398710", "SIKKER AKTOR", "på vegne av 5 784"),
+                person("30867297010", "STANDHAFTIG BEVILLING", "på vegne av 5 517"),
+                person("11866598926", "OPTIMISTISK HANDEL", "på vegne av 5 513"),
             ],
             yt01: [
-                person("20041065185", "", "≈ 95 000 avgivere"),
-                person("14022216091", "", "≈ 80 000 avgivere"),
-                person("21070450361", "", "≈ 47 000 avgivere"),
-                person("10121251049", "", "≈ 30 000 avgivere"),
+                person("20041065185", "", "på vegne av ≈ 95 000"),
+                person("14022216091", "", "på vegne av ≈ 80 000"),
+                person("21070450361", "", "på vegne av ≈ 47 000"),
+                person("10121251049", "", "på vegne av ≈ 30 000"),
             ],
         },
         links: (env) => [
@@ -111,7 +111,7 @@ export const specialCases = [
             { text: "Fullmakter jeg har fått", href: accessManagementUrl(env, "received-from") },
         ],
         sources: [
-            { text: "K6: authorized parties for brukere med mange avgivere", href: `${repo}K6/api/tests/access-management/resource-owner/get-authorized-parties/for-user-many-parties/end-users.js` },
+            { text: "K6: authorized parties for brukere som kan handle på vegne av mange", href: `${repo}K6/api/tests/access-management/resource-owner/get-authorized-parties/for-user-many-parties/end-users.js` },
             { text: "K6: åpne arbeidsflaten", href: `${repo}K6/browser/arbeidsflate/open-arbeidsflate.js` },
         ],
     },
@@ -132,16 +132,16 @@ export const specialCases = [
                 title: "Samtykke fra virksomhet til virksomhet",
                 facts: [
                     ...login("12867198324", "GJESTFRI BASS"),
-                    { label: "Velg avgiver", value: "SAKTE USYMMETRISK ISBJØRN SA" },
+                    { label: "Handle på vegne av", value: "SAKTE USYMMETRISK ISBJØRN SA" },
                     { label: "Org.nr.", value: "314250184", copy: true },
                 ],
-                note: "Godkjenner med rollen Utfyller/innsender.",
+                note: "Godkjenner med Altinn 2-rollen Utfyller/innsender, som ressursen er satt opp med.",
             },
             {
                 title: "eBevis, via Maskinporten",
                 facts: [
                     ...login("09917096101", "UVIRKSOM HALVØY"),
-                    { label: "Velg avgiver", value: "ALMINNELIG UNDERFUNDIG PUMA" },
+                    { label: "Handle på vegne av", value: "ALMINNELIG UNDERFUNDIG PUMA" },
                     { label: "Org.nr.", value: "312530422", copy: true },
                 ],
             },

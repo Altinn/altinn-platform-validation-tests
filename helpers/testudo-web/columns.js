@@ -12,11 +12,11 @@ const labels = {
     lastName: "Etternavn",
     firstName: "Fornavn",
     unitType: "Organisasjonsform",
-    personRole: "Rolle",
-    organizationRole: "Rolle i annen enhet",
+    personRole: "ER-rolle",
+    organizationRole: "Rolle i en annen enhet",
     dateOfDeath: "Dødsdato",
     vergemaalType: "Vergemålstype",
-    vergeRoles: "Vergeroller",
+    vergeRoles: "Vergefullmakter",
 };
 
 // The columns checked at first, where the page differs from testudo's
@@ -72,7 +72,7 @@ export function columnLabel(name, verges = false) {
     for (const [prefix, party] of Object.entries(prefixes)) {
         if (name.startsWith(prefix) && name.length > prefix.length) {
             const own = name[prefix.length].toLowerCase() + name.slice(prefix.length + 1);
-            return `${party}: ${(labels[own] ?? own).toLowerCase()}`;
+            return `${party}: ${lowerFirst(labels[own] ?? own)}`;
         }
     }
     const ward = name.startsWith("ward");
@@ -82,6 +82,17 @@ export function columnLabel(name, verges = false) {
     // e.g. wardDisplayName is the ward's displayName.
     const own = ward ? name[4].toLowerCase() + name.slice(5) : name;
     return `${ward ? "Har verge" : "Verge"}: ${labels[own] ?? own}`;
+}
+
+/**
+ * Writes a name in lower case after a colon, but keeps an abbreviation such
+ * as ER-rolle as it is.
+ *
+ * @param {string} text The name.
+ * @returns {string} The name.
+ */
+function lowerFirst(text) {
+    return /^[A-ZÆØÅ]{2}/.test(text) ? text : text[0].toLowerCase() + text.slice(1);
 }
 
 /**

@@ -195,7 +195,7 @@ fieldset {
 /* The form to the left and the result to the right, on white surfaces. */
 .layout {
     display: grid;
-    grid-template-columns: minmax(300px, 380px) 1fr;
+    grid-template-columns: minmax(300px, 420px) 1fr;
     gap: 24px;
     align-items: start;
     padding-block: 24px;
@@ -806,4 +806,9 @@ select[multiple].ds-input {
 
 .copy-button.copied {
     color: var(--ds-color-success-text-default);
+}
+
+/* The vergefullmakter have long names, so the list shows many lines. */
+.verge-list {
+    font-size: var(--t-small);
 }

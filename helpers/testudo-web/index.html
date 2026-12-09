@@ -81,9 +81,9 @@
                 <input type="hidden" name="dead" value="true" disabled>
                 <fieldset data-verge disabled hidden>
                     <ds-field class="ds-field">
-                        <span class="label-row"><label for="verge" class="ds-label">Vergerolle</label><button type="button" class="info-button" popovertarget="info-verge" aria-label="Mer om vergerolle">i</button></span>
+                        <span class="label-row"><label for="verge" class="ds-label">Vergefullmakt</label><button type="button" class="info-button" popovertarget="info-verge" aria-label="Mer om vergefullmakt">i</button></span>
                         <div class="ds-popover" id="info-verge" popover data-placement="right">Hva vergen kan gjøre på vegne av vergehaveren. Flere gir en verge med alle rollene for samme vergehaver. Hvert treff er et par: vergen og vergehaveren. KQL brukes ikke.</div>
-                        <select id="verge" name="verge" class="ds-input" multiple size="6"></select>
+                        <select id="verge" name="verge" class="ds-input verge-list" multiple size="12"></select>
                     </ds-field>
                 </fieldset>
             </fieldset>
@@ -105,14 +105,14 @@
                     </ds-field>
                     <ds-field class="ds-field">
                         <input type="radio" class="ds-input" name="by" id="by-organization-role" value="organization-role">
-                        <label for="by-organization-role" class="ds-label" data-weight="regular">Rolle i annen enhet</label>
+                        <label for="by-organization-role" class="ds-label" data-weight="regular">Rolle i en annen enhet</label>
                     </ds-field>
                 </fieldset>
 
                 <fieldset data-by="unit-type">
                     <ds-field class="ds-field">
                         <span class="label-row"><label for="unit-type" class="ds-label">Organisasjonsform</label><button type="button" class="info-button" popovertarget="info-unit-type" aria-label="Mer om organisasjonsform">i</button></span>
-                        <div class="ds-popover" id="info-unit-type" popover data-placement="right">Ctrl+klikk for å velge flere eller fjerne et valg. Ingen gir AS, eller med en personrolle, alle organisasjonsformer som har den.</div>
+                        <div class="ds-popover" id="info-unit-type" popover data-placement="right">Ctrl+klikk for å velge flere eller fjerne et valg. Ingen gir AS, eller med en rolle for personen, alle organisasjonsformer som har den.</div>
                         <select id="unit-type" name="unit-type" class="ds-input" multiple size="6"></select>
                     </ds-field>
                     <ds-field class="ds-field">
@@ -135,7 +135,7 @@
 
                 <fieldset data-by="organization-role" disabled hidden>
                     <ds-field class="ds-field">
-                        <span class="label-row"><label for="organization-role" class="ds-label">Rolle virksomheten har i en annen enhet</label><button type="button" class="info-button" popovertarget="info-organization-role" aria-label="Mer om rolle i annen enhet">i</button></span>
+                        <span class="label-row"><label for="organization-role" class="ds-label">Rolle virksomheten har i en annen enhet</label><button type="button" class="info-button" popovertarget="info-organization-role" aria-label="Mer om rolle i en annen enhet">i</button></span>
                         <div class="ds-popover" id="info-organization-role" popover data-placement="right">Revisor, regnskapsfører, eierkommune og de andre rollene virksomheter har i Enhetsregisteret. roleIn-kolonnene beskriver enheten rollen er registrert i.</div>
                         <select id="organization-role" name="organization-role" class="ds-input"></select>
                     </ds-field>
@@ -146,8 +146,8 @@
                     <input id="organizations-count" name="count" type="number" class="ds-input count-input" min="1" max="1000" value="10">
                 </ds-field>
                 <ds-field class="ds-field">
-                    <span class="label-row"><label for="person-role" class="ds-label">Personrolle <span class="subtle">(valgfritt)</span></label><button type="button" class="info-button" popovertarget="info-person-role" aria-label="Mer om personrolle">i</button></span>
-                    <div class="ds-popover" id="info-person-role" popover data-placement="right">Tomt gir lederen. Flere gir én person med alle rollene. Med organisasjonsform eller rolle i annen enhet vises bare rollene virksomhetene har i Tenor.</div>
+                    <span class="label-row"><label for="person-role" class="ds-label">Personens rolle i Enhetsregisteret <span class="subtle">(valgfritt)</span></label><button type="button" class="info-button" popovertarget="info-person-role" aria-label="Mer om personens rolle i Enhetsregisteret">i</button></span>
+                    <div class="ds-popover" id="info-person-role" popover data-placement="right">Tomt gir lederen. Flere gir én person med alle rollene. Med organisasjonsform eller rolle i en annen enhet vises bare rollene virksomhetene har i Tenor.</div>
                     <select id="person-role" name="person-role" class="ds-input" multiple size="6"></select>
                 </ds-field>
                 <ds-field class="ds-field">

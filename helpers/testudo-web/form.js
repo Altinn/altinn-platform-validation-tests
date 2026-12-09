@@ -6,6 +6,7 @@
 
 import { columnLabel, defaultColumnsFor, isVergeColumn } from "./columns.js";
 import { commandLine } from "./command.js";
+import { vergePackageNames } from "./verge-packages.js";
 
 const navLinks = [...document.querySelectorAll("a[data-mode]")];
 const modes = navLinks.map((link) => link.dataset.mode);
@@ -86,7 +87,9 @@ export function setUpForm(options, onSubmit) {
     fillSelect("unit-type", unitTypes, [], unitTypeNames);
     fillSelect("person-role", personRoles, []);
     fillSelect("organization-role", options.organizations.organizationRoles, []);
-    fillSelect("verge", options.persons.vergeRoles, []);
+    // Shown by the names of their access packages, e.g. Skatteetaten - Skatt,
+    // with testudo's name on hover, since the names are long.
+    fillSelect("verge", options.persons.vergeRoles, [], vergePackageNames, false);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
     choosePersonKind();
@@ -148,7 +151,7 @@ export function isSearchMode() {
 /**
  * Says what the form searches for, in the words of the form, for the
  * summary over the result: the environment, then only what is chosen, e.g.
- * "Personrolle: styreleder". The count is left out, since the result says
+ * "ER-rolle: styreleder". The count is left out, since the result says
  * how many were found.
  *
  * @returns {string[]} The parts.
@@ -160,7 +163,7 @@ function describeSearch() {
         const kind = form.elements["person-kind"];
         parts.push(kind.selectedOptions[0].text);
         if (vergeRelationChosen()) {
-            parts.push(`Vergerolle: ${chosen(vergeSelect)}`);
+            parts.push(`Vergefullmakt: ${[...vergeSelect.selectedOptions].map((option) => option.text).join(", ")}`);
         } else if (!form.elements.kql.disabled && form.elements.kql.value) {
             parts.push(`KQL: ${form.elements.kql.value}`);
         }
@@ -170,7 +173,7 @@ function describeSearch() {
     if (by === "orgno") {
         parts.push(`Org.nummer: ${form.elements.orgno.value}`);
     } else if (by === "organization-role") {
-        parts.push(`Rolle i annen enhet: ${form.elements["organization-role"].value}`);
+        parts.push(`Rolle i en annen enhet: ${form.elements["organization-role"].value}`);
     } else {
         const unitTypes = chosen(unitTypeSelect);
         parts.push(unitTypes ? `Organisasjonsform: ${unitTypes}` : personRoleSelect.selectedOptions.length > 0 ? "Alle organisasjonsformer med rollen" : "Organisasjonsform: AS");
@@ -182,7 +185,7 @@ function describeSearch() {
         }
     }
     if (personRoleSelect.selectedOptions.length > 0) {
-        parts.push(`Personrolle: ${chosen(personRoleSelect)}`);
+        parts.push(`ER-rolle: ${chosen(personRoleSelect)}`);
         if (form.elements["exact-person-roles"].checked) {
             parts.push("Akkurat disse rollene");
         }
@@ -321,20 +324,22 @@ export function setBusy(busy) {
 
 /**
  * Adds an option to the select for each value. A value with a name is shown
- * as "name (value)", with the whole text on hover, since a long name is cut
- * off in the list.
+ * as "name (value)", or as the name alone, with the whole text on hover,
+ * since a long name is cut off in the list.
  *
  * @param {string} id The id of the select.
  * @param {string[]} values The values.
  * @param {string[]} selected The values that start selected.
  * @param {{[value: string]: string}} [names] The name of each value.
+ * @param {boolean} [withValue] Whether to show the value after the name.
  */
-function fillSelect(id, values, selected, names = {}) {
+function fillSelect(id, values, selected, names = {}, withValue = true) {
     const select = document.getElementById(id);
     for (const value of values) {
-        const text = names[value] ? `${names[value]} (${value})` : value;
+        const full = names[value] ? `${names[value]} (${value})` : value;
+        const text = names[value] && !withValue ? names[value] : full;
         const option = new Option(text, value, false, selected.includes(value));
-        option.title = text;
+        option.title = full;
         select.add(option);
     }
 }

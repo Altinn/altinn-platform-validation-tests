@@ -9,7 +9,10 @@ bookmarked.
 
 The page is in Norwegian, with the words Altinn 3 uses for users, from
 [Ordliste Altinn autorisasjon](https://docs.altinn.studio/nb/authorization/getting-started/terms/):
-an organization is a virksomhet. Only the text on the page is translated. The
+an organization is a virksomhet, a role is a role in Enhetsregisteret
+(ER-rolle), not one of the Altinn roles that access packages replace, what a
+verge may do is a vergefullmakt, shown by its access package, and the page
+says handle på vegne av rather than the Altinn 2 word avgiver. Only the text on the page is translated. The
 addresses, query parameters, column names, the `testudo find` command, and
 Copy and Download are as testudo has them, so they work with the CLI and the
 API.
@@ -19,7 +22,7 @@ needed now and then: the columns, JSON instead of columns, and the
 `testudo find` command that does the same as the form.
 
 Over the result, tags say what was searched for: the environment and only
-what was chosen, e.g. tt02, Organisasjonsform: AS, ENK and Personrolle:
+what was chosen, e.g. tt02, Organisasjonsform: AS, ENK and ER-rolle:
 styreleder. When the form, the environment or the tab no longer says the same,
 the tags are struck through and faded with the result, and a note says to press
 Finn.
@@ -52,11 +55,11 @@ since they are empty without them. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
-does. Rolle i annen enhet finds revisorer, regnskapsførere and the other
+does. Rolle i en annen enhet finds revisorer, regnskapsførere and the other
 organizations that hold an
 [organization role](../testudo/README.md#organization-roles), and then
-Personrolle lists only the roles the holders of that role have in Tenor.
-Akkurat disse rollene under Personrolle gives a person with the chosen roles
+Personens rolle i Enhetsregisteret lists only the roles the holders of that
+role have in Tenor. Akkurat disse rollene under it gives a person with the chosen roles
 and no others, as
 `--exact-person-roles` does.
 
@@ -76,12 +79,12 @@ their own, opens Virksomheter.
 
 Spesial-caser, the third tab, lists test subjects that cannot be found by
 searching Tenor but that the tests in this repository use: persons with many
-avgivere, persons with many samtykker (from the consent tests in
+parties (who can act on behalf of many), persons with many samtykker (from the consent tests in
 altinn-access-management-frontend), system users, an app that takes a system
 user, and a virksomhet with many fullmaktshavere. They are given by
 fødselsnummer and organization number, the identifiers people log in and
 search with, not by party IDs or UUIDs, and the persons with their names and
-whom to choose as avgiver. Each shows its test
+whom to act on behalf of. Each shows its test
 data for the environment chosen in the top bar, links to the pages in Altinn
 to test, and the test or issue the data comes from. The data drifts, so the
 source is where to check it.
@@ -107,8 +110,9 @@ independent of testudo, and can be served by any static web server.
 | `links.js` | Links to Altinn, such as the vergemål in Access Management, for each environment. |
 | `icons.js` | Icons from Bootstrap Icons, inlined as SVG. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
+| `verge-packages.js` | The names of the vergefullmakter as Altinn shows them, the names of their access packages from altinn-auth. |
 | `special.js` | The Spesial-caser tab: the cases as cards for the chosen environment. |
-| `special-cases.js` | The special cases: test subjects testudo cannot search for, such as persons with many avgivere, copied from the tests in this repository, with links to Altinn and to their source. |
+| `special-cases.js` | The special cases: test subjects testudo cannot search for, such as persons who can act on behalf of many, copied from the tests in this repository, with links to Altinn and to their source. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
 
