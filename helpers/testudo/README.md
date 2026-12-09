@@ -565,6 +565,21 @@ The [testudo image](../../infra/images/testudo/Dockerfile) runs
 `testudo serve --addr :8080`, with the configuration from environment variables
 or from a file given with `--config`.
 
+### Metrics
+
+`GET /metrics` gives the metrics in the Prometheus text format:
+
+| Metric | What it counts |
+| --- | --- |
+| `testudo_http_requests_total` | The requests testudo serve has answered, by `handler`, the endpoint such as `/find/persons`, and `code`, the status code. A request that matched no endpoint, such as an unknown path or a POST, has the handler `none`. The requests for `/metrics` are not counted. |
+| `go_*`, `process_*` | The Go runtime and the process, such as memory, goroutines and CPU time. |
+
+The counts start at 0 when testudo serve starts.
+
+```bash
+curl -s localhost:8080/metrics | grep testudo_
+```
+
 ### Web page
 
 [helpers/testudo-web](../testudo-web/README.md) is a web page for the find
@@ -994,7 +1009,7 @@ make fmt      # formats the code
 
 | Folder | Contents |
 | --- | --- |
-| `cmd/` | The commands, their flags and the output (text, JSON, CSV). `serve.go` has the API. `commands_full.go` and `commands_slim.go` say which commands each build has; the files for the automation commands, and their tests, have the build constraint `//go:build !slim`. |
+| `cmd/` | The commands, their flags and the output (text, JSON, CSV). `serve.go` has the API, and `serve_metrics.go` its metrics. `commands_full.go` and `commands_slim.go` say which commands each build has; the files for the automation commands, and their tests, have the build constraint `//go:build !slim`. |
 | `internal/parties/` | Finding persons and organizations: the Tenor queries and the Register lookup. |
 | `internal/tenor/` | Tenor client and KQL helpers. `tenortest/` has fakes for tests. |
 | `internal/register/` | Register client. `registertest/` has fakes for tests. |
@@ -1114,3 +1129,5 @@ What testudo is built on, and where to look when something changes.
   [jwx](https://github.com/lestrrat-go/jwx) for the Maskinporten JWT.
 - [yaml.v3](https://github.com/go-yaml/yaml) for the K6 config files, and
   [k8s.io/api](https://github.com/kubernetes/api) for the ConfigMap.
+- [client_golang](https://github.com/prometheus/client_golang) for the
+  metrics of testudo serve.
