@@ -185,7 +185,7 @@ func (c *Client) FetchManyFiltered(ctx context.Context, source Source, kql strin
 			Antall: Ptr(perPage),
 			Side:   Ptr[int32](0),
 			Seed:   seed,
-			Vis:    []string{"tenorMetadata"},
+			Vis:    MetadataFields(source),
 		})
 		if err != nil {
 			return nil, err
@@ -273,13 +273,29 @@ type Metadata struct {
 	// documented.
 	Opprettet string `json:"opprettet"`
 	Oppdatert string `json:"oppdatert"`
+	// AntallUnderenheter is the number of underenheter (BEDR and AAFY) of an
+	// organization in brreg-er-fr. It is a field of the document, not of
+	// tenorMetadata or kildedata, so it is only set when the search asked for
+	// it, as the fields in MetadataFields do.
+	AntallUnderenheter int `json:"-"`
+}
+
+// MetadataFields are the fields to ask for with Vis to read a document with
+// ReadMetadata: tenorMetadata, and for brreg-er-fr antallUnderenheter.
+func MetadataFields(source Source) []string {
+	if source == SourceBrreg {
+		return []string{"tenorMetadata", "antallUnderenheter"}
+	}
+	return []string{"tenorMetadata"}
 }
 
 // ReadMetadata reads tenorMetadata from a document in DokumentListe.
-// Requires that the search was made with Vis including "tenorMetadata".
+// Requires that the search was made with Vis including "tenorMetadata", as
+// MetadataFields does.
 func ReadMetadata(doc json.RawMessage) (Metadata, error) {
 	var d struct {
-		Metadata *Metadata `json:"tenorMetadata"`
+		Metadata           *Metadata `json:"tenorMetadata"`
+		AntallUnderenheter int       `json:"antallUnderenheter"`
 	}
 	if err := json.Unmarshal(doc, &d); err != nil {
 		return Metadata{}, fmt.Errorf("%w: %v", errs.InvalidResponse, err)
@@ -287,7 +303,9 @@ func ReadMetadata(doc json.RawMessage) (Metadata, error) {
 	if d.Metadata == nil {
 		return Metadata{}, fmt.Errorf("%w: the document has no tenorMetadata", errs.InvalidResponse)
 	}
-	return *d.Metadata, nil
+	md := *d.Metadata
+	md.AntallUnderenheter = d.AntallUnderenheter
+	return md, nil
 }
 
 // Ptr makes it easy to set optional fields, e.g. Antall: Ptr[int32](200).

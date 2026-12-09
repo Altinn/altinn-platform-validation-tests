@@ -148,7 +148,7 @@ func fetchByOrganizationNumber(ctx context.Context, c *tenor.Client, organizatio
 		res, err := c.Search(ctx, tenor.SourceBrreg, tenor.SearchParams{
 			KQL:    "organisasjonsnummer:(" + strings.Join(batch, " or ") + ")",
 			Antall: tenor.Ptr(int32(len(batch))),
-			Vis:    []string{"tenorMetadata"},
+			Vis:    tenor.MetadataFields(tenor.SourceBrreg),
 		})
 		if err != nil {
 			return nil, err

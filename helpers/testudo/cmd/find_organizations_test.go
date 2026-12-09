@@ -186,6 +186,11 @@ func TestValidateOrganizationsOptions(t *testing.T) {
 		{"negative min subunits", organizationsOptions{count: 1, minSubunits: -1}, false, "--min-subunits cannot be negative"},
 		{"min subunits and orgno", organizationsOptions{minSubunits: 2, organizationNumbers: []string{"313490114"}}, false, "--min-subunits cannot be used with --orgno or --role"},
 		{"min subunits and role", organizationsOptions{count: 1, minSubunits: 2, role: "revisor"}, false, "--min-subunits cannot be used"},
+		{"with ADOS subunits", organizationsOptions{count: 1, withAdosSubunits: true, minSubunits: 10, unitTypes: []string{"KOMM"}}, false, ""},
+		{"with ADOS subunits and person role", organizationsOptions{count: 1, withAdosSubunits: true, personRoles: []string{"styreleder"}}, false, ""},
+		{"with ADOS subunits and subunits", organizationsOptions{count: 1, withAdosSubunits: true, subunits: true}, false, "--with-ados-subunits cannot be used with --subunits"},
+		{"with ADOS subunits and orgno", organizationsOptions{withAdosSubunits: true, organizationNumbers: []string{"313490114"}}, false, "--with-ados-subunits cannot be used with --orgno"},
+		{"with ADOS subunits and ADOS", organizationsOptions{count: 1, withAdosSubunits: true, unitTypes: []string{"ados"}}, false, "--with-ados-subunits cannot be used with --unit-type ADOS"},
 	}
 	for _, tt := range tests {
 		err := tt.opts.validate(tt.countSet)
@@ -454,5 +459,58 @@ func TestRunOrganizationsRoleCSVAndJSON(t *testing.T) {
 	}
 	if _, exists := rows[0]["klienter"]; exists {
 		t.Errorf("klienter should not be present: %v", rows[0])
+	}
+}
+
+// Columns for a relation an organization may not have are left empty instead
+// of leaving out the row: hovedenheter have no hovedenhet.
+func TestRunOrganizationsOptionalColumns(t *testing.T) {
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write(tenortest.BrregResponse(t, 2, 1, 1, 3))
+	})
+	var out, log bytes.Buffer
+	opts := &organizationsOptions{count: 2, output: outputOptions{format: formatCSV, columns: "organizationIdentifier,hovedenhetOrganizationIdentifier,clientOrganizationIdentifier"}}
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		t.Fatal(err)
+	}
+	want := "organizationIdentifier,hovedenhetOrganizationIdentifier,clientOrganizationIdentifier\n000000001,,\n000000002,,\n"
+	if out.String() != want || !strings.Contains(log.String(), "-> 2 organizations") {
+		t.Errorf("csv = %q, log = %q", out.String(), log.String())
+	}
+
+	// A column that is not optional still leaves out the row, and when every
+	// row is left out it is an error.
+	out.Reset()
+	opts.output.columns = "organizationIdentifier,clientSsn"
+	err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts)
+	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "all 2 organizations were left out of the CSV, since they have no value for clientSsn") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// The count columns are empty for underenheter, and the ADOS units are only
+// fetched when the columns are asked for.
+func TestRunOrganizationsSubunitCountColumns(t *testing.T) {
+	adosFetched := false
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/uthenting") {
+			adosFetched = true
+			tenortest.Respond(w, 0)
+			return
+		}
+		w.Write(tenortest.BrregResponse(t, 1, 1, 1, 2))
+	})
+	var out, log bytes.Buffer
+	opts := &organizationsOptions{count: 1, output: outputOptions{format: formatCSV, columns: "organizationIdentifier"}}
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil || adosFetched {
+		t.Fatalf("without the columns: err = %v, ADOS units fetched = %v", err, adosFetched)
+	}
+	out.Reset()
+	opts.output.columns = "organizationIdentifier,subunitCount,adosSubunitCount"
+	if err := runOrganizations(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil || !adosFetched {
+		t.Fatalf("with the columns: err = %v, ADOS units fetched = %v", err, adosFetched)
+	}
+	if want := "organizationIdentifier,subunitCount,adosSubunitCount\n000000001,0,0\n"; out.String() != want {
+		t.Errorf("csv = %q", out.String())
 	}
 }

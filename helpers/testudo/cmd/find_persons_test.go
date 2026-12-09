@@ -141,7 +141,7 @@ func TestRunPersonsCSV(t *testing.T) {
 	// Person 3 was replaced because it does not exist in Register, and person 2
 	// was skipped in CSV because it has no user.
 	if !strings.Contains(log.String(), "1 persons from Tenor do not exist") ||
-		!strings.Contains(log.String(), "Skipped 1 persons") {
+		!strings.Contains(log.String(), "Warning: left out 1 of 2 persons, since they have no value for userId.") {
 		t.Errorf("log = %q", log.String())
 	}
 

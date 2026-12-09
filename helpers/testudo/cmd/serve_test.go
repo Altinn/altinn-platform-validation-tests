@@ -213,6 +213,7 @@ func TestServeFindOrganizationsErrors(t *testing.T) {
 		{"/find/organizations?env=at23&subunits&orgno=123456789", "--subunits cannot be used with --orgno or --role"},
 		{"/find/organizations?env=at23&subunits=maybe", "subunits must be true or false"},
 		{"/find/organizations?env=at23&min-subunits=many", "min-subunits must be a number"},
+		{"/find/organizations?env=at23&with-ados-subunits&subunits", "--with-ados-subunits cannot be used with --subunits"},
 		{"/find/organizations?env=at23&person-role=sjef", `unknown --person-role "sjef"`},
 		{"/find/organizations?env=at23&person-role=daglig-leder,sjef", `unknown --person-role "sjef"`},
 		{"/find/organizations?env=at23&person-role=styreleder&person-role=styreleder", `--person-role has "styreleder" more than once`},
