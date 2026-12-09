@@ -149,9 +149,6 @@ func runPersons(ctx context.Context, c *tenor.Client, reg *register.Client, out,
 	if err != nil {
 		return err
 	}
-	if len(persons) == 0 && opts.dead {
-		return fmt.Errorf("%w: no persons who are dead in both Tenor and Register for %s", errs.NotFound, opts.env)
-	}
 	if len(persons) == 0 {
 		return fmt.Errorf("%w: no matches that exist in Register for %s", errs.NotFound, opts.env)
 	}

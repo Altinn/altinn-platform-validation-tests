@@ -166,7 +166,10 @@ variables.
    stdout, so the output can be piped or written with `--out`.
 
 If it cannot find as many as you asked for, it says so with a warning and
-prints the ones it found.
+prints the ones it found. If it finds none, the error says where: either
+Tenor has no matches, and the search must change (for example a lower
+`--min-subunits`), or none of Tenor's matches exist in Register for `--env`,
+and another environment may have them.
 
 `--env` defaults to `at23`. Always set it when you make test data, since
 the identifiers differ between environments.

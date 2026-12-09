@@ -115,7 +115,34 @@ func FindPersons(ctx context.Context, c *tenor.Client, reg *register.Client, kql
 	if aliveInRegister > 0 {
 		fmt.Fprintf(log, "Register (%s): %d persons who are dead in Tenor have no date of death in Register and were replaced.\n", env, aliveInRegister)
 	}
+	if len(persons) == 0 {
+		return nil, noPersons(ctx, c, kql, dead, env, len(seen))
+	}
 	return persons, nil
+}
+
+// noPersons is the error when FindPersons found nothing. It says whether
+// Tenor had no matches, so the search must change, or none of Tenor's matches
+// exist in Register, so another environment may have them. fromTenor is how
+// many persons Tenor gave that were looked up in Register.
+func noPersons(ctx context.Context, c *tenor.Client, kql string, dead bool, env string, fromTenor int) error {
+	switch {
+	case fromTenor > 0 && dead:
+		return fmt.Errorf("%w: Tenor gave %d dead persons, but none of them exist with a date of death in Register for %s. Try another environment", errs.NotFound, fromTenor, env)
+	case fromTenor > 0:
+		return fmt.Errorf("%w: Tenor gave %d persons, but none of them exist in Register for %s. Try another environment", errs.NotFound, fromTenor, env)
+	}
+	if kql == "" {
+		kql = DefaultPersonKQL(time.Now())
+	}
+	n, err := c.Count(ctx, tenor.SourceFreg, kql)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: Tenor has no persons that match %s. Change the search", errs.NotFound, kql)
+	}
+	return fmt.Errorf("%w: Tenor has %d persons that match %s, but none of them could be fetched", errs.NotFound, n, kql)
 }
 
 // fetchPersons fetches count unique candidates from freg that match kql.
