@@ -14,6 +14,9 @@ const TAGS = {
     CreateRightHolder: {
         action: "create-right-holder",
     },
+    CreatePersonRightHolder: {
+        action: "create-person-right-holder",
+    },
     GetRightHolders: {
         action: "get-right-holders",
     },
@@ -97,25 +100,46 @@ class ConnectionClient {
     }
 
     /**
-     * Adds a right holder to a reportee.
+     * Adds an existing party, typically an organization, as a right holder to a
+     * reportee. To add a person by national identity number, use
+     * {@link CreatePersonRightHolder}.
      *
      * @param {string} partyUuid Party UUID of the reportee.
-     * @param {PersonInput|null} [body] The person to add, when they are
-     * identified by national identity number instead of party UUID. Prefer using
-     * {@link PersonInputBuilder}. Either this or the rightholderPartyUuid
-     * query parameter must be given, not both.
      * @param {CreateRightHolderQuery|null} [query] Optional query parameters.
      * Prefer using {@link CreateRightHolderQueryBuilder}.
      * @param {{[key: string]: string}|null} [labels] Optional k6 request tags.
      * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
      */
-    CreateRightHolder(partyUuid, body = null, query = null, labels = null) {
+    CreateRightHolder(partyUuid, query = null, labels = null) {
         return http.post(
             buildUrl(`${this.FULL_PATH}/reportee/${partyUuid}/rightholder`, query),
-            jsonBody(body),
+            null,
             requestParams({
                 endpoint: `${this.FULL_PATH}/reportee/{partyUuid}/rightholder`,
                 action: TAGS.CreateRightHolder.action,
+                labels,
+                token: this.tokenGenerator.getToken(),
+            }),
+        );
+    }
+
+    /**
+     * Adds a person, identified by national identity number or username and
+     * last name, as a right holder to a reportee.
+     *
+     * @param {string} partyUuid Party UUID of the reportee.
+     * @param {PersonInput|null} [body] The person to add. Prefer using
+     * {@link PersonInputBuilder}.
+     * @param {{[key: string]: string}|null} [labels] Optional k6 request tags.
+     * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
+     */
+    CreatePersonRightHolder(partyUuid, body = null, labels = null) {
+        return http.post(
+            `${this.FULL_PATH}/reportee/${partyUuid}/rightholder/person`,
+            jsonBody(body),
+            requestParams({
+                endpoint: `${this.FULL_PATH}/reportee/{partyUuid}/rightholder/person`,
+                action: TAGS.CreatePersonRightHolder.action,
                 labels,
                 token: this.tokenGenerator.getToken(),
                 json: true,

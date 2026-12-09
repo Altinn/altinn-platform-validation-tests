@@ -31,8 +31,8 @@ To check it:
 1. Update your checkout of altinn-access-management-frontend to the latest `main`. On
    Windows, keep the checkout path short; the build copies files with long names.
 
-2. From `backend/src/Altinn.AccessManagement.UI/Altinn.AccessManagement.UI` in that checkout,
-   build and start the BFF. In PowerShell:
+2. From `src/apps/Altinn.AMUI/src/Altinn.AMUI` in that checkout, build and start the BFF. In
+   PowerShell:
 
    ```powershell
    dotnet build

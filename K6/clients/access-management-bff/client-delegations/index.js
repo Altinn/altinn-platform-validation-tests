@@ -2,6 +2,7 @@ export {
     CreateAgentAccessPackagesQueryBuilder,
     CreateAgentQueryBuilder,
     CreateAgentResourcesQueryBuilder,
+    CreatePersonAgentQueryBuilder,
     DelegationBatchInputDtoBuilder,
     DeleteAgentAccessPackagesQueryBuilder,
     DeleteAgentQueryBuilder,

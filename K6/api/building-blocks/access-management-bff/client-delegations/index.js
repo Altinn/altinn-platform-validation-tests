@@ -1,6 +1,7 @@
 export { CreateAgent } from "./create-agent.js";
 export { CreateAgentAccessPackages } from "./create-agent-access-packages.js";
 export { CreateAgentResources } from "./create-agent-resources.js";
+export { CreatePersonAgent } from "./create-person-agent.js";
 export { DeleteAgent } from "./delete-agent.js";
 export { DeleteAgentAccessPackages } from "./delete-agent-access-packages.js";
 export { DeleteAgentResources } from "./delete-agent-resources.js";
