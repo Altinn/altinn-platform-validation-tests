@@ -177,6 +177,7 @@ fieldset {
 
 .modes a {
     padding: 14px 0 11px;
+    white-space: nowrap;
     border-bottom: 3px solid transparent;
     color: var(--ds-color-neutral-text-subtle);
     font-weight: 500;
@@ -185,6 +186,11 @@ fieldset {
 
 .modes a:hover {
     color: var(--ink);
+}
+
+/* Spesial-caser is not a search, so it stands apart, to the right. */
+.modes a[data-mode="special"] {
+    margin-left: auto;
 }
 
 .modes a[aria-current] {
@@ -664,6 +670,17 @@ select[multiple].ds-input {
 
 .special-intro .subtle {
     margin-top: 6px;
+}
+
+.special-warning {
+    max-width: 52rem;
+    margin-bottom: 24px;
+}
+
+.special-warning-head {
+    margin: 0 0 4px;
+    font-size: var(--t-body);
+    font-weight: 600;
 }
 
 .special-cases {
