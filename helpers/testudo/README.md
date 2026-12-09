@@ -584,7 +584,8 @@ stop anyone from calling the API; see the note below.
 
 The page builds its form from `GET /options`, which gives the environments,
 the columns of each command and the lists for `unit-type` (with the name of
-each unit type), `person-role`, `organization-role` and `verge`, as JSON. It also gives the person
+each unit type), `person-role`, `organization-role` and `verge` (with the name of each
+role's access package in Access Management), as JSON. It also gives the person
 roles that organizations of each unit type, and the holders of each
 organization role, have in Tenor, so the page only offers those for the chosen
 unit types or organization role. The tables are in

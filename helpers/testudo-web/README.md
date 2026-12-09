@@ -109,8 +109,8 @@ independent of testudo, and can be served by any static web server.
 | `roles.js` | The roles in an organization as cards, from `GET /find/roles` in JSON. |
 | `links.js` | Links to Altinn, such as the vergemål in Access Management, for each environment. |
 | `icons.js` | Icons from Bootstrap Icons, inlined as SVG. |
+| `dom.js` | Makes elements, and values with a button that copies them. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
-| `verge-packages.js` | The names of the vergefullmakter as Altinn shows them, the names of their access packages from altinn-auth. |
 | `special.js` | The Spesial-caser tab: the cases as cards for the chosen environment. |
 | `special-cases.js` | The special cases: test subjects testudo cannot search for, such as persons who can act on behalf of many, copied from the tests in this repository, with links to Altinn and to their source. |
 | `csv.js` | Parses the CSV from testudo serve. |

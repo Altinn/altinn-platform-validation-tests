@@ -6,7 +6,6 @@
 
 import { columnLabel, defaultColumnsFor, isVergeColumn } from "./columns.js";
 import { commandLine } from "./command.js";
-import { vergePackageNames } from "./verge-packages.js";
 
 const navLinks = [...document.querySelectorAll("a[data-mode]")];
 const modes = navLinks.map((link) => link.dataset.mode);
@@ -89,7 +88,7 @@ export function setUpForm(options, onSubmit) {
     fillSelect("organization-role", options.organizations.organizationRoles, []);
     // Shown by the names of their access packages, e.g. Skatteetaten - Skatt,
     // with testudo's name on hover, since the names are long.
-    fillSelect("verge", options.persons.vergeRoles, [], vergePackageNames, false);
+    fillSelect("verge", options.persons.vergeRoles, [], options.persons.vergeRoleNames, false);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
     choosePersonKind();

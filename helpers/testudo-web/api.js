@@ -13,7 +13,7 @@
  * @typedef {object} Options
  * @property {string[]} environments The environments, e.g. tt02.
  * @property {string} defaultEnv The environment chosen at first.
- * @property {CommandOptions & {vergeRoles: string[]}} persons The columns and verge roles for find persons.
+ * @property {CommandOptions & {vergeRoles: string[], vergeRoleNames: {[role: string]: string}}} persons The columns, and the verge roles with the names of their access packages, for find persons.
  * @property {CommandOptions & OrganizationOptions} organizations The columns and lists for find organizations.
  * @property {CommandOptions} roles The columns for find roles.
  */

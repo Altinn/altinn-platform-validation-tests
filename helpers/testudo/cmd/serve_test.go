@@ -381,7 +381,8 @@ func TestServeOptions(t *testing.T) {
 	}
 	if !slices.Equal(options.Persons.Columns, columnNames(personColumns)) ||
 		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) ||
-		len(options.Persons.VergeRoles) != len(parties.VergeRoles) || !slices.Contains(options.Persons.VergeRoles, "nav-pensjon") {
+		len(options.Persons.VergeRoles) != len(parties.VergeRoles) || !slices.Contains(options.Persons.VergeRoles, "nav-pensjon") ||
+		options.Persons.VergeRoleNames["nav-pensjon"] != "Nav - Pensjon" {
 		t.Errorf("persons = %+v", options.Persons)
 	}
 	org := options.Organizations
