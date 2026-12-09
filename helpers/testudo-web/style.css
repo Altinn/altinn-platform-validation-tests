@@ -359,9 +359,10 @@ fieldset {
     margin: 16px 24px;
 }
 
+/* The page scrolls, not the result: a long table or an opened row of role
+   cards grows the page. Only a table wider than the card scrolls sideways. */
 .result {
-    max-height: calc(100vh - 14rem);
-    overflow: auto;
+    overflow-x: auto;
 }
 
 .result .ds-table {
