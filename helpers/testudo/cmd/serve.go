@@ -50,6 +50,7 @@ func newServeCmd() *cobra.Command {
   GET /find/organizations    same as testudo find organizations
   GET /find/roles            same as testudo find roles
   GET /options               the environments, columns and lists the web page offers
+  GET /metrics               the metrics for Prometheus, such as testudo_http_requests_total
 
 The query parameters are the flags of the command, with the same names and
 values, e.g. ?env=at23&count=5&unit-type=ENK. Lists can be comma-separated or
@@ -85,6 +86,7 @@ with --cors-origin, so the browser lets it read the responses.`,
 				registers:   map[string]*register.Client{},
 				log:         cmd.ErrOrStderr(),
 				corsOrigins: corsOrigins,
+				metrics:     newServeMetrics(),
 			}
 			return s.listen(cmd.Context(), addr)
 		},
@@ -110,19 +112,21 @@ type server struct {
 	log   io.Writer
 	// corsOrigins are the origins of web pages that may read the responses.
 	corsOrigins []string
+	metrics     *serveMetrics
 
 	mu        sync.Mutex
 	registers map[string]*register.Client
 }
 
-// handler routes the endpoints to their handlers.
+// handler routes the endpoints to their handlers, and counts the requests.
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /find/persons", s.findPersons)
 	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
 	mux.HandleFunc("GET /find/roles", s.findRoles)
 	mux.HandleFunc("GET /options", s.options)
-	return s.allowOrigins(mux)
+	mux.Handle(metricsPattern, s.metrics.handler())
+	return s.metrics.count(s.allowOrigins(mux))
 }
 
 // allowOrigins lets a web page from one of s.corsOrigins read the responses.
@@ -269,7 +273,7 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations, GET /find/roles and GET /options\n", addr)
+	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations, GET /find/roles, GET /options and GET /metrics\n", addr)
 	if len(s.corsOrigins) > 0 {
 		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
 	}

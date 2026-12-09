@@ -24,6 +24,7 @@ func testServer(c *tenor.Client, reg *register.Client) *server {
 		tenor:     c,
 		registers: map[string]*register.Client{"at23": reg},
 		log:       &bytes.Buffer{},
+		metrics:   newServeMetrics(),
 	}
 }
 

@@ -1,0 +1,52 @@
+name: "Deploy testudo"
+
+# Applies the manifests in infra/k8s/testudo, the Deployment and Service of
+# testudo serve, to the testudo namespace of the k6 cluster, and waits for the
+# new pod to be ready. It runs when they change on main, so a new image is
+# deployed by changing its tag in deployment.yaml, and can be run by hand.
+#
+# The service principal may only apply Deployments and Services in the testudo
+# namespace (the testudo-deploy role in altinn-platform), so the Secret
+# testudo-config is not made here; see infra/k8s/testudo/README.md.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/k8s/testudo/*.yaml"
+      - ".github/workflows/deploy-testudo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deploy at a time, and a deploy that has started is not cancelled.
+concurrency:
+  group: "deploy-testudo"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup k8s client
+        uses: ./.github/actions/setup-k8s
+        with:
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Apply the manifests
+        run: kubectl apply -f infra/k8s/testudo/
+
+      # A pod that never gets ready, for example because the Secret
+      # testudo-config is missing or a key in it is wrong, fails the run here.
+      - name: Wait for the rollout
+        id: rollout
+        run: kubectl rollout status deployment/testudo -n testudo --timeout=5m
