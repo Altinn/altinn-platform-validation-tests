@@ -29,6 +29,7 @@
             <ul class="nav nav-underline">
                 <li class="nav-item"><a class="nav-link" aria-current="page" href="#persons" data-mode="persons">Personer</a></li>
                 <li class="nav-item"><a class="nav-link" href="#organizations" data-mode="organizations">Virksomheter</a></li>
+                <li class="nav-item ms-auto"><a class="nav-link" href="#special" data-mode="special">Spesial-caser</a></li>
             </ul>
         </nav>
     </header>
@@ -190,6 +191,18 @@
                 </section>
             </div>
         </div>
+    </main>
+
+    <!-- Spesial-caser: test subjects testudo cannot search for, from the tests. -->
+    <main id="special-page" class="container-fluid py-3" hidden>
+        <h2 class="h4">Spesial-caser</h2>
+        <p class="text-body-secondary">Testdata som ikke kan søkes fram i Tenor, men som testene i dette repoet bruker. Dataene
+            vises for miljøet du har valgt øverst til høyre.</p>
+        <div class="alert alert-warning">
+            <strong>Testdataene er hardkodet.</strong> Disse er skrevet inn for hånd fra testene, ikke søkt fram av testudo. De
+            oppdateres ikke, og kan være endret eller slettet i miljøet. Sjekk kilden under hver case før du bruker dem.
+        </div>
+        <div id="special-cases" class="d-grid gap-3"></div>
     </main>
 </body>
 </html>

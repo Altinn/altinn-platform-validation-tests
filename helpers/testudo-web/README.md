@@ -77,6 +77,18 @@ environment, for example `?orgno=310343013&env=tt02#organizations`, so a link
 opens the same roles. A link to `#roles`, from when the roles had a tab of
 their own, opens Virksomheter.
 
+Spesial-caser, the third tab, lists test subjects that cannot be found by
+searching Tenor but that the tests in this repository use: persons with many
+parties (who can act on behalf of many), persons with many samtykker (from the consent tests in
+altinn-access-management-frontend), system users, an app that takes a system
+user, and a virksomhet with many fullmaktshavere. They are given by
+fødselsnummer and organization number, the identifiers people log in and
+search with, not by party IDs or UUIDs, and the persons with their names and
+whom to act on behalf of. Each shows its test
+data for the environment chosen in the top bar, links to the pages in Altinn
+to test, and the test or issue the data comes from. The data drifts, so the
+source is where to check it.
+
 It is plain HTML, JavaScript and CSS, with Bootstrap from a CDN, and has no
 build step: the files in this folder are what the browser gets. It is
 independent of testudo, and can be served by any static web server.
@@ -94,6 +106,8 @@ independent of testudo, and can be served by any static web server.
 | `links.js` | Links to Altinn, such as the vergemål in Access Management, for each environment. |
 | `dom.js` | Makes elements, and values with a button that copies them. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
+| `special.js` | The Spesial-caser tab: the cases as cards for the chosen environment. |
+| `special-cases.js` | The special cases: test subjects testudo cannot search for, such as persons who can act on behalf of many, copied from the tests in this repository, with links to Altinn and to their source. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
 

@@ -11,6 +11,7 @@
 //               when its row is opened, errors, Copy and Download
 //   roles.js    the roles in organizations as cards
 //   csv.js      parses the CSV from testudo serve
+//   special.js  the Spesial-caser tab, with the cases in special-cases.js
 //
 // The navbar chooses what to find, and the address says which, e.g.
 // #organizations. ?orgno=310343013&env=tt02 in the address finds those
@@ -18,8 +19,9 @@
 // be shared.
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
-import { currentSearch, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
+import { currentSearch, isSearchMode, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
 import { clearResult, setStale, setUpResult, showError, showResult, showSearching, showSummary } from "./result.js";
+import { renderSpecialCases } from "./special.js";
 
 // The last search, as searchKey gives it, or null before the first.
 let lastSearch = null;
@@ -51,13 +53,17 @@ async function init() {
     }
     setUpForm(options, find);
     setUpResult(rolesOf);
+    // Spesial-caser shows the test data for the chosen environment.
+    const specialCases = document.getElementById("special-cases");
     const env = document.getElementById("env");
+    renderSpecialCases(specialCases, env.value);
+    env.addEventListener("change", () => renderSpecialCases(specialCases, env.value));
 
     // The result is marked as out of date when the form, the environment or
     // the tab no longer says what it was searched with. The tabs change after
     // their click handlers, so the check waits a moment.
     const checkStale = () => setTimeout(() => {
-        if (lastSearch !== null) {
+        if (lastSearch !== null && isSearchMode()) {
             setStale(searchKey(currentSearch()) !== lastSearch);
         }
     });

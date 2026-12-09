@@ -146,6 +146,13 @@
     font-family: var(--bs-body-font-family);
 }
 
+/* The persons in a Spesial-case, side by side. */
+.subjects {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.75rem;
+}
+
 /* Labels and values side by side, in the cards. */
 .fields {
     display: grid;
