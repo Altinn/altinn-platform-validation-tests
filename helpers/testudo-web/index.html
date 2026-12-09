@@ -4,9 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>testudo</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+    <!-- The Altinn theme names Inter, but leaves loading it to the page. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@digdir/designsystemet-css@1.25.0/dist/src/index.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@digdir/designsystemet-theme@1.11.0/brand/altinn.css">
     <link rel="stylesheet" href="style.css">
@@ -14,6 +13,13 @@
     <script type="module" src="app.js"></script>
 </head>
 <body>
+    <!-- The info icon for the buttons that open more about a field, from Bootstrap Icons. -->
+    <svg hidden>
+        <symbol id="info" viewBox="0 0 16 16">
+            <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/>
+            <path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 .876-.252 1.012-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/>
+        </symbol>
+    </svg>
     <header class="topbar">
         <div class="topbar-inner">
             <img class="altinn-logo" src="https://altinncdn.no/img/Altinn-logo-blue.svg" alt="Altinn">
@@ -41,7 +47,7 @@
             <label class="env">
                 <span>Miljø</span>
                 <!-- In the form by its form attribute, so it is sent with it. -->
-                <select id="env" name="env" form="find-form" class="env-select"></select>
+                <select id="env" name="env" form="find-form" class="ds-input env-select" data-size="sm"></select>
             </label>
         </div>
         <nav class="modes" aria-label="Hva du vil finne">
@@ -55,7 +61,7 @@
         <form id="find-form" class="surface panel" novalidate>
             <fieldset id="persons" data-endpoint="/find/persons" data-command="find persons">
                 <div class="panel-head">
-                    <h2 class="head">Finn personer</h2>
+                    <h2 class="ds-heading" data-size="sm">Finn personer</h2>
                     <p class="subtle small">Syntetiske personer fra Tenor som finnes i Register.</p>
                 </div>
                 <ds-field class="ds-field">
@@ -81,7 +87,7 @@
                 <input type="hidden" name="dead" value="true" disabled>
                 <fieldset data-verge disabled hidden>
                     <ds-field class="ds-field">
-                        <span class="label-row"><label for="verge" class="ds-label">Vergefullmakt</label><button type="button" class="info-button" popovertarget="info-verge" aria-label="Mer om vergefullmakt">i</button></span>
+                        <span class="label-row"><label for="verge" class="ds-label">Vergefullmakt</label><button type="button" class="ds-button" data-variant="tertiary" data-size="sm" data-icon popovertarget="info-verge" aria-label="Mer om vergefullmakt"><svg class="icon" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use href="#info"/></svg></button></span>
                         <div class="ds-popover" id="info-verge" popover data-placement="right">Hva vergen kan gjøre på vegne av vergehaveren. Flere gir en verge med alle rollene for samme vergehaver. Hvert treff er et par: vergen og vergehaveren. KQL brukes ikke.</div>
                         <select id="verge" name="verge" class="ds-input verge-list" multiple size="12"></select>
                     </ds-field>
@@ -90,7 +96,7 @@
 
             <fieldset id="organizations" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
                 <div class="panel-head">
-                    <h2 class="head">Finn virksomheter</h2>
+                    <h2 class="ds-heading" data-size="sm">Finn virksomheter</h2>
                     <p class="subtle small">Syntetiske virksomheter fra Tenor som finnes i Register, med en person i hver.</p>
                 </div>
                 <fieldset class="ds-fieldset choices">
@@ -111,7 +117,7 @@
 
                 <fieldset data-by="unit-type">
                     <ds-field class="ds-field">
-                        <span class="label-row"><label for="unit-type" class="ds-label">Organisasjonsform</label><button type="button" class="info-button" popovertarget="info-unit-type" aria-label="Mer om organisasjonsform">i</button></span>
+                        <span class="label-row"><label for="unit-type" class="ds-label">Organisasjonsform</label><button type="button" class="ds-button" data-variant="tertiary" data-size="sm" data-icon popovertarget="info-unit-type" aria-label="Mer om organisasjonsform"><svg class="icon" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use href="#info"/></svg></button></span>
                         <div class="ds-popover" id="info-unit-type" popover data-placement="right">Ctrl+klikk for å velge flere eller fjerne et valg. Ingen gir AS, eller med en rolle for personen, alle organisasjonsformer som har den.</div>
                         <select id="unit-type" name="unit-type" class="ds-input" multiple size="6"></select>
                     </ds-field>
@@ -127,7 +133,7 @@
 
                 <fieldset data-by="orgno" disabled hidden>
                     <ds-field class="ds-field">
-                        <span class="label-row"><label for="orgno" class="ds-label">Organisasjonsnumre</label><button type="button" class="info-button" popovertarget="info-orgno" aria-label="Mer om organisasjonsnumre">i</button></span>
+                        <span class="label-row"><label for="orgno" class="ds-label">Organisasjonsnumre</label><button type="button" class="ds-button" data-variant="tertiary" data-size="sm" data-icon popovertarget="info-orgno" aria-label="Mer om organisasjonsnumre"><svg class="icon" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use href="#info"/></svg></button></span>
                         <div class="ds-popover" id="info-orgno" popover data-placement="right">Kommaseparert. Henter én av hver, så antall brukes ikke, og viser hvem som har rollene i hver.</div>
                         <input id="orgno" name="orgno" type="text" class="ds-input mono" placeholder="313490114,312495333">
                     </ds-field>
@@ -135,7 +141,7 @@
 
                 <fieldset data-by="organization-role" disabled hidden>
                     <ds-field class="ds-field">
-                        <span class="label-row"><label for="organization-role" class="ds-label">Rolle virksomheten har i en annen enhet</label><button type="button" class="info-button" popovertarget="info-organization-role" aria-label="Mer om rolle i en annen enhet">i</button></span>
+                        <span class="label-row"><label for="organization-role" class="ds-label">Rolle virksomheten har i en annen enhet</label><button type="button" class="ds-button" data-variant="tertiary" data-size="sm" data-icon popovertarget="info-organization-role" aria-label="Mer om rolle i en annen enhet"><svg class="icon" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use href="#info"/></svg></button></span>
                         <div class="ds-popover" id="info-organization-role" popover data-placement="right">Revisor, regnskapsfører, eierkommune og de andre rollene virksomheter har i Enhetsregisteret. roleIn-kolonnene beskriver enheten rollen er registrert i.</div>
                         <select id="organization-role" name="organization-role" class="ds-input"></select>
                     </ds-field>
@@ -146,13 +152,13 @@
                     <input id="organizations-count" name="count" type="number" class="ds-input count-input" min="1" max="1000" value="10">
                 </ds-field>
                 <ds-field class="ds-field">
-                    <span class="label-row"><label for="person-role" class="ds-label">Personens rolle i Enhetsregisteret <span class="subtle">(valgfritt)</span></label><button type="button" class="info-button" popovertarget="info-person-role" aria-label="Mer om personens rolle i Enhetsregisteret">i</button></span>
+                    <span class="label-row"><label for="person-role" class="ds-label">Personens rolle i Enhetsregisteret <span class="subtle">(valgfritt)</span></label><button type="button" class="ds-button" data-variant="tertiary" data-size="sm" data-icon popovertarget="info-person-role" aria-label="Mer om personens rolle i Enhetsregisteret"><svg class="icon" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use href="#info"/></svg></button></span>
                     <div class="ds-popover" id="info-person-role" popover data-placement="right">Tomt gir lederen. Flere gir én person med alle rollene. Med organisasjonsform eller rolle i en annen enhet vises bare rollene virksomhetene har i Tenor.</div>
                     <select id="person-role" name="person-role" class="ds-input" multiple size="6"></select>
                 </ds-field>
                 <ds-field class="ds-field">
                     <input id="exact-person-roles" name="exact-person-roles" type="checkbox" class="ds-input" value="true">
-                    <span class="label-row"><label for="exact-person-roles" class="ds-label" data-weight="regular">Akkurat disse rollene</label><button type="button" class="info-button" popovertarget="info-exact-person-roles" aria-label="Mer om akkurat disse rollene">i</button></span>
+                    <span class="label-row"><label for="exact-person-roles" class="ds-label" data-weight="regular">Akkurat disse rollene</label><button type="button" class="ds-button" data-variant="tertiary" data-size="sm" data-icon popovertarget="info-exact-person-roles" aria-label="Mer om akkurat disse rollene"><svg class="icon" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use href="#info"/></svg></button></span>
                     <div class="ds-popover" id="info-exact-person-roles" popover data-placement="right">Personen har ingen andre roller i virksomheten, f.eks. en kontaktperson som ikke også er daglig leder.</div>
                 </ds-field>
             </fieldset>
@@ -210,12 +216,12 @@
     <!-- Spesial-caser: test subjects testudo cannot search for, from the tests. -->
     <main id="special-page" class="special-page" hidden>
         <div class="special-intro">
-            <h2 class="head">Spesial-caser</h2>
+            <h2 class="ds-heading" data-size="sm">Spesial-caser</h2>
             <p class="subtle">Testdata som ikke kan søkes fram i Tenor, men som testene i dette repoet bruker. Dataene vises for
                 miljøet du har valgt øverst til høyre.</p>
         </div>
         <div class="ds-alert special-warning" data-color="warning">
-            <h3 class="special-warning-head">Testdataene er hardkodet</h3>
+            <h3 class="ds-heading" data-size="2xs">Testdataene er hardkodet</h3>
             <p>Disse er skrevet inn for hånd fra testene, ikke søkt fram av testudo. De oppdateres ikke, og kan være
                 endret eller slettet i miljøet. Sjekk kilden under hver case før du bruker dem.</p>
         </div>

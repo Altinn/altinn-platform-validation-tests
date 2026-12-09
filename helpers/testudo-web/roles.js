@@ -101,7 +101,7 @@ function organizationCard(o) {
     const unitType = o.unitTypeDescription ? `${o.unitTypeDescription} (${o.unitType})` : o.unitType;
     card.append(
         element("p", "overline", `Virksomhet · ${spaced(o.organizationIdentifier)}`),
-        element("h3", "head", o.name || "Ukjent navn"),
+        heading(o.name || "Ukjent navn"),
         element("p", "unit-type", unitType),
     );
     const statuses = [...(o.statuses ?? [])];
@@ -251,7 +251,8 @@ function holderStatuses(holder) {
  */
 function leaderLookup(organizationNumber, findRoles) {
     const box = element("div", "leader-lookup");
-    const button = element("button", "inline-button", "Vis daglig leder →");
+    const button = element("button", "ds-button", "Vis daglig leder →");
+    Object.assign(button.dataset, { variant: "tertiary", size: "sm" });
     button.type = "button";
     button.addEventListener("click", async () => {
         button.disabled = true;
@@ -329,4 +330,16 @@ function tags(texts) {
  */
 function spaced(organizationNumber) {
     return organizationNumber.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
+}
+
+/**
+ * Makes the name of an organization as a heading.
+ *
+ * @param {string} text The name.
+ * @returns {HTMLElement} The heading.
+ */
+function heading(text) {
+    const h = element("h3", "ds-heading", text);
+    h.dataset.size = "xs";
+    return h;
 }

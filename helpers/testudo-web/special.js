@@ -33,7 +33,9 @@ function caseCard(specialCase, env) {
     const badge = element("span", "special-icon");
     badge.append(icon(specialCase.icon));
     const titles = element("div", "");
-    titles.append(element("h3", "head", specialCase.title), element("p", "subtle", specialCase.summary));
+    const title = element("h3", "ds-heading", specialCase.title);
+    title.dataset.size = "xs";
+    titles.append(title, element("p", "subtle", specialCase.summary));
     head.append(badge, titles);
     card.append(head);
 

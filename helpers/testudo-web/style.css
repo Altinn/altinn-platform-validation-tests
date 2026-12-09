@@ -1,33 +1,15 @@
-/* What Designsystemet and the Altinn theme do not do for the testudo page. */
+/* What Designsystemet and the Altinn theme do not do for the testudo page:
+   the layout, and the parts of the table and cards it has no component for. */
 
-/* Type scale: four sizes from the theme's tokens, each with one job.
-     --t-small  14px  secondary text: fødselsnummer, hints, column names, meta
-     --t-body   16px  everything you read or fill in: fields, labels, cells
-     --t-title  18px  the environment in the top bar
-     --t-head   21px  headings, and testudo in the top bar
-   and --t-over, 12px in capitals, for small headings in an opened row.
-   Weights: 400 text, 500 labels and names, 600 headings. */
 :root {
-    --t-over: var(--ds-font-size-1);
-    --t-small: var(--ds-font-size-2);
-    --t-body: var(--ds-font-size-3);
-    --t-title: var(--ds-font-size-4);
-    --t-head: var(--ds-font-size-5);
     --border: 1px solid var(--ds-color-neutral-border-subtle);
-    /* testudo's own touch: a display face for headings, dark ink, and lime,
-       which is only ever a highlight behind dark text, never text itself. */
-    --display: "Bricolage Grotesque", Inter, system-ui, sans-serif;
-    --mono: "IBM Plex Mono", ui-monospace, monospace;
-    --ink: #0b2340;
-    --ink-hover: #163a63;
-    --zest: #d4f55c;
 }
 
 body {
     margin: 0;
     background: var(--ds-color-neutral-background-tinted);
     color: var(--ds-color-neutral-text-default);
-    font: 400 var(--t-body)/1.5 Inter, system-ui, sans-serif;
+    font: 400 var(--ds-font-size-3)/1.5 Inter, system-ui, sans-serif;
 }
 
 h1, h2, h3, p {
@@ -45,42 +27,41 @@ fieldset {
     display: none !important;
 }
 
-.mono {
-    font-family: var(--mono);
+.mono,
+.person-fnr {
+    font-family: ui-monospace, monospace;
 }
 
-.small {
-    font-size: var(--t-small);
+.small,
+.hint,
+.overline,
+.person-fnr,
+.ds-field [data-field="description"] {
+    font-size: var(--ds-font-size-2);
 }
 
-.subtle {
+.subtle,
+.hint,
+.overline,
+.ds-field [data-field="description"] {
     color: var(--ds-color-neutral-text-subtle);
 }
 
 .overline {
-    font-size: var(--t-over);
     font-weight: 500;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--ds-color-neutral-text-subtle);
-}
-
-.head {
-    font-family: var(--display);
-    font-size: var(--t-head);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    line-height: 1.2;
 }
 
 .hint {
     margin-top: 6px;
-    font-size: var(--t-small);
-    color: var(--ds-color-neutral-text-subtle);
 }
 
-/* The top bar: Altinn's logo, testudo with its turtle, the environment, and
-   what to find. */
+.icon {
+    vertical-align: -0.125em;
+}
+
+/* The top bar, and the tabs for what to find under it. */
 .topbar {
     background: var(--ds-color-neutral-background-default);
     border-bottom: var(--border);
@@ -88,7 +69,8 @@ fieldset {
 
 .topbar-inner,
 .modes,
-.layout {
+.layout,
+.special-page {
     max-width: 1400px;
     margin: 0 auto;
     padding-inline: 24px;
@@ -116,11 +98,8 @@ fieldset {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: var(--display);
-    font-size: var(--t-head);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: var(--ink);
+    font-size: var(--ds-font-size-5);
+    font-weight: 700;
 }
 
 .brand svg {
@@ -130,7 +109,7 @@ fieldset {
 
 .tagline {
     flex: 1;
-    font-size: var(--t-small);
+    font-size: var(--ds-font-size-2);
     color: var(--ds-color-neutral-text-subtle);
 }
 
@@ -138,64 +117,40 @@ fieldset {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--ds-color-neutral-text-subtle);
     font-weight: 500;
 }
 
-/* The environment is always in sight: lime on ink. */
 .env-select {
-    min-width: 7.5rem;
-    padding: 8px 40px 8px 16px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23d4f55c' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center / 14px;
-    color: var(--zest);
-    font: 500 var(--t-title) var(--mono);
-    letter-spacing: 0.02em;
-    appearance: none;
-    cursor: pointer;
-}
-
-.env-select:hover {
-    background-color: var(--ink-hover);
-}
-
-.env-select:focus-visible {
-    outline: 3px solid var(--zest);
-    outline-offset: 2px;
-}
-
-.env-select option {
-    color: initial;
-    background: initial;
+    width: auto;
 }
 
 .modes {
     display: flex;
-    gap: 32px;
+    gap: 20px;
+    overflow-x: auto;
 }
 
 .modes a {
     padding: 14px 0 11px;
-    white-space: nowrap;
     border-bottom: 3px solid transparent;
     color: var(--ds-color-neutral-text-subtle);
     font-weight: 500;
+    white-space: nowrap;
     text-decoration: none;
 }
 
-.modes a:hover {
-    color: var(--ink);
+.modes a:hover,
+.modes a[aria-current] {
+    color: var(--ds-color-neutral-text-default);
+}
+
+.modes a[aria-current] {
+    border-bottom-color: var(--ds-color-accent-base-default);
 }
 
 /* Spesial-caser is not a search, so it stands apart, to the right. */
 .modes a[data-mode="special"] {
     margin-left: auto;
-}
-
-.modes a[aria-current] {
-    color: var(--ink);
-    border-bottom-color: var(--ink);
 }
 
 /* The form to the left and the result to the right, on white surfaces. */
@@ -226,18 +181,6 @@ fieldset {
     padding: 24px 24px 0;
 }
 
-/* Finn sticks to the bottom of the window while the form is on the screen,
-   so it is in sight however long the form is. */
-.find-bar {
-    position: sticky;
-    bottom: 0;
-    margin: 0 -24px;
-    padding: 16px 24px 24px;
-    border-top: var(--border);
-    border-radius: 0 0 8px 8px;
-    background: var(--ds-color-neutral-background-default);
-}
-
 .panel > fieldset,
 .panel fieldset[data-by],
 .panel fieldset[data-verge] {
@@ -250,57 +193,37 @@ fieldset {
     margin-top: 4px;
 }
 
-/* A label with an i next to it, which opens more about the field. */
+/* A label with a button next to it that opens more about the field. */
 .label-row {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-}
-
-.info-button {
-    all: unset;
-    display: inline-grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border: 1.5px solid currentColor;
-    border-radius: 50%;
-    color: var(--ds-color-accent-text-default);
-    font: italic 600 11px/1 Georgia, serif;
-    cursor: pointer;
-}
-
-.info-button:hover {
-    background: var(--ds-color-accent-surface-tinted);
-}
-
-.info-button:focus-visible {
-    outline: 2px solid var(--ds-color-focus-outer, var(--ink));
-    outline-offset: 2px;
+    gap: 4px;
 }
 
 .ds-popover {
     max-width: 20rem;
-    font-size: var(--t-small);
 }
 
 .count-input {
     max-width: 8rem;
 }
 
-.find {
-    width: 100%;
-    justify-content: center;
-    background: var(--ink);
+/* Lists you pick several from show several lines. */
+select[multiple].ds-input {
+    height: auto;
+    padding-block: 4px;
+    background-image: none;
 }
 
-.find:hover:not(:disabled) {
-    background: var(--ink-hover);
+.verge-list {
+    font-size: var(--ds-font-size-2);
 }
 
-.find .ds-spinner {
-    width: 1.25em;
-    height: 1.25em;
+/* Radio buttons close together under their legend. */
+.choices {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 .columns {
@@ -313,7 +236,7 @@ fieldset {
     overflow-y: auto;
     border: var(--border);
     border-radius: 4px;
-    font-size: var(--t-small);
+    font-size: var(--ds-font-size-2);
 }
 
 .json-option {
@@ -326,18 +249,30 @@ fieldset {
     padding: 8px 12px;
     border-radius: 4px;
     background: var(--ds-color-neutral-background-tinted);
-    font-size: var(--t-small);
+    font-size: var(--ds-font-size-2);
     white-space: pre-wrap;
     word-break: break-all;
 }
 
-/* The result. */
-.results {
-    overflow: hidden;
+/* Finn sticks to the bottom of the window while the form is on the screen. */
+.find-bar {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -24px;
+    padding: 16px 24px 24px;
+    border-top: var(--border);
+    border-radius: 0 0 8px 8px;
+    background: var(--ds-color-neutral-background-default);
 }
 
+.find {
+    width: 100%;
+}
+
+/* The result: how many were found, what was searched for, and the table. */
 .results-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     padding: 16px 24px;
@@ -349,415 +284,11 @@ fieldset {
     color: var(--ds-color-neutral-text-subtle);
 }
 
-/* The number found, large, as in "5 verger". */
 .status .count {
     margin-right: 6px;
-    color: var(--ink);
-    font-family: var(--display);
-    font-size: 2rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    vertical-align: -0.1em;
-}
-
-#error {
-    margin: 16px 24px;
-}
-
-/* The page scrolls, not the result: a long table or an opened row of role
-   cards grows the page. Only a table wider than the card scrolls sideways. */
-.result {
-    overflow-x: auto;
-}
-
-.result .ds-table {
-    width: 100%;
-}
-
-.result th {
-    color: var(--ds-color-neutral-text-subtle);
-    font-size: var(--t-small);
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-.result th:first-child,
-.result td:first-child {
-    padding-left: 24px;
-}
-
-.result td {
-    white-space: nowrap;
-}
-
-#raw {
-    margin: 0;
-    padding: 16px 24px;
-    font-size: var(--t-small);
-}
-
-/* An icon in the text, e.g. in a column name. */
-.icon {
-    vertical-align: -0.125em;
-}
-
-/* A row that opens to more about it: an organization to the roles in it, a
-   verge to links to the vergemål. A line in ink on the left marks it. */
-.expandable-row {
-    cursor: pointer;
-    box-shadow: inset 3px 0 0 transparent;
-}
-
-.expandable-row:hover,
-.expandable-row.open {
-    box-shadow: inset 3px 0 0 var(--ink);
-}
-
-/* The chevron that opens a row: large enough to see and hit, and it turns
-   down when the row is open. */
-.row-toggle {
-    all: unset;
-    display: inline-grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    color: var(--ink);
-    font-size: 18px;
-    cursor: pointer;
-}
-
-.row-toggle .icon {
-    transition: transform 0.15s;
-}
-
-.row-toggle[aria-expanded="true"] .icon {
-    transform: rotate(90deg);
-}
-
-.expandable-row:hover .row-toggle {
-    background: var(--ds-color-neutral-surface-tinted);
-}
-
-/* A person in a cell: the name, and the fødselsnummer under it. */
-.person-name {
-    display: block;
-    font-weight: 500;
-}
-
-.person-fnr {
-    display: block;
-    color: var(--ds-color-neutral-text-subtle);
-    font: var(--t-small) var(--mono);
-}
-
-.result td.mono {
-    font-size: var(--t-small);
-}
-
-.row-toggle:focus-visible {
-    outline: 2px solid var(--ds-color-focus-outer, var(--ink));
-    outline-offset: 2px;
-}
-
-/* The row below an opened row: tinted, and the text wraps. */
-.details-row > td {
-    padding: 20px 24px 24px;
-    background: var(--ds-color-neutral-background-tinted);
-    white-space: normal;
-    cursor: default;
-}
-
-/* Two cards side by side, e.g. the verge and the ward. */
-.card-pair {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-    gap: 16px;
-}
-
-.card-pair .ds-card {
-    padding: 16px;
-}
-
-.card-pair .who {
-    margin-top: 6px;
-    font-weight: 500;
-}
-
-.card-pair .ds-link {
-    display: inline-block;
-    margin-top: 12px;
-    font-weight: 500;
-}
-
-/* The roles in an organization. */
-.org-card {
-    margin-bottom: 16px;
-    padding: 20px;
-}
-
-.org-card h3 {
-    margin: 4px 0 2px;
-}
-
-.org-card .ds-link {
-    display: inline-block;
-    margin-top: 8px;
-    font-size: var(--t-small);
-}
-
-.role-groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-    gap: 16px;
-}
-
-.role-group {
-    padding: 0;
-    overflow: hidden;
-}
-
-.role-group-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    padding: 12px 16px;
-    border-bottom: var(--border);
-}
-
-.role-group-head .name {
-    font-weight: 600;
-}
-
-.role-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.role-list > li {
-    padding: 12px 16px;
-}
-
-.role-list > li + li {
-    border-top: var(--border);
-}
-
-.role-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-}
-
-.role-top .holder {
-    font-weight: 500;
-}
-
-.leader {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: var(--border);
-}
-
-/* Labels and values side by side. */
-.fields {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 2px 16px;
-    margin: 8px 0 0;
-    font-size: var(--t-small);
-}
-
-.fields dt {
-    color: var(--ds-color-neutral-text-subtle);
-}
-
-.fields dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
-.tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 8px;
-}
-
-/* A small text button, e.g. Vis daglig leder. */
-.inline-button {
-    all: unset;
-    margin-left: 8px;
-    color: var(--ds-color-accent-text-default);
-    font-size: var(--t-small);
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.inline-button:hover {
-    text-decoration: underline;
-}
-
-.inline-button:focus-visible {
-    outline: 2px solid var(--ds-color-focus-outer, var(--ink));
-    outline-offset: 2px;
-}
-
-.org-card .unit-type {
-    font-weight: 500;
-}
-
-.role-top .holder,
-.leader .holder {
-    font-weight: 500;
-}
-
-.star {
-    margin-right: 4px;
-    color: var(--ds-color-warning-base-default);
-}
-
-.leader-lookup {
-    margin-top: 4px;
-}
-
-.leader-lookup .inline-button {
-    margin-left: 0;
-}
-
-.error-text {
-    color: var(--ds-color-danger-text-default);
-}
-
-/* Hints under a label are secondary text. */
-.ds-field [data-field="description"] {
-    color: var(--ds-color-neutral-text-subtle);
-    font-size: var(--t-small);
-}
-
-/* Lists you pick several from show several lines. */
-select[multiple].ds-input {
-    height: auto;
-    padding-block: 4px;
-    background-image: none;
-}
-
-/* A list of radio buttons, close together under its legend. */
-.choices {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.choices legend {
-    margin-bottom: 4px;
-}
-
-/* Spesial-caser: a page of cards, one per case. */
-.special-page {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 24px;
-}
-
-.special-intro {
-    max-width: 52rem;
-    margin-bottom: 24px;
-}
-
-.special-intro .subtle {
-    margin-top: 6px;
-}
-
-.special-warning {
-    max-width: 52rem;
-    margin-bottom: 24px;
-}
-
-.special-warning-head {
-    margin: 0 0 4px;
-    font-size: var(--t-body);
-    font-weight: 600;
-}
-
-.special-cases {
-    display: grid;
-    gap: 20px;
-}
-
-.special-case {
-    padding: 24px;
-}
-
-.special-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-}
-
-.special-icon {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
-    background: var(--ink);
-    color: #fff;
-    font-size: 20px;
-}
-
-.special-head .subtle {
-    margin-top: 2px;
-}
-
-.special-use {
-    margin-top: 14px;
-}
-
-.subjects {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-    gap: 12px;
-    margin-top: 16px;
-}
-
-.subject {
-    padding: 14px 16px;
-    border: var(--border);
-    border-radius: 6px;
-    background: var(--ds-color-neutral-background-tinted);
-}
-
-.subject-title {
-    font-weight: 500;
-}
-
-.special-empty {
-    margin-top: 16px;
-    padding: 14px 16px;
-    border: 1px dashed var(--ds-color-neutral-border-default);
-    border-radius: 6px;
-    color: var(--ds-color-neutral-text-subtle);
-}
-
-.special-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 16px;
-}
-
-.special-sources {
-    margin-top: 14px;
-}
-
-/* What was searched for, under the number found. */
-.results-head {
-    flex-wrap: wrap;
+    color: var(--ds-color-neutral-text-default);
+    font-size: var(--ds-font-size-6);
+    font-weight: 700;
 }
 
 .search-summary {
@@ -780,59 +311,230 @@ select[multiple].ds-input {
 
 .stale-note {
     color: var(--ds-color-warning-text-default);
-    font-size: var(--t-small);
-    font-weight: 500;
+    font-size: var(--ds-font-size-2);
 }
 
 .results:has(.search-summary.stale) .result {
     opacity: 0.55;
 }
 
-/* A value in the table with a button that copies it. */
+#error {
+    margin: 16px 24px;
+}
+
+/* The page scrolls, not the result; only a wide table scrolls sideways. */
+.result {
+    overflow-x: auto;
+}
+
+.result .ds-table {
+    width: 100%;
+}
+
+.result th,
+.result td {
+    white-space: nowrap;
+}
+
+.result th:first-child,
+.result td:first-child {
+    padding-left: 24px;
+}
+
+#raw {
+    margin: 0;
+    padding: 16px 24px;
+    font-size: var(--ds-font-size-2);
+}
+
+/* A row that opens to more about it, marked on the left when open. */
+.expandable-row {
+    cursor: pointer;
+}
+
+.expandable-row.open {
+    box-shadow: inset 3px 0 0 var(--ds-color-accent-base-default);
+}
+
+.row-toggle .icon {
+    transition: transform 0.15s;
+}
+
+.row-toggle[aria-expanded="true"] .icon {
+    transform: rotate(90deg);
+}
+
+.details-row > td {
+    padding: 20px 24px 24px;
+    background: var(--ds-color-neutral-background-tinted);
+    white-space: normal;
+    cursor: default;
+}
+
+/* A person in a cell: the name, and the fødselsnummer under it. */
+.person-name {
+    display: block;
+    font-weight: 500;
+}
+
+.person-fnr {
+    display: flex;
+    color: var(--ds-color-neutral-text-subtle);
+}
+
 .copyable {
     display: inline-flex;
     align-items: center;
     gap: 4px;
 }
 
-.person-fnr.copyable {
+/* Small, so a line with a value to copy is no taller than the others. */
+.copyable .ds-button {
+    --dsc-button-size: var(--ds-size-7);
+}
+
+/* Cards side by side, e.g. the verge and the ward, or the role groups. */
+.card-pair,
+.role-groups,
+.subjects {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 16px;
+}
+
+.card-pair .who,
+.org-card .unit-type,
+.holder,
+.subject-title,
+.role-group-head .name {
+    font-weight: 500;
+}
+
+.card-pair .ds-link,
+.org-card .ds-link {
+    display: inline-block;
+    margin-top: 8px;
+}
+
+/* The roles in an organization. */
+.org-card {
+    margin-bottom: 16px;
+}
+
+.role-group {
+    padding: 0;
+    overflow: hidden;
+}
+
+.role-group-head,
+.role-top {
     display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
 }
 
-.copy-button {
-    all: unset;
-    display: inline-grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
+.role-group-head {
+    padding: 12px 16px;
+    border-bottom: var(--border);
+}
+
+.role-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.role-list > li {
+    padding: 12px 16px;
+}
+
+.role-list > li + li,
+.leader {
+    border-top: var(--border);
+}
+
+.leader {
+    margin-top: 8px;
+    padding-top: 8px;
+}
+
+.star {
+    margin-right: 4px;
+    color: var(--ds-color-warning-base-default);
+}
+
+.error-text {
+    color: var(--ds-color-danger-text-default);
+}
+
+/* Labels and values side by side. */
+.fields {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: center;
+    gap: 2px 16px;
+    margin: 8px 0 0;
+    font-size: var(--ds-font-size-2);
+}
+
+.fields dt {
     color: var(--ds-color-neutral-text-subtle);
-    font-size: 15px;
-    cursor: pointer;
 }
 
-.copy-button:hover {
+.fields dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.tags,
+.special-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+/* Spesial-caser: a page of cards, one per case. */
+.special-page {
+    padding-block: 24px;
+}
+
+.special-intro,
+.special-warning {
+    max-width: 52rem;
+    margin-bottom: 24px;
+}
+
+.special-cases {
+    display: grid;
+    gap: 20px;
+}
+
+.special-head {
+    display: flex;
+    gap: 14px;
+}
+
+.special-icon {
     color: var(--ds-color-accent-text-default);
-    background: var(--ds-color-accent-surface-tinted);
+    font-size: 24px;
 }
 
-.copy-button:focus-visible {
-    outline: 2px solid var(--ds-color-focus-outer, var(--ink));
-    outline-offset: 1px;
+.special-use,
+.subjects,
+.special-empty,
+.special-sources {
+    margin-top: 14px;
 }
 
-.copy-button.copied {
-    color: var(--ds-color-success-text-default);
+.subject {
+    padding: 14px 16px;
+    border: var(--border);
+    border-radius: 6px;
+    background: var(--ds-color-neutral-background-tinted);
 }
 
-/* Smaller in the cards, so a line with one is no taller than the others. */
-.ds-card .copy-button {
-    width: 20px;
-    height: 20px;
-    font-size: 13px;
-}
-
-/* The vergefullmakter have long names, so the list shows many lines. */
-.verge-list {
-    font-size: var(--t-small);
+.special-empty {
+    color: var(--ds-color-neutral-text-subtle);
 }

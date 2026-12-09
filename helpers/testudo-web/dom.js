@@ -23,6 +23,23 @@ export function element(tag, className, text) {
 }
 
 /**
+ * Makes a small button with only an icon, as Designsystemet draws it.
+ *
+ * @param {string} name The icon, from icons.js.
+ * @param {string} label What the button does, for screen readers.
+ * @returns {HTMLButtonElement} The button.
+ */
+export function iconButton(name, label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ds-button";
+    Object.assign(button.dataset, { variant: "tertiary", size: "sm", icon: "" });
+    button.setAttribute("aria-label", label);
+    button.append(icon(name));
+    return button;
+}
+
+/**
  * Makes a value with a button that copies it, e.g. a fødselsnummer. The
  * button shows a check for a moment when it has copied, and does not open
  * the row it is in.
@@ -34,22 +51,19 @@ export function element(tag, className, text) {
  */
 export function copyable(value, label, className = "") {
     const box = element("span", `copyable ${className}`.trim());
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "copy-button", title: "Kopier" });
-    button.setAttribute("aria-label", `Kopier ${label}`);
-    button.append(icon("copy"));
+    const button = iconButton("copy", `Kopier ${label}`);
+    button.title = "Kopier";
     button.addEventListener("click", async (event) => {
         event.stopPropagation();
         try {
             await navigator.clipboard.writeText(value);
             button.replaceChildren(icon("check"));
-            button.classList.add("copied");
             button.title = "Kopiert";
         } catch {
             button.title = "Kunne ikke kopiere";
         }
         setTimeout(() => {
             button.replaceChildren(icon("copy"));
-            button.classList.remove("copied");
             button.title = "Kopier";
         }, 1500);
     });

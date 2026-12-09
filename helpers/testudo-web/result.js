@@ -5,7 +5,7 @@
 
 import { tableColumns } from "./columns.js";
 import { parseCSV } from "./csv.js";
-import { copyable } from "./dom.js";
+import { copyable, iconButton } from "./dom.js";
 import { icon } from "./icons.js";
 import { guardianshipLinks } from "./links.js";
 import { renderRoles } from "./roles.js";
@@ -224,12 +224,10 @@ function showTable(search, rows) {
  * @returns {HTMLButtonElement} The button.
  */
 function rowToggle(tr, width, label, fill) {
-    const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "row-toggle" });
     // A chevron that turns down when the row is open.
-    button.append(icon("chevron-right"));
+    const button = iconButton("chevron-right", label);
+    button.classList.add("row-toggle");
     button.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-label", label);
     let detailsRow = null;
 
     button.addEventListener("click", (event) => {

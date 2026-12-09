@@ -100,7 +100,7 @@ independent of testudo, and can be served by any static web server.
 | File | Contents |
 | --- | --- |
 | `index.html` | The page. |
-| `style.css` | What Designsystemet does not do: the type scale, the top bar with the turtle, and testudo's own colours. |
+| `style.css` | What Designsystemet does not do: the layout, the top bar, and the parts of the table and cards it has no component for. |
 | `app.js` | Starts the page, and runs a search with the other modules. |
 | `api.js` | Talks to testudo serve: reads its address from `config.json`, and calls `GET /options` and the find endpoints. |
 | `form.js` | The form: fills it with the choices, shows the fields that apply, and turns it into query parameters. |
