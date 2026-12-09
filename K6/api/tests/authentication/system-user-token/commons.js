@@ -5,7 +5,7 @@ import { SystemUserRequestClient as BffSystemUserRequestClient } from "../../../
 import { EnterpriseTokenBuilder, EnterpriseTokenGenerator, MaskinportenAccessTokenGenerator, MaskinportenTokenBuilder, PersonalTokenBuilder, PersonalTokenGenerator, uuidv4 } from "../../../../common-imports.js";
 import { fetchTestData, getItemFromList, lazy, requireEnv } from "../../../../helpers.js";
 import { AltinnScopes, CreateScopeString } from "../../../../scopes.js";
-import { AuthenticationClient, CreateRequestSystemUserBuilder, RequestSystemUserBuildingBlocks, RequestSystemUserClient, SystemUserBuildingBlocks, SystemUserClient, SystemUserRequestDomainChecks } from "../../../authentication-imports.js";
+import { AuthenticationBuildingBlocks, AuthenticationClient, CreateRequestSystemUserBuilder, RequestSystemUserBuildingBlocks, RequestSystemUserClient, SystemUserBuildingBlocks, SystemUserClient, SystemUserRequestDomainChecks } from "../../../authentication-imports.js";
 import { DeleteSystemUser } from "../../../building-blocks/access-management-bff/system-user/index.js";
 import { ApproveSystemUserRequest, GetSystemUserRequest } from "../../../building-blocks/access-management-bff/system-user-request/index.js";
 import { deleteRequest } from "../commons.js";
@@ -323,6 +323,39 @@ export async function fetchSystemUserToken(arranged, scopes = [SCOPE]) {
     );
 
     return await maskinportenTokenGenerator.ensureToken();
+}
+
+/**
+ * Asks Maskinporten for a system user token and exchanges it for an Altinn token,
+ * which is what the Altinn apps accept.
+ *
+ * @param {ArrangedSystemUser} arranged - What setup returned for this iteration.
+ * @param {string[]} scopes - The scopes the grant asks for.
+ * @returns {Promise<string>} An Altinn token that acts as the system user.
+ */
+export async function fetchExchangedSystemUserToken(arranged, scopes) {
+    const systemUserToken = await fetchSystemUserToken(arranged, scopes);
+    const { clients } = getClients();
+
+    const altinnToken = AuthenticationBuildingBlocks.ExchangeToken(clients.authenticationClient, "maskinporten", { token: systemUserToken });
+
+    if (!altinnToken) {
+        fail("cannot call the app: the system user token could not be exchanged for an Altinn token");
+    }
+
+    return altinnToken;
+}
+
+/**
+ * The apps host of a service owner, e.g. https://ttd.apps.tt02.altinn.no.
+ *
+ * @param {string} org - The service owner, e.g. ttd.
+ * @returns {string} The apps host.
+ */
+export function appsBaseUrl(org) {
+    requireEnv(["APPS_DOMAIN"]);
+
+    return `https://${org}.${__ENV.APPS_DOMAIN}`;
 }
 
 /**
