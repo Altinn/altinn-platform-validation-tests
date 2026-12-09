@@ -54,17 +54,21 @@
                             <label for="person-kind" class="form-label">Hvilke personer?</label>
                             <select id="person-kind" name="person-kind" class="form-select">
                                 <option value="">Alle personer</option>
+                                <option value="is">Personer som er verge</option>
+                                <option value="has">Personer som har verge</option>
                                 <option value="dead">Døde personer</option>
                             </select>
                         </div>
                         <!-- Sent as dead=true when Døde personer is chosen. -->
                         <input type="hidden" name="dead" value="true" disabled>
-                        <div class="mb-3">
-                            <label for="verge" class="form-label">Vergerolle <span class="text-body-secondary">(valgfritt)</span></label>
-                            <select id="verge" name="verge" class="form-select" multiple size="5"></select>
-                            <div class="form-text">Finner verger med rollene for en vergehaver i stedet, med vergehaveren i ward-kolonnene.
-                                Flere gir en verge med alle for samme vergehaver. KQL brukes ikke da.</div>
-                        </div>
+                        <fieldset data-verge disabled hidden>
+                            <div class="mb-3">
+                                <label for="verge" class="form-label">Vergefullmakt</label>
+                                <select id="verge" name="verge" class="form-select small" multiple size="12"></select>
+                                <div class="form-text">Hva vergen kan gjøre på vegne av vergehaveren. Flere gir en verge med alle
+                                    for samme vergehaver. Hvert treff er et par: vergen og vergehaveren.</div>
+                            </div>
+                        </fieldset>
                     </fieldset>
 
                     <fieldset id="organizations" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>

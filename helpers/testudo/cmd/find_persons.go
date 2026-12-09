@@ -74,6 +74,20 @@ func wardPartyOf(p parties.Person) *register.Party {
 	return &p.Ward.Party
 }
 
+// vergeRoleList lists the verge roles for the help, one per line, with the
+// names of their access packages lined up after them.
+func vergeRoleList() string {
+	width := 0
+	for _, r := range parties.VergeRoles {
+		width = max(width, len(r.Name))
+	}
+	var b strings.Builder
+	for _, r := range parties.VergeRoles {
+		fmt.Fprintf(&b, "  %-*s  %s\n", width, r.Name, r.Package)
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
 func newPersonsCmd() *cobra.Command {
 	opts := &personsOptions{}
 
@@ -88,7 +102,11 @@ Folkeregisteret and Register, of any age. --kql is your own Tenor query instead.
 another person, the ward, with the roles from Sivilrettsforvaltningen that
 Access Management imports, e.g. nav-pensjon. With several comma-separated
 roles, the verge has them all for the same ward. Each verge comes once, with
-one ward, and both exist in Register. The ward columns describe the ward.`,
+one ward, and both exist in Register. The ward columns describe the ward.
+
+The roles for --verge, with what Altinn calls them:
+
+` + vergeRoleList(),
 		Example: `  testudo find persons --count 5
   testudo find persons --dead --count 5 --format csv --columns personIdentifier,userId,dateOfDeath
   testudo find persons --verge nav-pensjon --count 5 --format csv --columns personIdentifier,userId,wardPersonIdentifier,wardPartyUuid
@@ -131,7 +149,7 @@ one ward, and both exist in Register. The ward columns describe the ward.`,
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.verge, "verge", nil,
-		"Fetch verges with these comma-separated roles for a ward: "+parties.VergeRoleNames(),
+		"Fetch verges with these comma-separated roles for a ward, from the list above",
 	)
 	cmd.Flags().BoolVar(
 		&opts.name, "name", false,

@@ -22,7 +22,7 @@ func TestVergeRoles(t *testing.T) {
 	names, pairs := map[string]bool{}, map[VergeRole]bool{}
 	for _, r := range VergeRoles {
 		pair := VergeRole{Virksomhet: r.Virksomhet, Oppgave: r.Oppgave}
-		if names[r.Name] || pairs[pair] || r.Virksomhet == "" || r.Oppgave == "" {
+		if names[r.Name] || pairs[pair] || r.Virksomhet == "" || r.Oppgave == "" || r.Package == "" {
 			t.Errorf("%+v", r)
 		}
 		names[r.Name], pairs[pair] = true, true

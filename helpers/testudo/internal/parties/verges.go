@@ -29,6 +29,12 @@ type VergeRole struct {
 	// Virksomhet and Oppgave are vergeTjenestevirksomhet and
 	// vergeTjenesteoppgave in freg, e.g. nav and pensjon.
 	Virksomhet, Oppgave string
+	// Package is what Altinn calls the role: the name of its access package
+	// (urn:altinn:accesspackage:vergemal-…) in Access Management, from
+	// PackageConstants.cs in altinn-auth, e.g. Nav - Pensjon. The four marked
+	// "no package" have none there, so theirs are written from Virksomhet and
+	// Oppgave.
+	Package string
 }
 
 // VergeRoles are the 45 roles from Sivilrettsforvaltningen in Access
@@ -37,51 +43,61 @@ type VergeRole struct {
 // avtalerOgRettigheter, and statensInnkrevingssentral and gjeldsordning; they
 // are left out.
 var VergeRoles = []VergeRole{
-	{Name: "bank-representasjon-dagligbank", Virksomhet: "bank", Oppgave: "representasjonDagligbank"},
-	{Name: "bank-ta-opp-lan-kreditter", Virksomhet: "bank", Oppgave: "taOppLaanKreditter"},
-	{Name: "forsikringsselskap-forvalte-forsikringsavtaler", Virksomhet: "forsikringsselskap", Oppgave: "forvalteForsikringsavtaler"},
-	{Name: "helfo-fastlege", Virksomhet: "helfo", Oppgave: "fastlege"},
-	{Name: "helfo-refusjon-privatpersoner", Virksomhet: "helfo", Oppgave: "refusjonForPrivatpersoner"},
-	{Name: "husbanken-bostotte", Virksomhet: "husbanken", Oppgave: "bostoette"},
-	{Name: "husbanken-startlan", Virksomhet: "husbanken", Oppgave: "startlaan"},
-	{Name: "inkassoselskap-inkassoavtaler", Virksomhet: "inkassoselskap", Oppgave: "forhandleOgInngaaInkassoavtaler"},
-	{Name: "kartverket-arv-privat-skifte-uskifte", Virksomhet: "kartverket", Oppgave: "arvPrivatSkifteOgUskifte"},
-	{Name: "kartverket-avtaler-rettigheter", Virksomhet: "kartverket", Oppgave: "avtalerOgRettigheter"},
-	{Name: "kartverket-endring-eiendom", Virksomhet: "kartverket", Oppgave: "endringAvEiendom"},
-	{Name: "kartverket-kjop-eiendom", Virksomhet: "kartverket", Oppgave: "kjoepAvEiendom"},
-	{Name: "kartverket-laneopptak", Virksomhet: "kartverket", Oppgave: "laaneopptak"},
-	{Name: "kartverket-salg-fast-eiendom-borettslagsandel", Virksomhet: "kartverket", Oppgave: "salgAvFastEiendomBorettslagsandel"},
-	{Name: "kartverket-sletting", Virksomhet: "kartverket", Oppgave: "sletting"},
-	{Name: "kommune-bygg-eiendom", Virksomhet: "kommune", Oppgave: "byggOgEiendom"},
-	{Name: "kommune-helse-omsorg", Virksomhet: "kommune", Oppgave: "helseOgOmsorg"},
-	{Name: "kommune-skatt-avgift", Virksomhet: "kommune", Oppgave: "skattOgAvgift"},
-	{Name: "kommune-skole-utdanning", Virksomhet: "kommune", Oppgave: "skoleOgUtdanning"},
-	{Name: "kommune-sosiale-tjenester", Virksomhet: "kommune", Oppgave: "sosialeTjenester"},
-	{Name: "kredittvurderingsselskap-kredittsperre", Virksomhet: "kredittvurderingsselskap", Oppgave: "kredittsperre"},
-	{Name: "namsmannen-gjeldsordning", Virksomhet: "namsmannen", Oppgave: "gjeldsordning"},
-	{Name: "namsmannen-tvangsfullbyrdelse", Virksomhet: "namsmannen", Oppgave: "tvangsfullbyrdelse"},
-	{Name: "namsmannen-tvangsfullbyrdelse-forliksradet", Virksomhet: "namsmannen", Oppgave: "tvangsfullbyrdelseOgForliksraadet"},
-	{Name: "nav-arbeid", Virksomhet: "nav", Oppgave: "arbeid"},
-	{Name: "nav-familie", Virksomhet: "nav", Oppgave: "familie"},
-	{Name: "nav-hjelpemidler", Virksomhet: "nav", Oppgave: "hjelpemidler"},
-	{Name: "nav-pensjon", Virksomhet: "nav", Oppgave: "pensjon"},
-	{Name: "nav-sosiale-tjenester", Virksomhet: "nav", Oppgave: "sosialeTjenester"},
-	{Name: "ovrige-avslutning-husleiekontrakter", Virksomhet: "oevrige", Oppgave: "avslutningAvHusleiekontrakter"},
-	{Name: "ovrige-disponere-inntekter-dekke-utgifter", Virksomhet: "oevrige", Oppgave: "disponereInntekterTilAaDekkeUtgifter"},
-	{Name: "ovrige-inngaelse-husleiekontrakter", Virksomhet: "oevrige", Oppgave: "inngaaelseAvHusleiekontrakter"},
-	{Name: "ovrige-kjop-leie-varer-tjenester", Virksomhet: "oevrige", Oppgave: "kjoepLeieAvVarerOgTjenester"},
-	{Name: "ovrige-salg-losore-storre-verdi", Virksomhet: "oevrige", Oppgave: "salgAvLoesoereAvStoerreVerdi"},
-	{Name: "pasientreiser-refusjon-pasientreiser", Virksomhet: "pasientreiser", Oppgave: "refusjonAvPasientreiser"},
-	{Name: "skatteetaten-endre-postadresse", Virksomhet: "skatteetaten", Oppgave: "endrePostadresse"},
-	{Name: "skatteetaten-innkreving", Virksomhet: "skatteetaten", Oppgave: "innkreving"},
-	{Name: "skatteetaten-innkreving-tvangsfullbyrdelse", Virksomhet: "skatteetaten", Oppgave: "innkrevingOgTvangsfullbyrdelse"},
-	{Name: "skatteetaten-melde-flytting", Virksomhet: "skatteetaten", Oppgave: "meldeFlytting"},
-	{Name: "skatteetaten-skatt", Virksomhet: "skatteetaten", Oppgave: "skatt"},
-	{Name: "statens-innkrevingssentral-gjeldsordning-betalingsavtaler", Virksomhet: "statensInnkrevingssentral", Oppgave: "gjeldsordningOgBetalingsavtaler"},
-	{Name: "statsforvalter-soke-om-samtykke-disposisjon", Virksomhet: "statsforvalter", Oppgave: "soekeOmSamtykkeTilDisposisjon"},
-	{Name: "tingretten-begjaere-skifte-uskiftebo", Virksomhet: "tingretten", Oppgave: "begjaereSkifteAvUskiftebo"},
-	{Name: "tingretten-begjaere-uskifte", Virksomhet: "tingretten", Oppgave: "begjaereUskifte"},
-	{Name: "tingretten-privat-skifte-dodsbo", Virksomhet: "tingretten", Oppgave: "privatSkifteAvDoedsbo"},
+	{Name: "bank-representasjon-dagligbank", Virksomhet: "bank", Oppgave: "representasjonDagligbank", Package: "Bank - Representasjon dagligbank"},
+	{Name: "bank-ta-opp-lan-kreditter", Virksomhet: "bank", Oppgave: "taOppLaanKreditter", Package: "Bank - Ta opp lån/kreditter"},
+	{Name: "forsikringsselskap-forvalte-forsikringsavtaler", Virksomhet: "forsikringsselskap", Oppgave: "forvalteForsikringsavtaler", Package: "Forsikringsselskap - Forvalte forsikringsavtaler"},
+	{Name: "helfo-fastlege", Virksomhet: "helfo", Oppgave: "fastlege", Package: "Helfo - Fastlege"},
+	{Name: "helfo-refusjon-privatpersoner", Virksomhet: "helfo", Oppgave: "refusjonForPrivatpersoner", Package: "Helfo - Refusjon for privatpersoner"},
+	{Name: "husbanken-bostotte", Virksomhet: "husbanken", Oppgave: "bostoette", Package: "Husbanken - Bostøtte"},
+	{Name: "husbanken-startlan", Virksomhet: "husbanken", Oppgave: "startlaan", Package: "Husbanken - Startlån"},
+	{Name: "inkassoselskap-inkassoavtaler", Virksomhet: "inkassoselskap", Oppgave: "forhandleOgInngaaInkassoavtaler", Package: "Inkassoselskap - Forhandle og inngå inkassoavtaler"},
+	{Name: "kartverket-arv-privat-skifte-uskifte", Virksomhet: "kartverket", Oppgave: "arvPrivatSkifteOgUskifte", Package: "Kartverket - Arv - privat skifte og uskifte"},
+	{Name: "kartverket-avtaler-rettigheter", Virksomhet: "kartverket", Oppgave: "avtalerOgRettigheter", Package: "Kartverket - Avtaler og rettigheter"},
+	{Name: "kartverket-endring-eiendom", Virksomhet: "kartverket", Oppgave: "endringAvEiendom", Package: "Kartverket - Endring av eiendom"},
+	{Name: "kartverket-kjop-eiendom", Virksomhet: "kartverket", Oppgave: "kjoepAvEiendom", Package: "Kartverket - Kjøp av eiendom"},
+	{Name: "kartverket-laneopptak", Virksomhet: "kartverket", Oppgave: "laaneopptak", Package: "Kartverket - Låneopptak"},
+	{Name: "kartverket-salg-fast-eiendom-borettslagsandel", Virksomhet: "kartverket", Oppgave: "salgAvFastEiendomBorettslagsandel", Package: "Kartverket - Salg av fast eiendom/borettslagsandel"},
+	{Name: "kartverket-sletting", Virksomhet: "kartverket", Oppgave: "sletting", Package: "Kartverket - Sletting"},
+	{Name: "kommune-bygg-eiendom", Virksomhet: "kommune", Oppgave: "byggOgEiendom", Package: "Kommune - Bygg og eiendom"},
+	{Name: "kommune-helse-omsorg", Virksomhet: "kommune", Oppgave: "helseOgOmsorg", Package: "Kommune - Helse og omsorg"},
+	{Name: "kommune-skatt-avgift", Virksomhet: "kommune", Oppgave: "skattOgAvgift", Package: "Kommune - Skatt og avgift"},
+	{Name: "kommune-skole-utdanning", Virksomhet: "kommune", Oppgave: "skoleOgUtdanning", Package: "Kommune - Skole og utdanning"},
+	{Name: "kommune-sosiale-tjenester", Virksomhet: "kommune", Oppgave: "sosialeTjenester", Package: "Kommune - Sosiale tjenester"},
+	{Name: "kredittvurderingsselskap-kredittsperre", Virksomhet: "kredittvurderingsselskap", Oppgave: "kredittsperre", Package: "Kredittvurderingsselskap - Kredittsperre"},
+	{Name: "namsmannen-gjeldsordning", Virksomhet: "namsmannen", Oppgave: "gjeldsordning", Package: "Namsmannen - Gjeldsordning"},
+	{Name: "namsmannen-tvangsfullbyrdelse", Virksomhet: "namsmannen", Oppgave: "tvangsfullbyrdelse", Package: "Namsmannen - Tvangsfullbyrdelse"}, // no package
+	{Name: "namsmannen-tvangsfullbyrdelse-forliksradet", Virksomhet: "namsmannen", Oppgave: "tvangsfullbyrdelseOgForliksraadet", Package: "Namsmannen - Tvangsfullbyrdelse, herunder behandling i forliksrådet"},
+	{Name: "nav-arbeid", Virksomhet: "nav", Oppgave: "arbeid", Package: "Nav - Arbeid"},
+	{Name: "nav-familie", Virksomhet: "nav", Oppgave: "familie", Package: "Nav - Familie"},
+	{Name: "nav-hjelpemidler", Virksomhet: "nav", Oppgave: "hjelpemidler", Package: "Nav - Hjelpemidler"},
+	{Name: "nav-pensjon", Virksomhet: "nav", Oppgave: "pensjon", Package: "Nav - Pensjon"},
+	{Name: "nav-sosiale-tjenester", Virksomhet: "nav", Oppgave: "sosialeTjenester", Package: "Nav - Sosiale tjenester"},
+	{Name: "ovrige-avslutning-husleiekontrakter", Virksomhet: "oevrige", Oppgave: "avslutningAvHusleiekontrakter", Package: "Øvrige - Avslutning av husleiekontrakter"},
+	{Name: "ovrige-disponere-inntekter-dekke-utgifter", Virksomhet: "oevrige", Oppgave: "disponereInntekterTilAaDekkeUtgifter", Package: "Øvrige - Disponere inntekter til å dekke utgifter"}, // no package
+	{Name: "ovrige-inngaelse-husleiekontrakter", Virksomhet: "oevrige", Oppgave: "inngaaelseAvHusleiekontrakter", Package: "Øvrige - Inngåelse av husleiekontrakter"},
+	{Name: "ovrige-kjop-leie-varer-tjenester", Virksomhet: "oevrige", Oppgave: "kjoepLeieAvVarerOgTjenester", Package: "Øvrige - Kjøp/leie av varer og tjenester"},
+	{Name: "ovrige-salg-losore-storre-verdi", Virksomhet: "oevrige", Oppgave: "salgAvLoesoereAvStoerreVerdi", Package: "Øvrige - Salg av løsøre av større verdi"},
+	{Name: "pasientreiser-refusjon-pasientreiser", Virksomhet: "pasientreiser", Oppgave: "refusjonAvPasientreiser", Package: "Pasientreiser - Refusjon av pasientreiser"},
+	{Name: "skatteetaten-endre-postadresse", Virksomhet: "skatteetaten", Oppgave: "endrePostadresse", Package: "Skatteetaten - Endre postadresse"},
+	{Name: "skatteetaten-innkreving", Virksomhet: "skatteetaten", Oppgave: "innkreving", Package: "Skatteetaten - Innkreving"}, // no package
+	{Name: "skatteetaten-innkreving-tvangsfullbyrdelse", Virksomhet: "skatteetaten", Oppgave: "innkrevingOgTvangsfullbyrdelse", Package: "Skatteetaten - Innkreving og tvangsfullbyrdelse"},
+	{Name: "skatteetaten-melde-flytting", Virksomhet: "skatteetaten", Oppgave: "meldeFlytting", Package: "Skatteetaten - Melde flytting"},
+	{Name: "skatteetaten-skatt", Virksomhet: "skatteetaten", Oppgave: "skatt", Package: "Skatteetaten - Skatt"},
+	{Name: "statens-innkrevingssentral-gjeldsordning-betalingsavtaler", Virksomhet: "statensInnkrevingssentral", Oppgave: "gjeldsordningOgBetalingsavtaler", Package: "Statens innkrevingssentral - Gjeldsordning og betalingsavtaler"}, // no package
+	{Name: "statsforvalter-soke-om-samtykke-disposisjon", Virksomhet: "statsforvalter", Oppgave: "soekeOmSamtykkeTilDisposisjon", Package: "Statsforvalter - Søke om samtykke til disposisjon"},
+	{Name: "tingretten-begjaere-skifte-uskiftebo", Virksomhet: "tingretten", Oppgave: "begjaereSkifteAvUskiftebo", Package: "Tingretten - Begjære skifte av uskiftebo"},
+	{Name: "tingretten-begjaere-uskifte", Virksomhet: "tingretten", Oppgave: "begjaereUskifte", Package: "Tingretten - Begjære uskifte"},
+	{Name: "tingretten-privat-skifte-dodsbo", Virksomhet: "tingretten", Oppgave: "privatSkifteAvDoedsbo", Package: "Tingretten - Privat skifte av dødsbo"},
+}
+
+// VergeRolePackages gives the name of each role's access package, by the
+// role's name.
+func VergeRolePackages() map[string]string {
+	packages := make(map[string]string, len(VergeRoles))
+	for _, r := range VergeRoles {
+		packages[r.Name] = r.Package
+	}
+	return packages
 }
 
 // VergeRoleNames are the names in VergeRoles, for help texts and error

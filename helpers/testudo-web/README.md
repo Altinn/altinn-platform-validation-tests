@@ -10,7 +10,8 @@ bookmarked.
 The page is in Norwegian, with the words Altinn 3 uses for users, from
 [Ordliste Altinn autorisasjon](https://docs.altinn.studio/nb/authorization/getting-started/terms/):
 an organization is a virksomhet, a role is a role in Enhetsregisteret
-(ER-rolle), not one of the Altinn roles that access packages replace, and the page
+(ER-rolle), not one of the Altinn roles that access packages replace, what a
+verge may do is a vergefullmakt, shown by its access package, and the page
 says handle på vegne av rather than the Altinn 2 word avgiver. Only the text on the page is translated. The
 addresses, query parameters, column names, the `testudo find` command, and
 Copy and Download are as testudo has them, so they work with the CLI and the
@@ -34,12 +35,23 @@ outside such a search can only be checked under Teknisk during it, since
 testudo leaves out rows with an empty column.
 
 Under Personer, Hvilke personer? is a list with Alle personer, the default,
-and Døde personer, so it stays one line as kinds of persons are added. Døde
-personer is `--dead`, with the date of death; Access Management does not let
-anyone give a fullmakt to a dead person, and removes the fullmakter of a
-person who dies. A verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does, and the ward columns are checked
-for it. Under Virksomheter, no unit type
+Personer som er verge, Personer som har verge and Døde personer, so it stays
+one line as kinds of persons are added. Døde personer is `--dead`, with the
+date of death; Access Management does not let anyone give a fullmakt to a dead
+person, and removes the fullmakter of a person who dies. Personer som er verge
+and Personer som har verge
+find pairs of a verge and a ward (vergehaver) with
+[--verge](../testudo/README.md#verges), which needs a verge role, so
+`skatteetaten-skatt` is chosen if no role is. The table shows the pair as two
+columns, Verge and Har verge, each with the name and the fødselsnummer under it. A
+click on a row opens links to the vergemål in Access Management, in the
+environment it was found in: for the verge, Gå til vergemål i Altinn, the
+fullmakter received from the ward (`received-from/<ward party UUID>`), and
+for the ward, Gå til vergemål-fullmaktsoversikt (`poa-overview`), each with
+the fødselsnummer to log in with. The am.ui addresses are those in
+`K6/example_env`. The ward columns, with the ward's party UUID for the link,
+are checked for this, and can only be checked with Er verge or Har verge,
+since they are empty without them. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
@@ -79,6 +91,7 @@ independent of testudo, and can be served by any static web server.
 | `command.js` | The `testudo find` command that does the same as the form. |
 | `result.js` | The result: the status line, the table or JSON, the roles in an organization when its row is opened, errors, Copy and Download. |
 | `roles.js` | The roles in an organization as cards, from `GET /find/roles` in JSON. |
+| `links.js` | Links to Altinn, such as the vergemål in Access Management, for each environment. |
 | `dom.js` | Makes elements, and values with a button that copies them. |
 | `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
 | `csv.js` | Parses the CSV from testudo serve. |

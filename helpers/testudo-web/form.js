@@ -18,18 +18,23 @@ const personRoleSelect = document.getElementById("person-role");
 const organizationRoleSelect = document.getElementById("organization-role");
 const vergeSelect = document.getElementById("verge");
 
+// The verge role chosen when Er verge or Har verge is picked and no role is:
+// testudo finds verges by their roles, and this one many verges have.
+const defaultVergeRole = "skatteetaten-skatt";
+
 // Columns that only have values for some searches. testudo leaves out rows
 // with an empty column, so each can only be checked when its search is
 // chosen, and the ones in auto are checked then, and unchecked otherwise.
-// They are for verges (the ward), dead persons, organizations that hold a
+// They are for verges (the ward, so the table shows both persons in each
+// pair, and links to the vergemål), dead persons, organizations that hold a
 // role in another enhet (where it is registered), and underenheter (their
 // hovedenhet).
 const conditionalColumns = [
     {
         mode: "persons",
         has: (/** @type {string} */ name) => isVergeColumn(name),
-        when: () => vergeSelect.selectedOptions.length > 0,
-        auto: ["wardPersonIdentifier", "wardDisplayName"],
+        when: () => Boolean(vergeRelationChosen()),
+        auto: ["wardPersonIdentifier", "wardDisplayName", "wardPartyUuid"],
     },
     {
         mode: "persons",
@@ -81,13 +86,16 @@ export function setUpForm(options, onSubmit) {
     fillSelect("unit-type", unitTypes, [], unitTypeNames);
     fillSelect("person-role", personRoles, []);
     fillSelect("organization-role", options.organizations.organizationRoles, []);
-    fillSelect("verge", options.persons.vergeRoles, []);
+    // Shown by the names of their access packages, e.g. Skatteetaten - Skatt,
+    // with testudo's name on hover, since the names are long.
+    fillSelect("verge", options.persons.vergeRoles, [], options.persons.vergeRoleNames, false);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
-    checkConditionalColumns();
+    choosePersonKind();
 
     // Before the form's own change event, which updates the command.
-    for (const input of [form.elements["person-kind"], vergeSelect, ...form.elements.by, form.elements.subunits]) {
+    form.elements["person-kind"].addEventListener("change", choosePersonKind);
+    for (const input of [...form.elements.by, form.elements.subunits]) {
         input.addEventListener("change", checkConditionalColumns);
     }
     form.addEventListener("input", update);
@@ -121,11 +129,12 @@ export function setUpForm(options, onSubmit) {
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams, summary: string[]}} persons or organizations, the path of the endpoint, its query parameters, and what is searched for in words.
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams, vergeRelation: string, summary: string[]}} persons or organizations, the path of the endpoint, its query parameters, for persons whether they are verges (is) or have one (has), and what is searched for in words.
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
-    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters(), summary: describeSearch() };
+    const vergeRelation = mode === "persons" ? vergeRelationChosen() : "";
+    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters(), vergeRelation, summary: describeSearch() };
 }
 
 /**
@@ -142,8 +151,8 @@ function describeSearch() {
     if (mode === "persons") {
         const kind = form.elements["person-kind"];
         parts.push(kind.selectedOptions[0].text);
-        if (vergeSelect.selectedOptions.length > 0) {
-            parts.push(`Vergerolle: ${chosen(vergeSelect)}`);
+        if (vergeRelationChosen()) {
+            parts.push(`Vergefullmakt: ${[...vergeSelect.selectedOptions].map((option) => option.text).join(", ")}`);
         } else if (!form.elements.kql.disabled && form.elements.kql.value) {
             parts.push(`KQL: ${form.elements.kql.value}`);
         }
@@ -176,10 +185,34 @@ function describeSearch() {
 /**
  * Gives which persons are asked for, from Hvilke personer?.
  *
- * @returns {string} dead, or empty for any person.
+ * @returns {string} is for verges, has for persons with one, dead, or empty for any person.
  */
 function personKindChosen() {
     return form.elements["person-kind"].value;
+}
+
+/**
+ * Gives whether persons who are verges (is) or have one (has) are asked for.
+ *
+ * @returns {string} is, has, or empty.
+ */
+function vergeRelationChosen() {
+    const kind = personKindChosen();
+    return kind === "is" || kind === "has" ? kind : "";
+}
+
+/**
+ * Sets up the form for the persons chosen in Hvilke personer?. Verges and
+ * persons with one are the same pairs of a verge and a ward with --verge, so
+ * a role is chosen if none is.
+ */
+function choosePersonKind() {
+    if (vergeRelationChosen() && vergeSelect.selectedOptions.length === 0) {
+        for (const option of vergeSelect.options) {
+            option.selected = option.value === defaultVergeRole;
+        }
+    }
+    checkConditionalColumns();
 }
 
 /**
@@ -278,20 +311,22 @@ export function setBusy(busy) {
 
 /**
  * Adds an option to the select for each value. A value with a name is shown
- * as "name (value)", with the whole text on hover, since a long name is cut
- * off in the list.
+ * as "name (value)", or as the name alone, with the whole text on hover,
+ * since a long name is cut off in the list.
  *
  * @param {string} id The id of the select.
  * @param {string[]} values The values.
  * @param {string[]} selected The values that start selected.
  * @param {{[value: string]: string}} [names] The name of each value.
+ * @param {boolean} [withValue] Whether to show the value after the name.
  */
-function fillSelect(id, values, selected, names = {}) {
+function fillSelect(id, values, selected, names = {}, withValue = true) {
     const select = document.getElementById(id);
     for (const value of values) {
-        const text = names[value] ? `${names[value]} (${value})` : value;
+        const full = names[value] ? `${names[value]} (${value})` : value;
+        const text = names[value] && !withValue ? names[value] : full;
         const option = new Option(text, value, false, selected.includes(value));
-        option.title = text;
+        option.title = full;
         select.add(option);
     }
 }
@@ -338,10 +373,14 @@ function update() {
     listPersonRoles(by);
     // --exact-person-roles needs --person-role.
     form.elements["exact-person-roles"].disabled = personRoleSelect.selectedOptions.length === 0;
-    // --verge and --dead cannot be used with --kql.
+    // The verge roles are for verges and persons with one. --verge and --dead
+    // cannot be used with --kql.
     const kind = personKindChosen();
+    const vergeRelation = vergeRelationChosen();
+    const vergeFieldset = form.querySelector("fieldset[data-verge]");
+    vergeFieldset.disabled = vergeFieldset.hidden = !vergeRelation;
     form.elements.dead.disabled = kind !== "dead";
-    form.elements.kql.disabled = Boolean(kind) || vergeSelect.selectedOptions.length > 0;
+    form.elements.kql.disabled = Boolean(kind);
 
     // The columns are under Teknisk, outside the fieldsets, so only those
     // for what is chosen are shown and sent.
