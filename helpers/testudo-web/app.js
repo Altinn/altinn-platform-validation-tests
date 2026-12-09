@@ -1,24 +1,38 @@
 // The testudo page: finds test persons and organizations, and the roles in
-// organizations, with testudo serve. This file starts the page and runs a
+// the organizations, with testudo serve. This file starts the page and runs a
 // search. The other files each do one part:
 //
 //   api.js      talks to testudo serve, at the address in config.json
 //   form.js     the form: its choices, the fields that apply, and the query
 //               parameters it gives
 //   command.js  the testudo command that does the same as the form
-//   result.js   the result: the table, JSON or role cards, errors, Copy and
-//               Download
+//   dom.js      makes elements, and values with a copy button
+//   result.js   the result: the table or JSON, the roles in an organization
+//               when its row is opened, errors, Copy and Download
 //   roles.js    the roles in organizations as cards
 //   csv.js      parses the CSV from testudo serve
 //
-// The navbar chooses what to find, and the address says which, e.g. #roles.
-// ?orgno=310343013&env=tt02 in the address shows the roles in those
-// organizations when the page opens, so a link can be shared.
+// The navbar chooses what to find, and the address says which, e.g.
+// #organizations. ?orgno=310343013&env=tt02 in the address finds those
+// organizations, with the roles in them, when the page opens, so a link can
+// be shared.
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
-import { parseCSV } from "./csv.js";
-import { currentEnv, currentSearch, setBusy, setRoleOrganizations, setUpForm } from "./form.js";
-import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
+import { currentSearch, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
+import { clearResult, setStale, setUpResult, showError, showResult, showSearching, showSummary } from "./result.js";
+
+// The last search, as searchKey gives it, or null before the first.
+let lastSearch = null;
+
+/**
+ * Gives what tells two searches apart: what is searched for, and how.
+ *
+ * @param {{mode: string, params: URLSearchParams}} search The search.
+ * @returns {string} The key.
+ */
+function searchKey(search) {
+    return `${search.mode}?${search.params}`;
+}
 
 init();
 
@@ -32,16 +46,32 @@ async function init() {
         await readApiUrl();
         options = await getOptions();
     } catch (err) {
-        showError(`Could not load the form: ${err.message}`, "danger");
+        showError(`Kunne ikke laste skjemaet: ${err.message}`, "danger");
         return;
     }
     setUpForm(options, find);
     setUpResult(rolesOf);
-    document.getElementById("random-organization").addEventListener("click", findRandomOrganization);
+    const env = document.getElementById("env");
+
+    // The result is marked as out of date when the form, the environment or
+    // the tab no longer says what it was searched with. The tabs change after
+    // their click handlers, so the check waits a moment.
+    const checkStale = () => setTimeout(() => {
+        if (lastSearch !== null) {
+            setStale(searchKey(currentSearch()) !== lastSearch);
+        }
+    });
+    document.getElementById("find-form").addEventListener("input", checkStale);
+    document.getElementById("find-form").addEventListener("change", checkStale);
+    env.addEventListener("change", checkStale);
+    for (const link of document.querySelectorAll("a[data-mode]")) {
+        link.addEventListener("click", checkStale);
+    }
+    window.addEventListener("popstate", checkStale);
 
     const linked = new URLSearchParams(location.search);
     if (linked.get("orgno")) {
-        setRoleOrganizations(linked.get("orgno"), linked.get("env"));
+        setOrganizationNumbers(linked.get("orgno"), linked.get("env"));
         await find();
     }
 }
@@ -51,7 +81,7 @@ async function init() {
  *
  * @param {string} organizationNumber The organization number.
  * @param {string} env The environment of the search the cards show.
- * @returns {Promise<object[]>} The organization with its role groups, from GET /find/roles.
+ * @returns {Promise<import("./roles.js").RoleOrganization[]>} The organization with its role groups, from GET /find/roles.
  */
 async function rolesOf(organizationNumber, env) {
     const params = new URLSearchParams({ env, orgno: organizationNumber, format: "json" });
@@ -64,8 +94,9 @@ async function rolesOf(organizationNumber, env) {
 }
 
 /**
- * Puts what was searched for in the address, e.g. #persons, and for roles the
- * organizations and environment too, so the link shows the same roles.
+ * Puts what was searched for in the address, e.g. #persons, and for
+ * organizations found by organization number the numbers and environment
+ * too, so the link shows the same organizations and roles.
  *
  * @param {{mode: string, params: URLSearchParams}} search What was asked for.
  */
@@ -73,7 +104,7 @@ function updateAddress(search) {
     const url = new URL(location.href);
     url.hash = search.mode;
     url.search = "";
-    if (search.mode === "roles") {
+    if (search.params.has("orgno")) {
         const query = new URLSearchParams({ orgno: search.params.get("orgno") ?? "", env: search.params.get("env") ?? "" });
         // Commas are allowed in a query, and the link is easier to read with them.
         url.search = query.toString().replaceAll("%2C", ",");
@@ -86,7 +117,9 @@ function updateAddress(search) {
  */
 async function find() {
     const search = currentSearch();
+    lastSearch = searchKey(search);
     clearResult();
+    showSummary(search.summary);
     setBusy(true);
     showSearching();
     updateAddress(search);
@@ -96,46 +129,14 @@ async function find() {
         const body = await response.text();
         const seconds = ((performance.now() - started) / 1000).toFixed(1);
         if (response.ok) {
-            showResult(search, body, seconds);
+            showResult(search, body);
         } else {
             const level = response.status === 404 ? "warning" : "danger";
-            showError(errorMessage(body), level, `${response.status} after ${seconds} s`);
+            showError(errorMessage(body), level, `${response.status} etter ${seconds} s`);
         }
     } catch (err) {
-        showError(`The request failed: ${err.message}`, "danger", "Failed");
+        showError(`Forespørselen feilet: ${err.message}`, "danger", "Feilet");
     } finally {
         setBusy(false);
     }
-}
-
-/**
- * Picks a random AS that exists in Register for the chosen environment, puts
- * it in the roles form and shows its roles.
- */
-async function findRandomOrganization() {
-    clearResult();
-    setBusy(true);
-    showSearching("Picking a random organization…");
-    let organizationNumber;
-    try {
-        const params = new URLSearchParams({ env: currentEnv(), count: "1", format: "csv", columns: "organizationIdentifier" });
-        const response = await findParties("/find/organizations", params);
-        const body = await response.text();
-        if (!response.ok) {
-            showError(errorMessage(body), "danger", `${response.status} when picking an organization`);
-            return;
-        }
-        organizationNumber = parseCSV(body)[1]?.[0];
-    } catch (err) {
-        showError(`The request failed: ${err.message}`, "danger", "Failed");
-        return;
-    } finally {
-        setBusy(false);
-    }
-    if (!organizationNumber) {
-        showError("Found no organization to pick.", "warning", "No organization");
-        return;
-    }
-    setRoleOrganizations(organizationNumber);
-    await find();
 }

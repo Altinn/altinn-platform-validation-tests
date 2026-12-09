@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -52,6 +53,16 @@ func TestDefaultEnvIsAt23(t *testing.T) {
 		if got := cmd.Flags().Lookup("env").DefValue; got != "at23" {
 			t.Errorf("%s: --env defaults to %q", cmd.Name(), got)
 		}
+	}
+}
+
+func TestPersonsHelpListsVergeRoles(t *testing.T) {
+	out, err := execute("find", "persons", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`nav-pensjon +Nav - Pensjon\n`).MatchString(out) {
+		t.Errorf("help does not list nav-pensjon with its package:\n%s", out)
 	}
 }
 

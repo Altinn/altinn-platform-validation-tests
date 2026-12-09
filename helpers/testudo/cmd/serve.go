@@ -176,6 +176,9 @@ type commandOptions struct {
 type personOptions struct {
 	commandOptions
 	VergeRoles []string `json:"vergeRoles"`
+	// VergeRoleNames are what Altinn calls the verge roles: the names of
+	// their access packages, e.g. Nav - Pensjon.
+	VergeRoleNames map[string]string `json:"vergeRoleNames"`
 }
 
 // organizationOptions are the choices for testudo find organizations.
@@ -221,7 +224,8 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 				Columns:        columnNames(personColumns),
 				DefaultColumns: defaultPersonColumns,
 			},
-			VergeRoles: vergeRoles,
+			VergeRoles:     vergeRoles,
+			VergeRoleNames: parties.VergeRolePackages(),
 		},
 		Organizations: organizationOptions{
 			commandOptions: commandOptions{

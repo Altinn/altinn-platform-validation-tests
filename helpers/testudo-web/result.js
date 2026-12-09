@@ -1,17 +1,33 @@
-// The result: the status line, the table, JSON or role cards, errors, and
-// Copy and Download. Data from Register is written with textContent, never
-// as HTML.
+// The result: the status line, the table or JSON, errors, and Copy and
+// Download. An organization in the table opens to the roles in it, as cards,
+// and a verge to links to the vergemål in Altinn.
+// Data from Register is written with textContent, never as HTML.
 
+import { tableColumns } from "./columns.js";
 import { parseCSV } from "./csv.js";
-import { renderRoles, roleCount } from "./roles.js";
+import { copyable, linkButton } from "./dom.js";
+import { guardianshipLinks } from "./links.js";
+import { renderRoles } from "./roles.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
 const table = document.getElementById("table");
 const raw = document.getElementById("raw");
-const rolesView = document.getElementById("roles-view");
+const summaryBox = document.querySelector(".search-summary");
+const summaryTags = document.getElementById("search-summary");
+const staleNote = document.getElementById("stale-note");
 const copyButton = document.getElementById("copy");
 const downloadButton = document.getElementById("download");
+
+// What the status line calls what was found, one and several: persons,
+// verges, persons with a verge, or organizations.
+const foundNames = {
+    persons: ["person", "personer"],
+    is: ["verge", "verger"],
+    has: ["person med verge", "personer med verge"],
+    dead: ["død person", "døde personer"],
+    organizations: ["virksomhet", "virksomheter"],
+};
 
 // The last result, for Copy and Download.
 let result = null;
@@ -22,7 +38,7 @@ let findRoles = null;
 /**
  * Wires up Copy and Download.
  *
- * @param {function(string, string): Promise<object[]>} rolesOf Gets the roles in an organization with an organization number in an environment, to show who leads an organization that holds a role.
+ * @param {function(string, string): Promise<import("./roles.js").RoleOrganization[]>} rolesOf Gets the roles in an organization with an organization number in an environment, for the role cards.
  */
 export function setUpResult(rolesOf) {
     findRoles = rolesOf;
@@ -35,18 +51,17 @@ export function setUpResult(rolesOf) {
  *
  * @param {string} [message] What is being done.
  */
-export function showSearching(message = "Searching Tenor and looking the hits up in Register…") {
+export function showSearching(message = "Søker i Tenor og slår opp treffene i Register…") {
     statusText.textContent = message;
 }
 
 /**
  * Shows the result of a search, and keeps it for Copy and Download.
  *
- * @param {{mode: string, params: URLSearchParams}} search What was asked for.
+ * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string} body The response, CSV or JSON as the format parameter says.
- * @param {string} seconds How long the search took.
  */
-export function showResult(search, body, seconds) {
+export function showResult(search, body) {
     const isJSON = search.params.get("format") === "json";
     result = {
         body,
@@ -56,31 +71,18 @@ export function showResult(search, body, seconds) {
 
     copyButton.disabled = downloadButton.disabled = false;
 
-    if (search.mode === "roles") {
-        const organizations = JSON.parse(body);
-        // The cards look up in the environment they were found in, even if
-        // the form has changed since.
-        const env = search.params.get("env");
-        rolesView.replaceChildren(renderRoles(organizations, (organizationNumber) => findRoles(organizationNumber, env)));
-        rolesView.hidden = false;
-        const unit = organizations.length === 1 ? "organization" : "organizations";
-        statusText.textContent = `${roleCount(organizations)} roles in ${organizations.length} ${unit} in ${seconds} s`;
-        return;
-    }
-
-    const count = isJSON ? showJSON(body) : showTable(parseCSV(body));
-    statusText.textContent = `${count} ${search.mode} in ${seconds} s`;
-    const asked = search.params.get("count");
-    if (asked && count < Number(asked)) {
-        statusText.textContent += ` (asked for ${asked}; rows with an empty column are left out)`;
-    }
+    const count = isJSON ? showJSON(body) : showTable(search, parseCSV(body));
+    // Just the number, large, and what was found, as in "5 verger".
+    const names = foundNames[search.vergeRelation || (search.params.has("dead") ? "dead" : search.mode)];
+    const number = Object.assign(document.createElement("span"), { className: "fs-3 fw-bold text-body me-2", textContent: String(count) });
+    statusText.replaceChildren(number, ` ${names[count === 1 ? 0 : 1]}`);
 }
 
 /**
  * Shows an error above the result.
  *
  * @param {string} message The message.
- * @param {string} level A Bootstrap alert level, warning or danger.
+ * @param {string} level danger, or warning for something that is not an error, e.g. nothing found.
  * @param {string} [status] The new status line, if it should change.
  */
 export function showError(message, level, status) {
@@ -93,40 +95,238 @@ export function showError(message, level, status) {
 }
 
 /**
+ * Shows what was searched for over the result, as tags.
+ *
+ * @param {string[]} parts The parts of the search, from currentSearch.
+ */
+export function showSummary(parts) {
+    summaryTags.replaceChildren(...parts.map((part) => {
+        const tag = document.createElement("span");
+        tag.className = "badge text-bg-light border fw-normal";
+        tag.textContent = part;
+        return tag;
+    }));
+    summaryBox.hidden = false;
+    setStale(false);
+}
+
+/**
+ * Marks the summary and the result as out of date when the form says
+ * something else than the search they are from.
+ *
+ * @param {boolean} stale Whether the form has changed since the search.
+ */
+export function setStale(stale) {
+    summaryBox.classList.toggle("stale", stale);
+    staleNote.hidden = !stale;
+}
+
+/**
  * Removes the last result and error.
  */
 export function clearResult() {
     result = null;
     copyButton.disabled = downloadButton.disabled = true;
-    errorBox.hidden = table.hidden = raw.hidden = rolesView.hidden = true;
+    errorBox.hidden = table.hidden = raw.hidden = true;
     table.tHead.replaceChildren();
     table.tBodies[0].replaceChildren();
     raw.textContent = "";
-    rolesView.replaceChildren();
 }
 
 /**
- * Shows the CSV rows as a table.
+ * Shows the CSV rows as a table, with the page's names for the columns. An
+ * organization opens to the roles in it when its row is clicked; found by
+ * organization number, they are all open from the start. That needs the
+ * organizationIdentifier column. Columns for export only are left out; Copy
+ * and Download have them. When verges were found, the verge and the ward
+ * are a column each, and a row opens to links to the vergemål, which needs
+ * the ward's party UUID.
  *
+ * @param {{mode: string, params: URLSearchParams, vergeRelation: string}} search What was asked for.
  * @param {string[][]} rows The rows, the header first.
  * @returns {number} The number of rows, without the header.
  */
-function showTable(rows) {
+function showTable(search, rows) {
     const [header = [], ...body] = rows;
+    const orgnoColumn = search.mode === "organizations" ? header.indexOf("organizationIdentifier") : -1;
+    const verges = Boolean(search.vergeRelation) && header.includes("wardPartyUuid");
+    const columns = tableColumns(header, Boolean(search.vergeRelation));
     const headRow = table.tHead.insertRow();
-    for (const name of header) {
+    if (orgnoColumn >= 0 || verges) {
+        headRow.append(document.createElement("th"));
+    }
+    for (const column of columns) {
         const th = document.createElement("th");
-        th.textContent = name;
+        th.textContent = column.label;
         headRow.append(th);
     }
+    // The cards look up in the environment the organizations were found in,
+    // even if the form has changed since.
+    const env = search.params.get("env");
+    const openAll = search.params.has("orgno");
     for (const values of body) {
         const tr = table.tBodies[0].insertRow();
-        for (const value of values) {
-            tr.insertCell().textContent = value;
+        if (orgnoColumn >= 0) {
+            const organizationNumber = values[orgnoColumn];
+            const toggle = rowToggle(tr, headRow.cells.length, `Roller i ${organizationNumber}`, (cell) => {
+                cell.textContent = "Finner rollene…";
+                showRoles(cell, organizationNumber, env);
+            });
+            tr.insertCell().append(toggle);
+            if (openAll) {
+                toggle.click();
+            }
+        } else if (verges) {
+            const pair = Object.fromEntries(header.map((name, i) => [name, values[i]]));
+            const toggle = rowToggle(tr, headRow.cells.length, `Lenker for ${pair.personIdentifier}`, (cell) => {
+                cell.append(guardianshipView(pair, env));
+            });
+            tr.insertCell().append(toggle);
+        }
+        for (const column of columns) {
+            const cell = tr.insertCell();
+            if (column.person) {
+                cell.append(
+                    Object.assign(document.createElement("span"), { className: "d-block fw-semibold", textContent: values[column.person.name] ?? "" }),
+                    copyable(values[column.person.fnr] ?? "", `fødselsnummeret i ${column.label}`, "d-flex small font-monospace text-body-secondary"),
+                );
+            } else {
+                // Roles come as e.g. daglig-leder.
+                const value = values[column.columns[0]];
+                if (column.identifier && value) {
+                    cell.append(copyable(value, column.label));
+                } else {
+                    cell.textContent = column.role ? value.replaceAll("-", " ") : value;
+                }
+                cell.classList.toggle("font-monospace", Boolean(column.identifier));
+            }
         }
     }
     table.hidden = false;
     return body.length;
+}
+
+/**
+ * Makes the button that opens a row to more about it, in a row below, and
+ * closes it again. The whole row opens it too. The row below is filled the
+ * first time it opens.
+ *
+ * @param {HTMLTableRowElement} tr The row.
+ * @param {number} width The number of columns, for the row below.
+ * @param {string} label What the button opens, for screen readers.
+ * @param {function(HTMLTableCellElement): void} fill Fills the row below.
+ * @returns {HTMLButtonElement} The button.
+ */
+function rowToggle(tr, width, label, fill) {
+    // An arrow that turns down when the row is open.
+    const button = linkButton("›", label);
+    button.classList.add("row-toggle");
+    button.setAttribute("aria-expanded", "false");
+    let detailsRow = null;
+
+    button.addEventListener("click", (event) => {
+        // The click would reach the row too, which clicks the button.
+        event.stopPropagation();
+        const open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        tr.classList.toggle("open", open);
+        if (detailsRow) {
+            detailsRow.hidden = !open;
+            return;
+        }
+        detailsRow = document.createElement("tr");
+        detailsRow.className = "details-row";
+        const cell = detailsRow.insertCell();
+        cell.colSpan = width;
+        tr.after(detailsRow);
+        fill(cell);
+    });
+    tr.classList.add("expandable-row");
+    tr.addEventListener("click", () => {
+        // Selecting text in the row should not open it.
+        if (!getSelection()?.toString()) {
+            button.click();
+        }
+    });
+    return button;
+}
+
+/**
+ * Makes the links to a vergemål in Altinn: one for the verge and one for the
+ * ward, each with who to log in as.
+ *
+ * @param {{[column: string]: string}} pair The row, by testudo's column names.
+ * @param {string} env The environment the pair was found in.
+ * @returns {HTMLElement} The links.
+ */
+function guardianshipView(pair, env) {
+    const links = guardianshipLinks(env, pair.wardPartyUuid);
+    if (!links) {
+        return Object.assign(document.createElement("span"), {
+            className: "text-body-secondary",
+            textContent: `Har ikke lenker til Altinn for ${env}.`,
+        });
+    }
+    const row = document.createElement("div");
+    row.className = "row row-cols-1 row-cols-md-2 g-3";
+    for (const card of [
+        guardianshipCard("Verge", pair.personIdentifier, pair.displayName, "Gå til vergemål i Altinn", links.verge),
+        guardianshipCard("Har verge", pair.wardPersonIdentifier, pair.wardDisplayName, "Gå til vergemål-fullmaktsoversikt", links.ward),
+    ]) {
+        const column = document.createElement("div");
+        column.className = "col";
+        column.append(card);
+        row.append(column);
+    }
+    return row;
+}
+
+/**
+ * Makes a card for one of the persons in a vergemål: who to log in as, and
+ * the link.
+ *
+ * @param {string} title Verge or Har verge.
+ * @param {string} personIdentifier The person's fødselsnummer, to log in with.
+ * @param {string} name The person's name.
+ * @param {string} text The text of the link.
+ * @param {string} href The link.
+ * @returns {HTMLElement} The card.
+ */
+function guardianshipCard(title, personIdentifier, name, text, href) {
+    const heading = Object.assign(document.createElement("p"), { className: "small text-body-secondary text-uppercase mb-0", textContent: title });
+    const who = Object.assign(document.createElement("p"), { className: "fw-semibold mt-1 mb-0", textContent: name ?? "" });
+    const fnr = document.createElement("p");
+    fnr.className = "small mb-0";
+    if (personIdentifier) {
+        fnr.append(copyable(personIdentifier, `fødselsnummeret til ${name ?? personIdentifier}`, "font-monospace"));
+    }
+    const link = Object.assign(document.createElement("a"), { className: "d-inline-block mt-2", href, target: "_blank", rel: "noopener noreferrer", textContent: `${text} ↗` });
+    const hint = Object.assign(document.createElement("p"), { className: "small text-body-secondary mt-2 mb-0", textContent: "Logg inn med dette fødselsnummeret." });
+
+    const card = document.createElement("section");
+    card.className = "card card-body h-100";
+    card.append(heading, who, fnr, link, hint);
+    return card;
+}
+
+/**
+ * Looks up the roles in an organization and shows them as cards.
+ *
+ * @param {HTMLTableCellElement} cell Where the cards go.
+ * @param {string} organizationNumber The organization number.
+ * @param {string} env The environment the organization was found in.
+ */
+async function showRoles(cell, organizationNumber, env) {
+    try {
+        const organizations = await findRoles(organizationNumber, env);
+        cell.replaceChildren(renderRoles(organizations, (number) => findRoles(number, env)));
+    } catch (err) {
+        cell.replaceChildren();
+        cell.append(Object.assign(document.createElement("span"), {
+            className: "text-danger",
+            textContent: `Kunne ikke finne rollene: ${err.message}`,
+        }));
+    }
 }
 
 /**
@@ -148,10 +348,10 @@ function showJSON(body) {
 async function copy() {
     try {
         await navigator.clipboard.writeText(result.body);
-        copyButton.textContent = "Copied";
-        setTimeout(() => copyButton.textContent = "Copy", 1500);
+        copyButton.textContent = "Kopiert";
+        setTimeout(() => copyButton.textContent = "Kopier", 1500);
     } catch (err) {
-        showError(`Could not copy: ${err.message}`, "warning");
+        showError(`Kunne ikke kopiere: ${err.message}`, "warning");
     }
 }
 
@@ -163,5 +363,6 @@ function download() {
     link.href = URL.createObjectURL(new Blob([result.body], { type: result.type }));
     link.download = result.filename;
     link.click();
-    URL.revokeObjectURL(link.href);
+    // Revoked at once, the download can be cancelled in Firefox.
+    setTimeout(() => URL.revokeObjectURL(link.href));
 }
