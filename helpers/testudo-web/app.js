@@ -6,7 +6,7 @@
 //   form.js     the form: its choices, the fields that apply, and the query
 //               parameters it gives
 //   command.js  the testudo command that does the same as the form
-//   dom.js      makes elements
+//   dom.js      makes elements, and values with a copy button
 //   result.js   the result: the table or JSON, the roles in an organization
 //               when its row is opened, errors, Copy and Download
 //   roles.js    the roles in organizations as cards
@@ -19,7 +19,20 @@
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
 import { currentSearch, setBusy, setOrganizationNumbers, setUpForm } from "./form.js";
-import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
+import { clearResult, setStale, setUpResult, showError, showResult, showSearching, showSummary } from "./result.js";
+
+// The last search, as searchKey gives it, or null before the first.
+let lastSearch = null;
+
+/**
+ * Gives what tells two searches apart: what is searched for, and how.
+ *
+ * @param {{mode: string, params: URLSearchParams}} search The search.
+ * @returns {string} The key.
+ */
+function searchKey(search) {
+    return `${search.mode}?${search.params}`;
+}
 
 init();
 
@@ -38,6 +51,23 @@ async function init() {
     }
     setUpForm(options, find);
     setUpResult(rolesOf);
+    const env = document.getElementById("env");
+
+    // The result is marked as out of date when the form, the environment or
+    // the tab no longer says what it was searched with. The tabs change after
+    // their click handlers, so the check waits a moment.
+    const checkStale = () => setTimeout(() => {
+        if (lastSearch !== null) {
+            setStale(searchKey(currentSearch()) !== lastSearch);
+        }
+    });
+    document.getElementById("find-form").addEventListener("input", checkStale);
+    document.getElementById("find-form").addEventListener("change", checkStale);
+    env.addEventListener("change", checkStale);
+    for (const link of document.querySelectorAll("a[data-mode]")) {
+        link.addEventListener("click", checkStale);
+    }
+    window.addEventListener("popstate", checkStale);
 
     const linked = new URLSearchParams(location.search);
     if (linked.get("orgno")) {
@@ -51,7 +81,7 @@ async function init() {
  *
  * @param {string} organizationNumber The organization number.
  * @param {string} env The environment of the search the cards show.
- * @returns {Promise<object[]>} The organization with its role groups, from GET /find/roles.
+ * @returns {Promise<import("./roles.js").RoleOrganization[]>} The organization with its role groups, from GET /find/roles.
  */
 async function rolesOf(organizationNumber, env) {
     const params = new URLSearchParams({ env, orgno: organizationNumber, format: "json" });
@@ -87,7 +117,9 @@ function updateAddress(search) {
  */
 async function find() {
     const search = currentSearch();
+    lastSearch = searchKey(search);
     clearResult();
+    showSummary(search.summary);
     setBusy(true);
     showSearching();
     updateAddress(search);
@@ -97,7 +129,7 @@ async function find() {
         const body = await response.text();
         const seconds = ((performance.now() - started) / 1000).toFixed(1);
         if (response.ok) {
-            showResult(search, body, seconds);
+            showResult(search, body);
         } else {
             const level = response.status === 404 ? "warning" : "danger";
             showError(errorMessage(body), level, `${response.status} etter ${seconds} s`);
@@ -108,4 +140,3 @@ async function find() {
         setBusy(false);
     }
 }
-

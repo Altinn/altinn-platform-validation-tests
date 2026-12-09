@@ -3,6 +3,16 @@
 // and shown when an organization in the table is opened.
 // Data is written with textContent, never as HTML.
 
+import { copyable, element } from "./dom.js";
+
+// The colour of the badge for a status; others are grey.
+const statusColors = {
+    "død": "danger",
+    "slettet": "danger",
+    "ikke i Register": "danger",
+    "fratrådt": "warning",
+};
+
 // Where an organization is shown in Enhetsregisteret's test environment.
 const enhetsregisteretUrl = "https://data.ppe.brreg.no/enhetsregisteret/oppslag/enheter/";
 
@@ -23,8 +33,7 @@ export function renderRoles(organizations, findRoles) {
 
 /**
  * Makes the card about the organization: name, unit type, place, næring,
- * when it was founded, its party in Register, and a link to
- * Enhetsregisteret.
+ * when it was founded, and a link to Enhetsregisteret.
  *
  * @param {object} o The organization.
  * @returns {HTMLElement} The card.
@@ -51,10 +60,8 @@ function organizationCard(o) {
         ["Næring", industry],
         ["Stiftet", o.foundedDate],
         ["Org.nr.", o.organizationIdentifier, true],
-        ["Party UUID", o.party?.partyUuid, true],
-        ["Party ID", o.party?.partyId],
     ]));
-    const link = element("a", "d-inline-block small mt-2", "Åpne i Enhetsregisteret →");
+    const link = element("a", "d-inline-block small mt-2", "Åpne i Enhetsregisteret ↗");
     link.href = enhetsregisteretUrl + encodeURIComponent(o.organizationIdentifier);
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -146,18 +153,17 @@ function roleItem(group, role, findRoles) {
 }
 
 /**
- * Gives the fields about a holder: identifier, date of birth or unit type,
- * and the party in Register.
+ * Gives the fields about a holder: the fødselsnummer and date of birth, or the
+ * organization number and unit type. Technical identifiers in Register, such
+ * as the user ID, are left out; Download has them.
  *
  * @param {object} holder The holder of a role.
  * @returns {Array<[string, *, boolean?]>} Label, value, and whether the value can be copied.
  */
 function holderFields(holder) {
-    const rows = holder.partyType === "person"
+    return holder.partyType === "person"
         ? [["Fødselsnr.", holder.identifier, true], ["Født", holder.dateOfBirth]]
         : [["Org.nr.", holder.identifier, true], ["Organisasjonsform", holder.unitType]];
-    rows.push(["Bruker-ID", holder.party?.user?.userId, true], ["Party UUID", holder.party?.partyUuid, true]);
-    return rows;
 }
 
 /**
@@ -232,46 +238,21 @@ function leaderLookup(organizationNumber, findRoles) {
  */
 function fields(rows) {
     const list = element("dl", "fields small mb-0 mt-2");
-    for (const [label, value, copyable] of rows) {
+    for (const [label, value, canCopy] of rows) {
         if (value === undefined || value === null || value === "") {
             continue;
         }
         const text = String(value);
         const dd = element("dd", "mb-0");
-        dd.append(element("span", copyable ? "font-monospace" : "", text));
-        if (copyable) {
-            dd.append(copyButton(text, label));
-        }
+        dd.append(canCopy ? copyable(text, label, "font-monospace") : text);
         list.append(element("dt", "fw-normal text-body-secondary", label), dd);
     }
     return list;
 }
 
 /**
- * Makes a button that copies a value.
- *
- * @param {string} value The value.
- * @param {string} label What the value is, for screen readers.
- * @returns {HTMLButtonElement} The button.
- */
-function copyButton(value, label) {
-    const button = element("button", "btn btn-link btn-sm p-0 ms-2 align-baseline", "Kopier");
-    button.type = "button";
-    button.setAttribute("aria-label", `Kopier ${label}`);
-    button.addEventListener("click", async () => {
-        try {
-            await navigator.clipboard.writeText(value);
-            button.textContent = "Kopiert";
-        } catch {
-            button.textContent = "Kunne ikke kopiere";
-        }
-        setTimeout(() => button.textContent = "Kopier", 1500);
-    });
-    return button;
-}
-
-/**
- * Makes badges for statuses, e.g. resigned or konkurs.
+ * Makes badges for statuses, e.g. fratrådt or konkurs: red for a party that
+ * cannot be used, yellow for a role that is over, grey for the rest.
  *
  * @param {string[]} texts The statuses.
  * @returns {HTMLElement} The badges.
@@ -279,7 +260,7 @@ function copyButton(value, label) {
 function tags(texts) {
     const box = element("div", "d-flex flex-wrap gap-1 mt-2");
     for (const text of texts) {
-        box.append(element("span", "badge text-bg-secondary text-uppercase", text));
+        box.append(element("span", `badge text-bg-${statusColors[text] ?? "secondary"} text-uppercase`, text));
     }
     return box;
 }
@@ -292,23 +273,4 @@ function tags(texts) {
  */
 function spaced(organizationNumber) {
     return organizationNumber.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
-}
-
-/**
- * Makes an element with classes and text.
- *
- * @param {string} tag The tag, e.g. div.
- * @param {string} className The classes.
- * @param {string} [text] The text.
- * @returns {HTMLElement} The element.
- */
-function element(tag, className, text) {
-    const e = document.createElement(tag);
-    if (className) {
-        e.className = className;
-    }
-    if (text !== undefined) {
-        e.textContent = text;
-    }
-    return e;
 }

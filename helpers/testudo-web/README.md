@@ -9,30 +9,55 @@ bookmarked.
 
 The page is in Norwegian, with the words Altinn 3 uses for users, from
 [Ordliste Altinn autorisasjon](https://docs.altinn.studio/nb/authorization/getting-started/terms/):
-an organization is a virksomhet, and a role is a role in Enhetsregisteret, not
-one of the Altinn roles that access packages replace. Only the text on the
-page is translated. The addresses, query parameters, column names, the
-`testudo find` command, and Copy and Download are as testudo has them, so they
-work with the CLI and the API.
+an organization is a virksomhet, a role is a role in Enhetsregisteret
+(ER-rolle), not one of the Altinn roles that access packages replace, and the page
+says handle på vegne av rather than the Altinn 2 word avgiver. Only the text on the page is translated. The
+addresses, query parameters, column names, the `testudo find` command, and
+Copy and Download are as testudo has them, so they work with the CLI and the
+API.
 
-Under Personer, a verge role finds verges with the ward instead, as
-[--verge](../testudo/README.md#verges) does. Under Virksomheter, no unit type
+Teknisk, under the Finn button and closed at first, has what is only
+needed now and then: the columns, JSON instead of columns, and the
+`testudo find` command that does the same as the form.
+
+Over the result, tags say what was searched for: the environment and only
+what was chosen, e.g. tt02, Organisasjonsform: AS, ENK and ER-rolle:
+styreleder. When the form, the environment or the tab no longer says the same,
+the tags are struck through and faded with the result, and a note says to press
+Finn.
+
+Under Virksomheter the table shows each organization with the person it was
+found with: Organisasjonsnummer, Navn, Rolle and Fødselsnummer. Rolle i annen
+enhet adds the role and the enhet it is registered in (Registrert hos), and
+Finn underenheter i stedet adds the hovedenhet. Columns that are empty
+outside such a search can only be checked under Teknisk during it, since
+testudo leaves out rows with an empty column.
+
+Under Personer, Hvilke personer? is a list with Alle personer, the default,
+and Døde personer, so it stays one line as kinds of persons are added. Døde
+personer is `--dead`, with the date of death; Access Management does not let
+anyone give a fullmakt to a dead person, and removes the fullmakter of a
+person who dies. A verge role finds verges with the ward instead, as
+[--verge](../testudo/README.md#verges) does, and the ward columns are checked
+for it. Under Virksomheter, no unit type
 is chosen at first: that gives AS, or with a person role, organizations of
 every unit type that has it, as
 [--person-role without --unit-type](../testudo/README.md#person-roles-without-a-unit-type)
-does. Rolle i annen enhet finds revisorer, regnskapsførere and the other
+does. Rolle i en annen enhet finds revisorer, regnskapsførere and the other
 organizations that hold an
 [organization role](../testudo/README.md#organization-roles), and then
 Personens rolle i Enhetsregisteret lists only the roles the holders of that
-role have in Tenor. Akkurat disse rollene under it gives a person with the chosen roles and no others, as
+role have in Tenor. Akkurat disse rollene under it gives a person with the chosen roles
+and no others, as
 `--exact-person-roles` does.
 
 A click on an organization in the table opens it to the roles in it, from
-`GET /find/roles`: a card with its unit type, place, næring, when it was
-founded and its party in Register, followed by a card per role group with who
-holds each role: fødselsnummer or organization number, date of birth, user ID
-and party UUID, each with Copy, and tags for resigned, dead, deleted and not
-in Register. For an organization that holds a role, such as the
+`GET /find/roles`: a card with its unit type, place, næring and when it was
+founded, followed by a card per role group with who holds each role:
+fødselsnummer or organization number and date of birth, each with
+Copy, and tags for resigned, dead, deleted and not in Register. The party IDs
+and UUIDs, of organizations and persons, are left out of the table and the
+cards, since they are for export: Copy and Download have them. For an organization that holds a role, such as the
 regnskapsfører, a button shows its daglig leder. This needs the
 `organizationIdentifier` column. Found by organization number, the
 organizations are open from the start, and the address has the numbers and
@@ -54,7 +79,8 @@ independent of testudo, and can be served by any static web server.
 | `command.js` | The `testudo find` command that does the same as the form. |
 | `result.js` | The result: the status line, the table or JSON, the roles in an organization when its row is opened, errors, Copy and Download. |
 | `roles.js` | The roles in an organization as cards, from `GET /find/roles` in JSON. |
-| `dom.js` | Makes elements. |
+| `dom.js` | Makes elements, and values with a button that copies them. |
+| `columns.js` | The page's names for the columns, such as Fødselsnummer for `personIdentifier`, and the columns checked at first. |
 | `csv.js` | Parses the CSV from testudo serve. |
 | `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
 

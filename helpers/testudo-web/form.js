@@ -4,6 +4,7 @@
 // out of the form data. What to find, persons or organizations, is chosen in
 // the navbar, and is in the address, e.g. #organizations.
 
+import { columnLabel, defaultColumnsFor, isVergeColumn } from "./columns.js";
 import { commandLine } from "./command.js";
 
 const navLinks = [...document.querySelectorAll("a[data-mode]")];
@@ -17,20 +18,53 @@ const personRoleSelect = document.getElementById("person-role");
 const organizationRoleSelect = document.getElementById("organization-role");
 const vergeSelect = document.getElementById("verge");
 
+// Columns that only have values for some searches. testudo leaves out rows
+// with an empty column, so each can only be checked when its search is
+// chosen, and the ones in auto are checked then, and unchecked otherwise.
+// They are for verges (the ward), dead persons, organizations that hold a
+// role in another enhet (where it is registered), and underenheter (their
+// hovedenhet).
+const conditionalColumns = [
+    {
+        mode: "persons",
+        has: (/** @type {string} */ name) => isVergeColumn(name),
+        when: () => vergeSelect.selectedOptions.length > 0,
+        auto: ["wardPersonIdentifier", "wardDisplayName"],
+    },
+    {
+        mode: "persons",
+        has: (/** @type {string} */ name) => name === "dateOfDeath",
+        when: () => personKindChosen() === "dead",
+        auto: ["dateOfDeath"],
+    },
+    {
+        mode: "organizations",
+        has: (/** @type {string} */ name) => name === "organizationRole" || name.startsWith("roleIn"),
+        when: () => form.elements.by.value === "organization-role",
+        auto: ["organizationRole", "roleInOrganizationIdentifier", "roleInDisplayName"],
+    },
+    {
+        mode: "organizations",
+        has: (/** @type {string} */ name) => name.startsWith("hovedenhet"),
+        when: () => form.elements.by.value === "unit-type" && form.elements.subunits.checked,
+        auto: ["hovedenhetOrganizationIdentifier", "hovedenhetDisplayName"],
+    },
+];
+
 // From GET /options: all the person roles, and the ones organizations of each
 // unit type, and the holders of each organization role, have.
 let personRoles = [];
 let personRolesByUnitType = {};
 let personRolesByOrganizationRole = {};
 
-// What to find: persons or organizations. It is also the id of the fieldset
-// with the fields for it.
+// What to find: persons or organizations, the id of the fieldset with the
+// fields for it.
 let mode = modes[0];
 
 /**
  * Fills the form with the choices and wires up its events.
  *
- * @param {object} options The choices from GET /options.
+ * @param {import("./api.js").Options} options The choices from GET /options.
  * @param {function(): void} onSubmit Called when the form is sent.
  */
 export function setUpForm(options, onSubmit) {
@@ -50,8 +84,16 @@ export function setUpForm(options, onSubmit) {
     fillSelect("verge", options.persons.vergeRoles, []);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
+    checkConditionalColumns();
 
+    // Before the form's own change event, which updates the command.
+    for (const input of [form.elements["person-kind"], vergeSelect, ...form.elements.by, form.elements.subunits]) {
+        input.addEventListener("change", checkConditionalColumns);
+    }
     form.addEventListener("input", update);
+    // The environment is in the top bar, outside the form, so its events do
+    // not reach the form.
+    form.elements.env.addEventListener("change", update);
     form.addEventListener("change", update);
     form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -79,11 +121,91 @@ export function setUpForm(options, onSubmit) {
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons or organizations, the path of the endpoint, and its query parameters.
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams, summary: string[]}} persons or organizations, the path of the endpoint, its query parameters, and what is searched for in words.
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
-    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters() };
+    return { mode: fieldset.id, endpoint: fieldset.dataset.endpoint, params: parameters(), summary: describeSearch() };
+}
+
+/**
+ * Says what the form searches for, in the words of the form, for the
+ * summary over the result: the environment, then only what is chosen, e.g.
+ * "ER-rolle: styreleder". The count is left out, since the result says
+ * how many were found.
+ *
+ * @returns {string[]} The parts.
+ */
+function describeSearch() {
+    const parts = [currentEnv()];
+    const chosen = (/** @type {HTMLSelectElement} */ select) => [...select.selectedOptions].map((option) => option.value).join(", ");
+    if (mode === "persons") {
+        const kind = form.elements["person-kind"];
+        parts.push(kind.selectedOptions[0].text);
+        if (vergeSelect.selectedOptions.length > 0) {
+            parts.push(`Vergerolle: ${chosen(vergeSelect)}`);
+        } else if (!form.elements.kql.disabled && form.elements.kql.value) {
+            parts.push(`KQL: ${form.elements.kql.value}`);
+        }
+        return parts;
+    }
+    const by = form.elements.by.value;
+    if (by === "orgno") {
+        parts.push(`Org.nummer: ${form.elements.orgno.value}`);
+    } else if (by === "organization-role") {
+        parts.push(`Rolle i en annen enhet: ${form.elements["organization-role"].value}`);
+    } else {
+        const unitTypes = chosen(unitTypeSelect);
+        parts.push(unitTypes ? `Organisasjonsform: ${unitTypes}` : personRoleSelect.selectedOptions.length > 0 ? "Alle organisasjonsformer med rollen" : "Organisasjonsform: AS");
+        if (form.elements.subunits.checked) {
+            parts.push("Underenheter");
+        }
+        if (form.elements["min-subunits"].value) {
+            parts.push(`Minst ${form.elements["min-subunits"].value} underenheter`);
+        }
+    }
+    if (personRoleSelect.selectedOptions.length > 0) {
+        parts.push(`ER-rolle: ${chosen(personRoleSelect)}`);
+        if (form.elements["exact-person-roles"].checked) {
+            parts.push("Akkurat disse rollene");
+        }
+    }
+    return parts;
+}
+
+/**
+ * Gives which persons are asked for, from Hvilke personer?.
+ *
+ * @returns {string} dead, or empty for any person.
+ */
+function personKindChosen() {
+    return form.elements["person-kind"].value;
+}
+
+/**
+ * Checks the columns for the search that is chosen, and unchecks those for
+ * the others, as conditionalColumns says.
+ */
+function checkConditionalColumns() {
+    for (const rule of conditionalColumns) {
+        const chosen = rule.when();
+        for (const input of form.querySelectorAll(`[data-columns=${rule.mode}] input[name=column]`)) {
+            if (rule.has(input.value)) {
+                input.checked = chosen && rule.auto.includes(input.value);
+            }
+        }
+    }
+}
+
+/**
+ * Tells whether a column has values in the search that is chosen.
+ *
+ * @param {string} columnMode persons or organizations.
+ * @param {string} name testudo's name for the column.
+ * @returns {boolean} False for a column whose search is not chosen.
+ */
+function columnAvailable(columnMode, name) {
+    return conditionalColumns.every((rule) => rule.mode !== columnMode || !rule.has(name) || rule.when());
 }
 
 /**
@@ -176,24 +298,26 @@ function fillSelect(id, values, selected, names = {}) {
 
 /**
  * Adds a checkbox for each column of a command, with its default columns
- * checked.
+ * checked. A column the page has its own name for shows both.
  *
  * @param {string} mode persons or organizations.
  * @param {{columns: string[], defaultColumns: string[]}} options The columns from GET /options.
  */
 function fillColumns(mode, options) {
     const container = document.querySelector(`[data-columns="${mode}"]`);
+    const checked = defaultColumnsFor(mode, options.defaultColumns);
     for (const name of options.columns) {
         const id = `${mode}-column-${name}`;
-        const div = document.createElement("div");
-        div.className = "form-check";
+        const field = document.createElement("div");
+        field.className = "form-check";
         const input = document.createElement("input");
         Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "form-check-input" });
-        input.checked = options.defaultColumns.includes(name);
+        input.checked = checked.includes(name);
         const label = document.createElement("label");
-        Object.assign(label, { htmlFor: id, className: "form-check-label", textContent: name });
-        div.append(input, label);
-        container.append(div);
+        const text = columnLabel(name) === name ? name : `${columnLabel(name)} (${name})`;
+        Object.assign(label, { htmlFor: id, className: "form-check-label", textContent: text });
+        field.append(input, label);
+        container.append(field);
     }
 }
 
@@ -214,11 +338,19 @@ function update() {
     listPersonRoles(by);
     // --exact-person-roles needs --person-role.
     form.elements["exact-person-roles"].disabled = personRoleSelect.selectedOptions.length === 0;
-    // --verge cannot be used with --kql.
-    form.elements.kql.disabled = vergeSelect.selectedOptions.length > 0;
+    // --verge and --dead cannot be used with --kql.
+    const kind = personKindChosen();
+    form.elements.dead.disabled = kind !== "dead";
+    form.elements.kql.disabled = Boolean(kind) || vergeSelect.selectedOptions.length > 0;
 
-    for (const input of form.querySelectorAll("input[name=column]")) {
-        input.disabled = jsonBox.checked;
+    // The columns are under Teknisk, outside the fieldsets, so only those
+    // for what is chosen are shown and sent.
+    for (const container of form.querySelectorAll("[data-columns]")) {
+        container.hidden = container.dataset.columns !== mode;
+        for (const input of container.querySelectorAll("input[name=column]")) {
+            const empty = !columnAvailable(container.dataset.columns, input.value);
+            input.disabled = container.hidden || jsonBox.checked || empty;
+        }
     }
 
     command.textContent = commandLine(activeFieldset().dataset.command, parameters());
@@ -275,7 +407,7 @@ function parameters() {
     const data = new FormData(form);
     const params = new URLSearchParams();
     for (const [name, value] of data) {
-        if (!["by", "column"].includes(name) && value !== "") {
+        if (!["by", "person-kind", "column"].includes(name) && value !== "") {
             params.append(name, value);
         }
     }

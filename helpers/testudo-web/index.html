@@ -13,31 +13,33 @@
     <script type="module" src="app.js"></script>
 </head>
 <body class="bg-body-tertiary">
-    <header class="bg-body border-bottom">
+    <header class="topbar bg-body border-bottom">
         <div class="container-fluid d-flex flex-wrap align-items-center gap-3 py-2">
             <img class="altinn-logo" src="https://altinncdn.no/img/Altinn-logo-blue.svg" alt="Altinn">
             <span class="vr"></span>
             <span class="brand">🐢 testudo</span>
-            <span class="small text-body-secondary">Testpersoner og virksomheter fra Tenor som finnes i Register</span>
+            <span class="small text-body-secondary me-auto">Skreddersydde Tenor-søk og andre testdata for test av Altinn</span>
+            <label class="d-flex align-items-center gap-2 fw-semibold">
+                Miljø
+                <!-- In the form by its form attribute, so it is sent with it. -->
+                <select id="env" name="env" form="find-form" class="form-select form-select-sm w-auto"></select>
+            </label>
         </div>
         <nav class="container-fluid" aria-label="Hva du vil finne">
             <ul class="nav nav-underline">
-                <li class="nav-item"><a class="nav-link active" aria-current="page" href="#persons" data-mode="persons">Personer</a></li>
+                <li class="nav-item"><a class="nav-link" aria-current="page" href="#persons" data-mode="persons">Personer</a></li>
                 <li class="nav-item"><a class="nav-link" href="#organizations" data-mode="organizations">Virksomheter</a></li>
             </ul>
         </nav>
     </header>
 
-    <main class="container-fluid py-3">
+    <main id="search-page" class="container-fluid py-3">
         <div class="row g-3">
             <div class="col-lg-4">
                 <form id="find-form" class="card card-body" novalidate>
-                    <div class="mb-3">
-                        <label for="env" class="form-label">Miljø</label>
-                        <select id="env" name="env" class="form-select"></select>
-                    </div>
-
                     <fieldset id="persons" data-endpoint="/find/persons" data-command="find persons">
+                        <h2 class="h5">Finn personer</h2>
+                        <p class="small text-body-secondary">Syntetiske personer fra Tenor som finnes i Register.</p>
                         <div class="mb-3">
                             <label for="persons-count" class="form-label">Antall</label>
                             <input id="persons-count" name="count" type="number" class="form-control" min="1" max="1000" value="5">
@@ -49,18 +51,25 @@
                             <div class="form-text">Tomt gir personer som er bosatt og minst 18 år.</div>
                         </div>
                         <div class="mb-3">
+                            <label for="person-kind" class="form-label">Hvilke personer?</label>
+                            <select id="person-kind" name="person-kind" class="form-select">
+                                <option value="">Alle personer</option>
+                                <option value="dead">Døde personer</option>
+                            </select>
+                        </div>
+                        <!-- Sent as dead=true when Døde personer is chosen. -->
+                        <input type="hidden" name="dead" value="true" disabled>
+                        <div class="mb-3">
                             <label for="verge" class="form-label">Vergerolle <span class="text-body-secondary">(valgfritt)</span></label>
                             <select id="verge" name="verge" class="form-select" multiple size="5"></select>
                             <div class="form-text">Finner verger med rollene for en vergehaver i stedet, med vergehaveren i ward-kolonnene.
                                 Flere gir en verge med alle for samme vergehaver. KQL brukes ikke da.</div>
                         </div>
-                        <div class="mb-3">
-                            <span class="form-label d-block">Kolonner</span>
-                            <div class="columns" data-columns="persons"></div>
-                        </div>
                     </fieldset>
 
                     <fieldset id="organizations" data-endpoint="/find/organizations" data-command="find organizations" disabled hidden>
+                        <h2 class="h5">Finn virksomheter</h2>
+                        <p class="small text-body-secondary">Syntetiske virksomheter fra Tenor som finnes i Register, med en person i hver.</p>
                         <div class="mb-3">
                             <span class="form-label d-block">Finn med</span>
                             <div class="btn-group btn-group-sm w-100" role="group" aria-label="Finn virksomheter med">
@@ -76,7 +85,7 @@
                         <fieldset data-by="unit-type">
                             <div class="mb-3">
                                 <label for="unit-type" class="form-label">Organisasjonsform</label>
-                                <select id="unit-type" name="unit-type" class="form-select" multiple size="5"></select>
+                                <select id="unit-type" name="unit-type" class="form-select" multiple size="6"></select>
                                 <div class="form-text">Ctrl+klikk for å velge flere eller fjerne et valg. Ingen gir AS, eller med en
                                     rolle for personen, alle organisasjonsformer som har den.</div>
                             </div>
@@ -108,7 +117,7 @@
                                 <label for="organization-role" class="form-label">Rolle virksomheten har i en annen enhet</label>
                                 <select id="organization-role" name="organization-role" class="form-select"></select>
                                 <div class="form-text">Revisor, regnskapsfører, eierkommune og de andre rollene virksomheter har i
-                                    Enhetsregisteret. roleIn-kolonnene beskriver enheten rollen er registrert i.</div>
+                                    Enhetsregisteret.</div>
                             </div>
                         </fieldset>
 
@@ -118,54 +127,63 @@
                         </div>
                         <div class="mb-3">
                             <label for="person-role" class="form-label">Personens rolle i Enhetsregisteret <span class="text-body-secondary">(valgfritt)</span></label>
-                            <select id="person-role" name="person-role" class="form-select" multiple size="5"></select>
-                            <div class="form-text">Tomt gir lederen. Flere gir én person med alle rollene.
-                                Med en organisasjonsform eller en rolle i annen enhet vises bare rollene virksomhetene har
-                                i Tenor.</div>
+                            <select id="person-role" name="person-role" class="form-select" multiple size="6"></select>
+                            <div class="form-text">Tomt gir lederen. Flere gir én person med alle rollene.</div>
                             <div class="form-check mt-2">
                                 <input id="exact-person-roles" name="exact-person-roles" type="checkbox" class="form-check-input" value="true">
                                 <label for="exact-person-roles" class="form-check-label">Akkurat disse rollene</label>
                             </div>
-                            <div class="form-text">Personen har ingen andre roller i virksomheten, f.eks. en kontaktperson som ikke
-                                også er daglig leder.</div>
-                        </div>
-                        <div class="mb-3">
-                            <span class="form-label d-block">Kolonner</span>
-                            <div class="columns" data-columns="organizations"></div>
+                            <div class="form-text">Personen har ingen andre roller i virksomheten, f.eks. en kontaktperson som ikke også
+                                er daglig leder.</div>
                         </div>
                     </fieldset>
 
-                    <div class="form-check mb-3">
-                        <input id="json" type="checkbox" class="form-check-input">
-                        <label for="json" class="form-check-label">Alt som JSON i stedet for kolonner</label>
+                    <details class="mb-3">
+                        <summary>Teknisk</summary>
+                        <span class="form-label d-block mt-2">Kolonner</span>
+                        <div class="columns" data-columns="persons"></div>
+                        <div class="columns" data-columns="organizations" hidden></div>
+                        <div class="form-text">Party-ID og party-UUID vises ikke i tabellen, men er med når du kopierer eller laster
+                            ned.</div>
+                        <div class="form-check my-3">
+                            <input id="json" type="checkbox" class="form-check-input">
+                            <label for="json" class="form-check-label">Alt som JSON i stedet for kolonner</label>
+                        </div>
+                        <div class="small text-body-secondary mb-1">Samme som</div>
+                        <code id="command" class="command"></code>
+                    </details>
+
+                    <!-- Always in sight at the bottom of the form, however long it is. -->
+                    <div class="find-bar">
+                        <button id="find" type="submit" class="btn btn-primary w-100">
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true" hidden></span>
+                            <span class="label">Finn</span>
+                        </button>
                     </div>
-
-                    <button id="find" type="submit" class="btn btn-primary w-100">
-                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true" hidden></span>
-                        <span class="label">Finn</span>
-                    </button>
-
-                    <div class="small text-body-secondary mt-3 mb-1">Samme som</div>
-                    <code id="command" class="command"></code>
                 </form>
             </div>
 
             <div class="col-lg-8">
-                <div class="card">
-                    <div class="card-header d-flex align-items-center gap-2">
+                <section class="card results" aria-label="Resultat">
+                    <div class="card-header d-flex flex-wrap align-items-center gap-2">
                         <span id="status" class="me-auto text-body-secondary">Velg hva du vil finne, og trykk Finn.</span>
                         <button id="copy" type="button" class="btn btn-sm btn-outline-secondary" disabled>Kopier</button>
                         <button id="download" type="button" class="btn btn-sm btn-outline-secondary" disabled>Last ned</button>
+                        <!-- What was searched for, and a note when the form no longer says the same. -->
+                        <div class="search-summary w-100 d-flex flex-wrap align-items-center gap-1" hidden>
+                            <span id="search-summary" class="d-flex flex-wrap gap-1"></span>
+                            <span id="stale-note" class="small text-warning-emphasis" hidden>Skjemaet er endret – trykk Finn for å oppdatere.</span>
+                        </div>
                     </div>
                     <div id="error" class="alert m-3" role="alert" hidden></div>
                     <div class="table-responsive result">
-                        <table id="table" class="table table-sm table-striped table-hover mb-0" hidden>
+                        <table id="table" class="table table-sm table-hover mb-0" hidden>
                             <thead class="table-light"></thead>
-                            <tbody class="font-monospace"></tbody>
+                            <tbody></tbody>
                         </table>
                         <pre id="raw" class="m-0 p-3" hidden></pre>
                     </div>
-                </div>
+                </section>
             </div>
         </div>
     </main>
