@@ -3,6 +3,65 @@
 // and shown when an organization in the table is opened.
 // Data is written with textContent, never as HTML.
 
+import { copyable, element } from "./dom.js";
+
+/**
+ * A party in Register, from GET /find/roles. The page only checks that it is
+ * there; Download has the rest.
+ *
+ * @typedef {{partyUuid: string, partyId?: number}} Party
+ */
+
+/**
+ * Who holds a role: a person or an organization, or no one for a rule.
+ *
+ * @typedef {object} RoleHolder
+ * @property {string} [partyType] person or organization, or empty for a rule.
+ * @property {string} [identifier] The fødselsnummer or organization number.
+ * @property {string} [name] The name.
+ * @property {string} [dateOfBirth] The date of birth, for a person.
+ * @property {string} [personStatus] The personstatus in Folkeregisteret, e.g. bosatt or doed.
+ * @property {string} [unitType] The unit type, for an organization.
+ * @property {boolean} [deleted] Whether the organization is deleted.
+ * @property {Party} [party] The holder in Register, if found there.
+ */
+
+/**
+ * A role in an organization.
+ *
+ * @typedef {object} Role
+ * @property {string} code The role's code in Enhetsregisteret, e.g. DAGL.
+ * @property {string} description What the role is called.
+ * @property {boolean} resigned Whether the holder has resigned.
+ * @property {string} [liabilityShare] The holder's share of the liability.
+ * @property {string} [text] A rule, e.g. who may sign.
+ * @property {RoleHolder} holder Who holds the role.
+ */
+
+/**
+ * The roles of one kind in an organization.
+ *
+ * @typedef {{code: string, description: string, roles: Role[]}} RoleGroup
+ */
+
+/**
+ * An organization with its roles, from GET /find/roles.
+ *
+ * @typedef {object} RoleOrganization
+ * @property {string} organizationIdentifier The organization number.
+ * @property {string} name The name.
+ * @property {string} unitType The unit type, e.g. AS.
+ * @property {string} unitTypeDescription What the unit type is called.
+ * @property {string} [postalArea] The poststed.
+ * @property {string} [municipality] The kommune.
+ * @property {string} [industryCode] The næringskode.
+ * @property {string} [industryDescription] What the næring is called.
+ * @property {string} [foundedDate] When it was founded.
+ * @property {string[]} [statuses] Statuses in Enhetsregisteret, e.g. konkurs.
+ * @property {Party} [party] The organization in Register, if found there.
+ * @property {RoleGroup[]} groups The role groups.
+ */
+
 // The colour of the tag for a status; others are neutral.
 const statusColors = {
     "død": "danger",
@@ -17,8 +76,8 @@ const enhetsregisteretUrl = "https://data.ppe.brreg.no/enhetsregisteret/oppslag/
 /**
  * Makes the cards for the organizations.
  *
- * @param {object[]} organizations The organizations from GET /find/roles, each with its role groups.
- * @param {function(string): Promise<object[]>} findRoles Gets the organizations with an organization number, to show who leads an organization that holds a role.
+ * @param {RoleOrganization[]} organizations The organizations from GET /find/roles, each with its role groups.
+ * @param {function(string): Promise<RoleOrganization[]>} findRoles Gets the organizations with an organization number, to show who leads an organization that holds a role.
  * @returns {DocumentFragment} The cards.
  */
 export function renderRoles(organizations, findRoles) {
@@ -33,7 +92,7 @@ export function renderRoles(organizations, findRoles) {
  * Makes the card about the organization: name, unit type, place, næring,
  * when it was founded, and a link to Enhetsregisteret.
  *
- * @param {object} o The organization.
+ * @param {RoleOrganization} o The organization.
  * @returns {HTMLElement} The card.
  */
 function organizationCard(o) {
@@ -71,8 +130,8 @@ function organizationCard(o) {
 /**
  * Makes a card per role group, side by side when there is room.
  *
- * @param {object[]} groups The role groups.
- * @param {function(string): Promise<object[]>} findRoles See renderRoles.
+ * @param {RoleGroup[]} groups The role groups.
+ * @param {function(string): Promise<RoleOrganization[]>} findRoles See renderRoles.
  * @returns {HTMLElement} The cards.
  */
 function groupCards(groups, findRoles) {
@@ -104,9 +163,9 @@ function groupCards(groups, findRoles) {
  * Makes the line for a role: who holds it, their identifiers and statuses.
  * A rule, e.g. who may sign, has no holder and shows its text instead.
  *
- * @param {object} group The role group.
- * @param {object} role The role.
- * @param {function(string): Promise<object[]>} findRoles See renderRoles.
+ * @param {RoleGroup} group The role group.
+ * @param {Role} role The role.
+ * @param {function(string): Promise<RoleOrganization[]>} findRoles See renderRoles.
  * @returns {HTMLElement} The line.
  */
 function roleItem(group, role, findRoles) {
@@ -152,7 +211,7 @@ function roleItem(group, role, findRoles) {
  * organization number and unit type. Technical identifiers in Register, such
  * as the user ID, are left out; Download has them.
  *
- * @param {object} holder The holder of a role.
+ * @param {RoleHolder} holder The holder of a role.
  * @returns {Array<[string, *, boolean?]>} Label, value, and whether the value can be copied.
  */
 function holderFields(holder) {
@@ -165,7 +224,7 @@ function holderFields(holder) {
  * Gives the statuses of a holder: dead or another personstatus than bosatt,
  * deleted, and missing in Register.
  *
- * @param {object} holder The holder of a role.
+ * @param {RoleHolder} holder The holder of a role.
  * @returns {string[]} The statuses.
  */
 function holderStatuses(holder) {
@@ -187,7 +246,7 @@ function holderStatuses(holder) {
  * organization that holds a role, e.g. a regnskapsfører.
  *
  * @param {string} organizationNumber The organization that holds the role.
- * @param {function(string): Promise<object[]>} findRoles See renderRoles.
+ * @param {function(string): Promise<RoleOrganization[]>} findRoles See renderRoles.
  * @returns {HTMLElement} The button, replaced by the daglig leder when found.
  */
 function leaderLookup(organizationNumber, findRoles) {
@@ -233,42 +292,16 @@ function leaderLookup(organizationNumber, findRoles) {
  */
 function fields(rows) {
     const list = element("dl", "fields");
-    for (const [label, value, copyable] of rows) {
+    for (const [label, value, canCopy] of rows) {
         if (value === undefined || value === null || value === "") {
             continue;
         }
         const text = String(value);
         const dd = element("dd", "");
-        dd.append(element("span", copyable ? "mono" : "", text));
-        if (copyable) {
-            dd.append(copyButton(text, label));
-        }
+        dd.append(canCopy ? copyable(text, label, "mono") : text);
         list.append(element("dt", "", label), dd);
     }
     return list;
-}
-
-/**
- * Makes a button that copies a value.
- *
- * @param {string} value The value.
- * @param {string} label What the value is, for screen readers.
- * @returns {HTMLButtonElement} The button.
- */
-export function copyButton(value, label) {
-    const button = element("button", "inline-button", "Kopier");
-    button.type = "button";
-    button.setAttribute("aria-label", `Kopier ${label}`);
-    button.addEventListener("click", async () => {
-        try {
-            await navigator.clipboard.writeText(value);
-            button.textContent = "Kopiert";
-        } catch {
-            button.textContent = "Kunne ikke kopiere";
-        }
-        setTimeout(() => button.textContent = "Kopier", 1500);
-    });
-    return button;
 }
 
 /**
@@ -296,23 +329,4 @@ function tags(texts) {
  */
 function spaced(organizationNumber) {
     return organizationNumber.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
-}
-
-/**
- * Makes an element with classes and text.
- *
- * @param {string} tag The tag, e.g. div.
- * @param {string} className The classes.
- * @param {string} [text] The text.
- * @returns {HTMLElement} The element.
- */
-function element(tag, className, text) {
-    const e = document.createElement(tag);
-    if (className) {
-        e.className = className;
-    }
-    if (text !== undefined) {
-        e.textContent = text;
-    }
-    return e;
 }

@@ -6,6 +6,7 @@
 //   form.js     the form: its choices, the fields that apply, and the query
 //               parameters it gives
 //   command.js  the testudo command that does the same as the form
+//   dom.js      makes elements, and values with a copy button
 //   result.js   the result: the table or JSON, the roles in an organization
 //               when its row is opened, errors, Copy and Download
 //   roles.js    the roles in organizations as cards
@@ -86,7 +87,7 @@ async function init() {
  *
  * @param {string} organizationNumber The organization number.
  * @param {string} env The environment of the search the cards show.
- * @returns {Promise<object[]>} The organization with its role groups, from GET /find/roles.
+ * @returns {Promise<import("./roles.js").RoleOrganization[]>} The organization with its role groups, from GET /find/roles.
  */
 async function rolesOf(organizationNumber, env) {
     const params = new URLSearchParams({ env, orgno: organizationNumber, format: "json" });

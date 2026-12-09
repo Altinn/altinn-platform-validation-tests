@@ -581,7 +581,7 @@ fieldset {
     margin-top: 8px;
 }
 
-/* A small text button next to a value, e.g. Kopier. */
+/* A small text button, e.g. Vis daglig leder. */
 .inline-button {
     all: unset;
     margin-left: 8px;
@@ -806,6 +806,13 @@ select[multiple].ds-input {
 
 .copy-button.copied {
     color: var(--ds-color-success-text-default);
+}
+
+/* Smaller in the cards, so a line with one is no taller than the others. */
+.ds-card .copy-button {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
 }
 
 /* The vergefullmakter have long names, so the list shows many lines. */

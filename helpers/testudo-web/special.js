@@ -3,8 +3,8 @@
 // where the data comes from. The cases are in special-cases.js. Data is
 // written with textContent, never as HTML.
 
+import { copyable, element } from "./dom.js";
 import { icon } from "./icons.js";
-import { copyButton } from "./roles.js";
 import { specialCases } from "./special-cases.js";
 
 /**
@@ -91,10 +91,7 @@ function subjectCard(subject) {
     const list = element("dl", "fields");
     for (const fact of subject.facts) {
         const dd = element("dd", "");
-        dd.append(element("span", fact.copy ? "mono" : "", fact.value));
-        if (fact.copy) {
-            dd.append(copyButton(fact.value, fact.label));
-        }
+        dd.append(fact.copy ? copyable(fact.value, fact.label, "mono") : fact.value);
         list.append(element("dt", "", fact.label), dd);
     }
     box.append(list);
@@ -122,23 +119,4 @@ function externalLink(link, className, variant) {
         a.dataset.size = "sm";
     }
     return a;
-}
-
-/**
- * Makes an element with classes and text.
- *
- * @param {string} tag The tag, e.g. div.
- * @param {string} className The classes.
- * @param {string} [text] The text.
- * @returns {HTMLElement} The element.
- */
-function element(tag, className, text) {
-    const e = document.createElement(tag);
-    if (className) {
-        e.className = className;
-    }
-    if (text !== undefined) {
-        e.textContent = text;
-    }
-    return e;
 }

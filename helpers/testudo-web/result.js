@@ -5,9 +5,10 @@
 
 import { tableColumns } from "./columns.js";
 import { parseCSV } from "./csv.js";
+import { copyable } from "./dom.js";
 import { icon } from "./icons.js";
 import { guardianshipLinks } from "./links.js";
-import { copyButton as copyValueButton, renderRoles } from "./roles.js";
+import { renderRoles } from "./roles.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
@@ -38,7 +39,7 @@ let findRoles = null;
 /**
  * Wires up Copy and Download.
  *
- * @param {function(string, string): Promise<object[]>} rolesOf Gets the roles in an organization with an organization number in an environment, for the role cards.
+ * @param {function(string, string): Promise<import("./roles.js").RoleOrganization[]>} rolesOf Gets the roles in an organization with an organization number in an environment, for the role cards.
  */
 export function setUpResult(rolesOf) {
     findRoles = rolesOf;
@@ -152,7 +153,7 @@ function showTable(search, rows) {
     const [header = [], ...body] = rows;
     const orgnoColumn = search.mode === "organizations" ? header.indexOf("organizationIdentifier") : -1;
     const verges = Boolean(search.vergeRelation) && header.includes("wardPartyUuid");
-    const columns = tableColumns(search.mode, header, Boolean(search.vergeRelation));
+    const columns = tableColumns(header, Boolean(search.vergeRelation));
     const headRow = table.tHead.insertRow();
     if (orgnoColumn >= 0 || verges) {
         headRow.append(document.createElement("th"));
@@ -209,43 +210,6 @@ function showTable(search, rows) {
     }
     table.hidden = false;
     return body.length;
-}
-
-/**
- * Makes a value with a button that copies it, e.g. a fødselsnummer. The
- * button shows a check for a moment when it has copied, and does not open
- * the row it is in.
- *
- * @param {string} value The value.
- * @param {string} label What the value is, for screen readers.
- * @param {string} [className] More classes for the value.
- * @returns {HTMLElement} The value and the button.
- */
-function copyable(value, label, className = "") {
-    const box = document.createElement("span");
-    box.className = `copyable ${className}`.trim();
-    const text = Object.assign(document.createElement("span"), { textContent: value });
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "copy-button", title: "Kopier" });
-    button.setAttribute("aria-label", `Kopier ${label}`);
-    button.append(icon("copy"));
-    button.addEventListener("click", async (event) => {
-        event.stopPropagation();
-        try {
-            await navigator.clipboard.writeText(value);
-            button.replaceChildren(icon("check"));
-            button.classList.add("copied");
-            button.title = "Kopiert";
-        } catch {
-            button.title = "Kunne ikke kopiere";
-        }
-        setTimeout(() => {
-            button.replaceChildren(icon("copy"));
-            button.classList.remove("copied");
-            button.title = "Kopier";
-        }, 1500);
-    });
-    box.append(text, button);
-    return box;
 }
 
 /**
@@ -339,9 +303,8 @@ function guardianshipCard(title, iconName, personIdentifier, name, text, href) {
     const who = Object.assign(document.createElement("p"), { className: "who", textContent: name ?? "" });
     const fnr = document.createElement("p");
     fnr.className = "small";
-    fnr.append(Object.assign(document.createElement("span"), { className: "mono", textContent: personIdentifier ?? "" }));
     if (personIdentifier) {
-        fnr.append(copyValueButton(personIdentifier, `fødselsnummeret til ${name ?? personIdentifier}`));
+        fnr.append(copyable(personIdentifier, `fødselsnummeret til ${name ?? personIdentifier}`, "mono"));
     }
     const link = Object.assign(document.createElement("a"), { className: "ds-link", href, target: "_blank", rel: "noopener noreferrer", textContent: `${text} ↗` });
     const hint = Object.assign(document.createElement("p"), { className: "hint", textContent: "Logg inn med dette fødselsnummeret." });
@@ -407,5 +370,6 @@ function download() {
     link.href = URL.createObjectURL(new Blob([result.body], { type: result.type }));
     link.download = result.filename;
     link.click();
-    URL.revokeObjectURL(link.href);
+    // Revoked at once, the download can be cancelled in Firefox.
+    setTimeout(() => URL.revokeObjectURL(link.href));
 }

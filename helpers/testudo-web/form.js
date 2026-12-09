@@ -70,7 +70,7 @@ let mode = modes[0];
 /**
  * Fills the form with the choices and wires up its events.
  *
- * @param {object} options The choices from GET /options.
+ * @param {import("./api.js").Options} options The choices from GET /options.
  * @param {function(): void} onSubmit Called when the form is sent.
  */
 export function setUpForm(options, onSubmit) {

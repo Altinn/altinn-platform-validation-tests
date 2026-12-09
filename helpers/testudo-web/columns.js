@@ -103,12 +103,11 @@ function lowerFirst(text) {
  * the ward another, Har verge, shown as a person: the name, and the
  * fødselsnummer under it.
  *
- * @param {string} mode persons or organizations.
  * @param {string[]} header testudo's names for the columns, in order.
  * @param {boolean} verges Whether verges were found.
  * @returns {Array<{label: string, icon?: string, columns: number[], identifier?: boolean, role?: boolean, person?: {fnr?: number, name?: number}}>} The columns, with the indexes of testudo's columns they show.
  */
-export function tableColumns(mode, header, verges) {
+export function tableColumns(header, verges) {
     const shown = header.flatMap((name, i) => shownInTable(name) ? [i] : []);
     const single = (i, label) => ({
         label,
