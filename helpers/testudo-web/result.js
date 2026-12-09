@@ -193,18 +193,59 @@ function showTable(search, rows) {
             if (column.person) {
                 cell.append(
                     Object.assign(document.createElement("span"), { className: "person-name", textContent: values[column.person.name] ?? "" }),
-                    Object.assign(document.createElement("span"), { className: "person-fnr", textContent: values[column.person.fnr] ?? "" }),
+                    copyable(values[column.person.fnr] ?? "", `fødselsnummeret i ${column.label}`, "person-fnr"),
                 );
             } else {
                 // Roles come as e.g. daglig-leder.
                 const value = values[column.columns[0]];
-                cell.textContent = column.role ? value.replaceAll("-", " ") : value;
+                if (column.identifier && value) {
+                    cell.append(copyable(value, column.label));
+                } else {
+                    cell.textContent = column.role ? value.replaceAll("-", " ") : value;
+                }
                 cell.classList.toggle("mono", Boolean(column.identifier));
             }
         }
     }
     table.hidden = false;
     return body.length;
+}
+
+/**
+ * Makes a value with a button that copies it, e.g. a fødselsnummer. The
+ * button shows a check for a moment when it has copied, and does not open
+ * the row it is in.
+ *
+ * @param {string} value The value.
+ * @param {string} label What the value is, for screen readers.
+ * @param {string} [className] More classes for the value.
+ * @returns {HTMLElement} The value and the button.
+ */
+function copyable(value, label, className = "") {
+    const box = document.createElement("span");
+    box.className = `copyable ${className}`.trim();
+    const text = Object.assign(document.createElement("span"), { textContent: value });
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "copy-button", title: "Kopier" });
+    button.setAttribute("aria-label", `Kopier ${label}`);
+    button.append(icon("copy"));
+    button.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        try {
+            await navigator.clipboard.writeText(value);
+            button.replaceChildren(icon("check"));
+            button.classList.add("copied");
+            button.title = "Kopiert";
+        } catch {
+            button.title = "Kunne ikke kopiere";
+        }
+        setTimeout(() => {
+            button.replaceChildren(icon("copy"));
+            button.classList.remove("copied");
+            button.title = "Kopier";
+        }, 1500);
+    });
+    box.append(text, button);
+    return box;
 }
 
 /**

@@ -770,3 +770,40 @@ select[multiple].ds-input {
 .results:has(.search-summary.stale) .result {
     opacity: 0.55;
 }
+
+/* A value in the table with a button that copies it. */
+.copyable {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.person-fnr.copyable {
+    display: flex;
+}
+
+.copy-button {
+    all: unset;
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--ds-color-neutral-text-subtle);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.copy-button:hover {
+    color: var(--ds-color-accent-text-default);
+    background: var(--ds-color-accent-surface-tinted);
+}
+
+.copy-button:focus-visible {
+    outline: 2px solid var(--ds-color-focus-outer, var(--ink));
+    outline-offset: 1px;
+}
+
+.copy-button.copied {
+    color: var(--ds-color-success-text-default);
+}

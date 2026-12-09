@@ -118,7 +118,7 @@ export const specialCases = [
     {
         id: "many-consents",
         title: "Personer med mange samtykker",
-        icon: "check",
+        icon: "check-circle",
         summary: "Personer som får nye samtykkeforespørsler hver ukedag fra Playwright-testene i tilgangsstyring.",
         use: "Aktive samtykker og samtykkeloggen, med samtykker av ulike typer, godkjente og avviste.",
         subjects: Object.fromEntries(["at22", "at23", "tt02"].map((env) => [env, [
