@@ -1,5 +1,6 @@
 // The roles in organizations as cards: the organization first, then a card
-// per role group with who has each role. Made from GET /find/roles in JSON.
+// per role group with who has each role. Made from GET /find/roles in JSON,
+// and shown when an organization in the table is opened.
 // Data is written with textContent, never as HTML.
 
 // Where an organization is shown in Enhetsregisteret's test environment.
@@ -18,16 +19,6 @@ export function renderRoles(organizations, findRoles) {
         fragment.append(organizationCard(organization), groupCards(organization.groups, findRoles));
     }
     return fragment;
-}
-
-/**
- * Counts the roles in the organizations.
- *
- * @param {object[]} organizations The organizations from GET /find/roles.
- * @returns {number} The number of roles.
- */
-export function roleCount(organizations) {
-    return organizations.reduce((sum, o) => sum + o.groups.reduce((n, g) => n + g.roles.length, 0), 0);
 }
 
 /**

@@ -93,3 +93,38 @@
 .fields dd {
     overflow-wrap: anywhere;
 }
+
+/* A row that opens to more about it, in a row below. */
+.expandable-row {
+    cursor: pointer;
+}
+
+.expandable-row.open > td {
+    background: var(--bs-primary-bg-subtle);
+}
+
+.expandable-row.open > td:first-child {
+    box-shadow: inset 3px 0 var(--bs-primary);
+}
+
+.row-toggle {
+    font-size: 1.25rem;
+    transition: transform 0.15s;
+}
+
+.row-toggle[aria-expanded="true"] {
+    transform: rotate(90deg);
+}
+
+.details-row > td {
+    padding: 1rem;
+    background: var(--bs-tertiary-bg);
+    font-family: var(--bs-body-font-family);
+}
+
+/* A button as small as the text it stands next to. */
+.link-button {
+    --bs-btn-padding-x: 0.25rem;
+    --bs-btn-padding-y: 0;
+    line-height: 1;
+}

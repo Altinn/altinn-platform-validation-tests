@@ -24,7 +24,6 @@
             <ul class="nav nav-underline">
                 <li class="nav-item"><a class="nav-link active" aria-current="page" href="#persons" data-mode="persons">Personer</a></li>
                 <li class="nav-item"><a class="nav-link" href="#organizations" data-mode="organizations">Virksomheter</a></li>
-                <li class="nav-item"><a class="nav-link" href="#roles" data-mode="roles">Roller</a></li>
             </ul>
         </nav>
     </header>
@@ -99,7 +98,8 @@
                             <div class="mb-3">
                                 <label for="orgno" class="form-label">Organisasjonsnumre</label>
                                 <input id="orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="313490114,312495333">
-                                <div class="form-text">Kommaseparert. Henter én av hver, så antall brukes ikke.</div>
+                                <div class="form-text">Kommaseparert. Henter én av hver, så antall brukes ikke, og viser hvem som har
+                                    rollene i hver.</div>
                             </div>
                         </fieldset>
 
@@ -135,19 +135,7 @@
                         </div>
                     </fieldset>
 
-                    <fieldset id="roles" data-endpoint="/find/roles" data-command="find roles" disabled hidden>
-                        <div class="mb-3">
-                            <label for="roles-orgno" class="form-label">Organisasjonsnumre</label>
-                            <div class="input-group">
-                                <input id="roles-orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="310343013,314255275">
-                                <button id="random-organization" type="button" class="btn btn-outline-secondary">Tilfeldig</button>
-                            </div>
-                            <div class="form-text">Kommaseparert. Viser hvem som har hver rolle, også fratrådte.
-                                Tilfeldig velger et AS som finnes i Register.</div>
-                        </div>
-                    </fieldset>
-
-                    <div id="json-option" class="form-check mb-3">
+                    <div class="form-check mb-3">
                         <input id="json" type="checkbox" class="form-check-input">
                         <label for="json" class="form-check-label">Alt som JSON i stedet for kolonner</label>
                     </div>
@@ -170,7 +158,6 @@
                         <button id="download" type="button" class="btn btn-sm btn-outline-secondary" disabled>Last ned</button>
                     </div>
                     <div id="error" class="alert m-3" role="alert" hidden></div>
-                    <div id="roles-view" class="result p-3" hidden></div>
                     <div class="table-responsive result">
                         <table id="table" class="table table-sm table-striped table-hover mb-0" hidden>
                             <thead class="table-light"></thead>

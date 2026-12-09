@@ -1,8 +1,8 @@
 // The form: fills it with the choices from GET /options, shows the fields
 // that apply to what is chosen, and turns it into the query parameters of
 // the endpoint. Only what is shown is sent, since a disabled field is left
-// out of the form data. What to find, persons, organizations or roles, is
-// chosen in the navbar, and is in the address, e.g. #roles.
+// out of the form data. What to find, persons or organizations, is chosen in
+// the navbar, and is in the address, e.g. #organizations.
 
 import { commandLine } from "./command.js";
 
@@ -10,7 +10,6 @@ const navLinks = [...document.querySelectorAll("a[data-mode]")];
 const modes = navLinks.map((link) => link.dataset.mode);
 const form = document.getElementById("find-form");
 const findButton = document.getElementById("find");
-const randomButton = document.getElementById("random-organization");
 const jsonBox = document.getElementById("json");
 const command = document.getElementById("command");
 const unitTypeSelect = document.getElementById("unit-type");
@@ -24,8 +23,8 @@ let personRoles = [];
 let personRolesByUnitType = {};
 let personRolesByOrganizationRole = {};
 
-// What to find: persons, organizations or roles. It is also the id of the
-// fieldset with the fields for it.
+// What to find: persons or organizations. It is also the id of the fieldset
+// with the fields for it.
 let mode = modes[0];
 
 /**
@@ -65,8 +64,8 @@ export function setUpForm(options, onSubmit) {
                 return;
             }
             // Followed, the link would scroll to the fieldset with the same
-            // id. The organizations of a roles search are dropped from the
-            // address, since they would bring Roles back on reload.
+            // id. The organization numbers of a search are dropped from the
+            // address, since they would bring that search back on reload.
             event.preventDefault();
             history.pushState(null, "", `${location.pathname}#${link.dataset.mode}`);
             setMode(link.dataset.mode);
@@ -80,7 +79,7 @@ export function setUpForm(options, onSubmit) {
 /**
  * Gives what the form asks for.
  *
- * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons, organizations or roles, the path of the endpoint, and its query parameters.
+ * @returns {{mode: string, endpoint: string, params: URLSearchParams}} persons or organizations, the path of the endpoint, and its query parameters.
  */
 export function currentSearch() {
     const fieldset = activeFieldset();
@@ -97,25 +96,25 @@ export function currentEnv() {
 }
 
 /**
- * Switches to Roles and puts organization numbers in the form, as if they
- * were typed.
+ * Switches to finding organizations by organization number, and puts the
+ * numbers in the form, as if they were typed.
  *
  * @param {string} organizationNumbers Comma-separated organization numbers.
  * @param {string} [env] The environment, if it should change and is one of the choices.
  */
-export function setRoleOrganizations(organizationNumbers, env) {
-    document.getElementById("roles-orgno").value = organizationNumbers;
+export function setOrganizationNumbers(organizationNumbers, env) {
+    form.elements.by.value = "orgno";
+    form.elements.orgno.value = organizationNumbers;
     if (env && [...form.elements.env.options].some((option) => option.value === env)) {
         form.elements.env.value = env;
     }
-    setMode("roles");
+    setMode("organizations");
 }
 
 /**
- * Shows the fields for persons, organizations or roles, and marks it in the
- * navbar.
+ * Shows the fields for persons or organizations, and marks it in the navbar.
  *
- * @param {string} newMode persons, organizations or roles.
+ * @param {string} newMode persons or organizations.
  */
 function setMode(newMode) {
     mode = newMode;
@@ -132,13 +131,14 @@ function setMode(newMode) {
 }
 
 /**
- * Gives what to find from the address, e.g. #roles, or persons when it says
- * nothing.
+ * Gives what to find from the address, e.g. #organizations, or persons when
+ * it says nothing. #roles, from before the roles were shown under
+ * organizations, gives organizations.
  *
- * @returns {string} persons, organizations or roles.
+ * @returns {string} persons or organizations.
  */
 function modeInAddress() {
-    const fromHash = location.hash.slice(1);
+    const fromHash = location.hash.slice(1) === "roles" ? "organizations" : location.hash.slice(1);
     return modes.includes(fromHash) ? fromHash : modes[0];
 }
 
@@ -149,7 +149,7 @@ function modeInAddress() {
  * @param {boolean} busy Whether a request is running.
  */
 export function setBusy(busy) {
-    findButton.disabled = randomButton.disabled = busy;
+    findButton.disabled = busy;
     findButton.querySelector(".spinner-border").hidden = !busy;
     findButton.querySelector(".label").textContent = busy ? "Finner…" : "Finn";
 }
@@ -220,8 +220,6 @@ function update() {
     for (const input of form.querySelectorAll("input[name=column]")) {
         input.disabled = jsonBox.checked;
     }
-    // Roles are always JSON, shown as cards.
-    document.getElementById("json-option").hidden = mode === "roles";
 
     command.textContent = commandLine(activeFieldset().dataset.command, parameters());
 }
@@ -259,8 +257,7 @@ function listPersonRoles(by) {
 }
 
 /**
- * Gives the fieldset for persons, organizations or roles, whichever is
- * chosen.
+ * Gives the fieldset for persons or organizations, whichever is chosen.
  *
  * @returns {HTMLFieldSetElement} The fieldset.
  */
@@ -283,8 +280,7 @@ function parameters() {
         }
     }
 
-    // The roles are shown as cards, made from the JSON.
-    if (jsonBox.checked || mode === "roles") {
+    if (jsonBox.checked) {
         params.set("format", "json");
     } else {
         params.set("format", "csv");
