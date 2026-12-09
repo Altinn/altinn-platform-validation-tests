@@ -52,29 +52,33 @@ var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName
 // through with --role, and empty without it. clientPersonRole, clientSsn,
 // clientUserId, clientUserPartyId and clientUserPartyUuid are the client's
 // leader.
+//
+// The columns that are only set for some organizations (type, the hovedenhet
+// columns and the client's own columns) are optional: they are left empty
+// instead of leaving out the row.
 var organizationColumns = []column[parties.Organization]{
 	{name: "organizationIdentifier", value: func(o parties.Organization) string { return o.OrganizationIdentifier }},
 	{name: "displayName", value: func(o parties.Organization) string { return o.DisplayName }},
 	{name: "partyId", value: func(o parties.Organization) string { return partyID(&o.Party) }},
 	{name: "partyUuid", value: func(o parties.Organization) string { return o.PartyUUID }},
 	{name: "unitType", value: func(o parties.Organization) string { return o.UnitType }},
-	{name: "type", value: func(o parties.Organization) string { return o.Role }},
+	{name: "type", value: func(o parties.Organization) string { return o.Role }, optional: true},
 	{name: "personRole", value: func(o parties.Organization) string { return o.PersonRole }},
 	{name: "ssn", value: func(o parties.Organization) string { return o.Person.PersonIdentifier }},
 	{name: "userId", value: func(o parties.Organization) string { return userID(&o.Person) }},
 	{name: "userPartyId", value: func(o parties.Organization) string { return partyID(&o.Person) }},
 	{name: "userPartyUuid", value: func(o parties.Organization) string { return o.Person.PartyUUID }},
 	{name: "lastName", value: func(o parties.Organization) string { return o.Person.LastName }},
-	{name: "hovedenhetOrganizationIdentifier", value: func(o parties.Organization) string { return hovedenhet(o).OrganizationIdentifier }},
-	{name: "hovedenhetDisplayName", value: func(o parties.Organization) string { return hovedenhet(o).DisplayName }},
-	{name: "hovedenhetPartyId", value: func(o parties.Organization) string { return partyID(o.Hovedenhet) }},
-	{name: "hovedenhetPartyUuid", value: func(o parties.Organization) string { return hovedenhet(o).PartyUUID }},
-	{name: "hovedenhetUnitType", value: func(o parties.Organization) string { return hovedenhet(o).UnitType }},
-	{name: "clientOrganizationIdentifier", value: func(o parties.Organization) string { return clientOf(o).OrganizationIdentifier }},
-	{name: "clientDisplayName", value: func(o parties.Organization) string { return clientOf(o).DisplayName }},
-	{name: "clientPartyId", value: func(o parties.Organization) string { return partyID(o.Client) }},
-	{name: "clientPartyUuid", value: func(o parties.Organization) string { return clientOf(o).PartyUUID }},
-	{name: "clientUnitType", value: func(o parties.Organization) string { return clientOf(o).UnitType }},
+	{name: "hovedenhetOrganizationIdentifier", value: func(o parties.Organization) string { return hovedenhet(o).OrganizationIdentifier }, optional: true},
+	{name: "hovedenhetDisplayName", value: func(o parties.Organization) string { return hovedenhet(o).DisplayName }, optional: true},
+	{name: "hovedenhetPartyId", value: func(o parties.Organization) string { return partyID(o.Hovedenhet) }, optional: true},
+	{name: "hovedenhetPartyUuid", value: func(o parties.Organization) string { return hovedenhet(o).PartyUUID }, optional: true},
+	{name: "hovedenhetUnitType", value: func(o parties.Organization) string { return hovedenhet(o).UnitType }, optional: true},
+	{name: "clientOrganizationIdentifier", value: func(o parties.Organization) string { return clientOf(o).OrganizationIdentifier }, optional: true},
+	{name: "clientDisplayName", value: func(o parties.Organization) string { return clientOf(o).DisplayName }, optional: true},
+	{name: "clientPartyId", value: func(o parties.Organization) string { return partyID(o.Client) }, optional: true},
+	{name: "clientPartyUuid", value: func(o parties.Organization) string { return clientOf(o).PartyUUID }, optional: true},
+	{name: "clientUnitType", value: func(o parties.Organization) string { return clientOf(o).UnitType }, optional: true},
 	{name: "clientPersonRole", value: func(o parties.Organization) string { return o.ClientPersonRole }},
 	{name: "clientSsn", value: func(o parties.Organization) string { return clientPersonOf(o).PersonIdentifier }},
 	{name: "clientUserId", value: func(o parties.Organization) string { return userID(o.ClientPerson) }},
@@ -358,15 +362,17 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		fmt.Fprintf(log, "Warning: found only %d of %d requested organizations.\n", len(organizations), count)
 	}
 
+	written := len(organizations)
 	switch format {
 	case formatCSV:
-		skipped, err := writeCSV(out, organizations, columns)
-		if skipped > 0 {
-			fmt.Fprintf(log, "Skipped %d rows with missing values (e.g. a person without a user, hovedenhet columns for an organization that is not an underenhet, or client columns without --role).\n", skipped)
-		}
+		res, err := writeCSV(out, organizations, columns)
 		if err != nil {
 			return err
 		}
+		if err := reportCSV(log, res, "organizations"); err != nil {
+			return err
+		}
+		written = res.written
 	case formatJSON:
 		if err := writeJSON(out, organizations); err != nil {
 			return err
@@ -374,7 +380,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	default:
 		writeOrganizationsText(out, organizations)
 	}
-	fmt.Fprintf(log, "-> %d organizations\n", len(organizations))
+	fmt.Fprintf(log, "-> %d organizations\n", written)
 	return nil
 }
 

@@ -86,6 +86,10 @@ func validateOutput[T any](o outputOptions, jsonOutput bool, all []column[T], de
 type column[T any] struct {
 	name  string
 	value func(T) string
+	// optional columns can be empty, e.g. the hovedenhet of an organization
+	// that is not an underenhet. A row with an empty value in any other
+	// column is left out, since the tests need complete rows.
+	optional bool
 }
 
 // selectColumns looks up the columns in spec (comma-separated), or defaults if
@@ -111,37 +115,66 @@ func selectColumns[T any](all []column[T], spec string, defaults []string) ([]co
 	return selected, nil
 }
 
-// writeCSV writes rows with the selected columns. Rows with a missing value
-// are skipped, since the tests need complete rows, and the number skipped is
-// returned.
-func writeCSV[T any](out io.Writer, rows []T, columns []column[T]) (int, error) {
+// csvResult is how many rows writeCSV wrote and left out, and the columns
+// that were empty in the rows it left out.
+type csvResult struct {
+	written, skipped int
+	emptyColumns     []string
+}
+
+// writeCSV writes rows with the selected columns. Rows with an empty value in
+// a column that is not optional are left out, since the tests need complete
+// rows.
+func writeCSV[T any](out io.Writer, rows []T, columns []column[T]) (csvResult, error) {
+	var res csvResult
 	w := csv.NewWriter(out)
 	header := make([]string, len(columns))
 	for i, c := range columns {
 		header[i] = c.name
 	}
 	if err := w.Write(header); err != nil {
-		return 0, err
+		return res, err
 	}
 
-	skipped := 0
 	for _, r := range rows {
 		row := make([]string, len(columns))
 		complete := true
 		for i, c := range columns {
 			row[i] = c.value(r)
-			complete = complete && row[i] != ""
+			if row[i] == "" && !c.optional {
+				complete = false
+				if !slices.Contains(res.emptyColumns, c.name) {
+					res.emptyColumns = append(res.emptyColumns, c.name)
+				}
+			}
 		}
 		if !complete {
-			skipped++
+			res.skipped++
 			continue
 		}
 		if err := w.Write(row); err != nil {
-			return skipped, err
+			return res, err
 		}
+		res.written++
 	}
 	w.Flush()
-	return skipped, w.Error()
+	return res, w.Error()
+}
+
+// reportCSV says how many rows writeCSV left out, and why, in log. noun is
+// what the rows are, e.g. organizations. When every row was left out it is an
+// error, so an empty file is not mistaken for a result.
+func reportCSV(log io.Writer, res csvResult, noun string) error {
+	if res.skipped == 0 {
+		return nil
+	}
+	columns := strings.Join(res.emptyColumns, ", ")
+	if res.written == 0 {
+		return fmt.Errorf("%w: all %d %s were left out of the CSV, since they have no value for %s. Leave out those columns, or ask for other %s",
+			errs.NotFound, res.skipped, noun, columns, noun)
+	}
+	fmt.Fprintf(log, "Warning: left out %d of %d %s, since they have no value for %s.\n", res.skipped, res.written+res.skipped, noun, columns)
+	return nil
 }
 
 // withOutFile runs write against stdout, or against a buffer that is written
