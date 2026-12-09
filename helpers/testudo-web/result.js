@@ -220,7 +220,9 @@ function showTable(search, rows) {
  */
 function rowToggle(tr, width, label, fill) {
     const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "row-toggle", textContent: "▸" });
+    Object.assign(button, { type: "button", className: "row-toggle" });
+    // A chevron that turns down when the row is open.
+    button.append(icon("chevron-right"));
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-label", label);
     let detailsRow = null;
@@ -230,7 +232,6 @@ function rowToggle(tr, width, label, fill) {
         event.stopPropagation();
         const open = button.getAttribute("aria-expanded") !== "true";
         button.setAttribute("aria-expanded", String(open));
-        button.textContent = open ? "▾" : "▸";
         tr.classList.toggle("open", open);
         if (detailsRow) {
             detailsRow.hidden = !open;

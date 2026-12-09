@@ -408,12 +408,30 @@ fieldset {
     box-shadow: inset 3px 0 0 var(--ink);
 }
 
+/* The chevron that opens a row: large enough to see and hit, and it turns
+   down when the row is open. */
 .row-toggle {
     all: unset;
-    width: 1rem;
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
     color: var(--ink);
-    font-size: var(--t-body);
+    font-size: 18px;
     cursor: pointer;
+}
+
+.row-toggle .icon {
+    transition: transform 0.15s;
+}
+
+.row-toggle[aria-expanded="true"] .icon {
+    transform: rotate(90deg);
+}
+
+.expandable-row:hover .row-toggle {
+    background: var(--ds-color-neutral-surface-tinted);
 }
 
 /* A person in a cell: the name, and the fødselsnummer under it. */
