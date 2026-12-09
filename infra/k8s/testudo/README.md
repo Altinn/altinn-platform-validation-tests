@@ -36,14 +36,15 @@ kubectl rollout restart deployment/testudo -n testudo
 ## Deploy
 
 The [Deploy testudo](../../../.github/workflows/deploy-testudo.yml) workflow
-applies the manifests when they change on main, and waits for the new pod to be
-ready. It can also be run by hand. The Secret must exist first: the workflow
-cannot make it, and without it the pod never starts.
+runs when the manifests or testudo change on main, and can also be run by
+hand. It builds the testudo image from that commit, pushes it as
+`testudo:deploy-<commit>`, and applies the manifests with the Deployment pinned
+to the digest of that image, so there is no tag to change. It then waits for
+the new pod to be ready. The Secret must exist first: the workflow cannot make
+it, and without it the pod never starts.
 
-To deploy a new image, change the tag in `deployment.yaml` to the commit of the
-"Build and push k6 and testudo images" run that built it.
-
-By hand, with access to the cluster:
+By hand, with access to the cluster, which runs the `latest` image from the
+"Build and push k6 and testudo images" workflow instead:
 
 ```bash
 kubectl apply -f infra/k8s/testudo/
