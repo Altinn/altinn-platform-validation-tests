@@ -6,7 +6,6 @@
 import { tableColumns } from "./columns.js";
 import { parseCSV } from "./csv.js";
 import { copyable, iconButton } from "./dom.js";
-import { icon } from "./icons.js";
 import { guardianshipLinks } from "./links.js";
 import { renderRoles } from "./roles.js";
 
@@ -160,10 +159,7 @@ function showTable(search, rows) {
     }
     for (const column of columns) {
         const th = document.createElement("th");
-        if (column.icon) {
-            th.append(icon(column.icon), " ");
-        }
-        th.append(column.label);
+        th.textContent = column.label;
         headRow.append(th);
     }
     // The cards look up in the environment the organizations were found in,
@@ -276,8 +272,8 @@ function guardianshipView(pair, env) {
     const row = document.createElement("div");
     row.className = "card-pair";
     row.append(
-        guardianshipCard("Verge", "shield-check", pair.personIdentifier, pair.displayName, "Gå til vergemål i Altinn", links.verge),
-        guardianshipCard("Har verge", "person", pair.wardPersonIdentifier, pair.wardDisplayName, "Gå til vergemål-fullmaktsoversikt", links.ward),
+        guardianshipCard("Verge", pair.personIdentifier, pair.displayName, "Gå til vergemål i Altinn", links.verge),
+        guardianshipCard("Har verge", pair.wardPersonIdentifier, pair.wardDisplayName, "Gå til vergemål-fullmaktsoversikt", links.ward),
     );
     return row;
 }
@@ -287,17 +283,14 @@ function guardianshipView(pair, env) {
  * the link.
  *
  * @param {string} title Verge or Har verge.
- * @param {string} iconName The icon, as in the column name.
  * @param {string} personIdentifier The person's fødselsnummer, to log in with.
  * @param {string} name The person's name.
  * @param {string} text The text of the link.
  * @param {string} href The link.
  * @returns {HTMLElement} The card.
  */
-function guardianshipCard(title, iconName, personIdentifier, name, text, href) {
-    const heading = document.createElement("p");
-    heading.className = "overline";
-    heading.append(icon(iconName), ` ${title}`);
+function guardianshipCard(title, personIdentifier, name, text, href) {
+    const heading = Object.assign(document.createElement("p"), { className: "overline", textContent: title });
     const who = Object.assign(document.createElement("p"), { className: "who", textContent: name ?? "" });
     const fnr = document.createElement("p");
     fnr.className = "small";

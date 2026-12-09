@@ -97,7 +97,7 @@ function lowerFirst(text) {
 
 /**
  * Gives the columns of the table: which of testudo's columns each shows, and
- * its name and icon. Columns for export only are left out, and identifiers
+ * its name. Columns for export only are left out, and identifiers
  * are marked, to be shown in monospace. When verges were found, the
  * fødselsnummer and name of the verge are one column, Verge, and those of
  * the ward another, Har verge, shown as a person: the name, and the
@@ -105,7 +105,7 @@ function lowerFirst(text) {
  *
  * @param {string[]} header testudo's names for the columns, in order.
  * @param {boolean} verges Whether verges were found.
- * @returns {Array<{label: string, icon?: string, columns: number[], identifier?: boolean, role?: boolean, person?: {fnr?: number, name?: number}}>} The columns, with the indexes of testudo's columns they show.
+ * @returns {Array<{label: string, columns: number[], identifier?: boolean, role?: boolean, person?: {fnr?: number, name?: number}}>} The columns, with the indexes of testudo's columns they show.
  */
 export function tableColumns(header, verges) {
     const shown = header.flatMap((name, i) => shownInTable(name) ? [i] : []);
@@ -119,14 +119,13 @@ export function tableColumns(header, verges) {
         return shown.map((i) => single(i, columnLabel(header[i])));
     }
     const pairs = [
-        { label: "Verge", icon: "shield-check", names: ["personIdentifier", "displayName"] },
-        { label: "Har verge", icon: "person", names: ["wardPersonIdentifier", "wardDisplayName"] },
+        { label: "Verge", names: ["personIdentifier", "displayName"] },
+        { label: "Har verge", names: ["wardPersonIdentifier", "wardDisplayName"] },
     ];
     const index = (name) => shown.find((i) => header[i] === name);
     const combined = pairs
-        .map(({ label, icon, names: [fnr, name] }) => ({
+        .map(({ label, names: [fnr, name] }) => ({
             label,
-            icon,
             columns: [index(fnr), index(name)].filter((i) => i !== undefined),
             person: { fnr: index(fnr), name: index(name) },
         }))

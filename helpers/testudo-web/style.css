@@ -511,16 +511,6 @@ select[multiple].ds-input {
     gap: 20px;
 }
 
-.special-head {
-    display: flex;
-    gap: 14px;
-}
-
-.special-icon {
-    color: var(--ds-color-accent-text-default);
-    font-size: 24px;
-}
-
 .special-use,
 .subjects,
 .special-empty,

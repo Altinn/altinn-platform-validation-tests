@@ -22,7 +22,6 @@ const amFrontend = "https://github.com/Altinn/altinn-access-management-frontend/
  * @typedef {object} SpecialCase
  * @property {string} id A name for it, for the page.
  * @property {string} title What the test subjects are.
- * @property {string} icon The icon, from icons.js.
  * @property {string} summary One line about them.
  * @property {string} use What to test with them.
  * @property {{[env: string]: Subject[]}} subjects The test subjects in each environment.
@@ -79,7 +78,6 @@ export const specialCases = [
     {
         id: "many-parties",
         title: "Personer som kan handle på vegne av mange",
-        icon: "people",
         summary: "Personer som kan handle på vegne av tusenvis av virksomheter og personer.",
         use: "Aktørvalget, «Alle virksomheter» i arbeidsflaten, og ytelsen til authorized parties.",
         subjects: {
@@ -118,7 +116,6 @@ export const specialCases = [
     {
         id: "many-consents",
         title: "Personer med mange samtykker",
-        icon: "check-circle",
         summary: "Personer som får nye samtykkeforespørsler hver ukedag fra Playwright-testene i tilgangsstyring.",
         use: "Aktive samtykker og samtykkeloggen, med samtykker av ulike typer, godkjente og avviste.",
         subjects: Object.fromEntries(["at22", "at23", "tt02"].map((env) => [env, [
@@ -158,7 +155,6 @@ export const specialCases = [
     {
         id: "system-users",
         title: "Systembrukere",
-        icon: "gear",
         summary: "Virksomheter med systembrukere, og personene som kan styre dem.",
         use: "Oversikten over systembrukere, endringsforespørsler med sideinndeling, og godkjenning av forespørsler.",
         subjects: {
@@ -216,7 +212,6 @@ export const specialCases = [
     {
         id: "system-user-app",
         title: "Altinn-app som kan sendes inn med systembruker",
-        icon: "app",
         summary: "Bruksmønster-testtjenesten, som en systembruker kan instansiere og sende inn.",
         use: "Innsending fra fagsystem via systembruker, fra start til slutt.",
         subjects: {
@@ -249,7 +244,6 @@ export const specialCases = [
     {
         id: "many-poa-holders",
         title: "Virksomhet med mange fullmaktshavere",
-        icon: "building",
         summary: "En virksomhet der tilgangspakkene er gitt til mange personer, opptil 100 på én pakke.",
         use: "Lister over hvem som har en tilgangspakke, og forhåndsvisning av fullmaktshavere.",
         subjects: Object.fromEntries(["at22", "at23", "tt02"].map((env) => [env, [{

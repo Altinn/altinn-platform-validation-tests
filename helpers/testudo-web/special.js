@@ -4,7 +4,6 @@
 // written with textContent, never as HTML.
 
 import { copyable, element } from "./dom.js";
-import { icon } from "./icons.js";
 import { specialCases } from "./special-cases.js";
 
 /**
@@ -29,15 +28,9 @@ function caseCard(specialCase, env) {
     card.dataset.color = "neutral";
     card.id = `case-${specialCase.id}`;
 
-    const head = element("div", "special-head");
-    const badge = element("span", "special-icon");
-    badge.append(icon(specialCase.icon));
-    const titles = element("div", "");
     const title = element("h3", "ds-heading", specialCase.title);
     title.dataset.size = "xs";
-    titles.append(title, element("p", "subtle", specialCase.summary));
-    head.append(badge, titles);
-    card.append(head);
+    card.append(title, element("p", "subtle", specialCase.summary));
 
     const use = element("p", "small special-use");
     use.append(element("span", "overline", "Til test av"), " ", specialCase.use);
