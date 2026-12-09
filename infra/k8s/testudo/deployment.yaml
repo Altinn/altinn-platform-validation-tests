@@ -1,6 +1,8 @@
-# testudo serve, the test data API, in the k6 cluster. The image is built from
-# infra/images/testudo/Dockerfile by the "Build and push k6 and testudo images"
-# workflow, tagged with the commit it was built from.
+# testudo serve, the test data API, in the k6 cluster. The Deploy testudo
+# workflow builds the image from the commit it deploys and puts that image
+# here, pinned by its digest, before it applies this file. Applied by hand, it
+# runs the latest image from the "Build and push k6 and testudo images"
+# workflow.
 #
 # The keys and addresses come from the Secret testudo-config, which is not in
 # git. See README.md for how to create it.
@@ -33,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: testudo
-          image: altinnplatformvalidationtests.azurecr.io/testudo:56461dd
+          image: altinnplatformvalidationtests.azurecr.io/testudo:latest
           args: ["serve", "--addr", ":8080", "--config", "/config/.testudo.yaml"]
           ports:
             - name: http

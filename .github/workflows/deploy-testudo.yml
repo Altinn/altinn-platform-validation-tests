@@ -1,9 +1,15 @@
 name: "Deploy testudo"
 
-# Applies the manifests in infra/k8s/testudo, the Deployment and Service of
-# testudo serve, to the testudo namespace of the k6 cluster, and waits for the
-# new pod to be ready. It runs when they change on main, so a new image is
-# deployed by changing its tag in deployment.yaml, and can be run by hand.
+# Builds the testudo image from the commit it runs on, and applies the manifests
+# in infra/k8s/testudo, the Deployment and Service of testudo serve, to the
+# testudo namespace of the k6 cluster, with the Deployment pinned to the digest
+# of that image. It then waits for the new pod to be ready. It runs when the
+# manifests or testudo change on main, and can be run by hand.
+#
+# The image is pushed as testudo:deploy-<commit>. The "Build and push k6 and
+# testudo images" workflow also builds testudo, as testudo:<commit>, for the
+# k6-action image; the deploy- prefix keeps the two from pushing the same tag,
+# so neither moves a tag the other pushed.
 #
 # The service principal may only apply Deployments and Services in the testudo
 # namespace (the testudo-deploy role in altinn-platform), so the Secret
@@ -15,6 +21,8 @@ on:
       - main
     paths:
       - "infra/k8s/testudo/*.yaml"
+      - "infra/images/testudo/**"
+      - "helpers/testudo/**"
       - ".github/workflows/deploy-testudo.yml"
   workflow_dispatch:
 
@@ -35,12 +43,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Log in to the container registry
+        uses: ./.github/actions/acr-login
+        with:
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push testudo
+        id: build
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: testudo
+          tags: "deploy-${{ github.sha }}"
+          file: infra/images/testudo/Dockerfile
+          context: helpers/testudo
+
+      # The digest names exactly the image that was pushed, so the pod runs it
+      # even if the tag were pushed again.
+      - name: Read the digest of the image
+        id: digest
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+
       - name: Setup k8s client
         uses: ./.github/actions/setup-k8s
         with:
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # --local changes only the file on the runner, not the cluster.
+      - name: Pin the Deployment to the image
+        env:
+          IMAGE: ${{ steps.digest.outputs.image }}
+        run: |
+          kubectl set image --local -f infra/k8s/testudo/deployment.yaml "testudo=$IMAGE" -o yaml > deployment.yaml
+          mv deployment.yaml infra/k8s/testudo/deployment.yaml
+          echo "Deploying $IMAGE"
 
       - name: Apply the manifests
         run: kubectl apply -f infra/k8s/testudo/
