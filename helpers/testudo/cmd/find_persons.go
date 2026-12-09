@@ -39,6 +39,7 @@ var personColumns = []column[parties.Person]{
 	{name: "displayName", value: func(p parties.Person) string { return p.DisplayName }},
 	{name: "lastName", value: func(p parties.Person) string { return p.LastName }},
 	{name: "firstName", value: func(p parties.Person) string { return p.FirstName }},
+	{name: "middleName", value: func(p parties.Person) string { return p.MiddleName }, optional: true},
 	{name: "dateOfDeath", value: func(p parties.Person) string { return p.DateOfDeath }},
 }
 
@@ -161,11 +162,11 @@ func runPersons(ctx context.Context, c *tenor.Client, reg *register.Client, out,
 
 	switch format {
 	case formatCSV:
-		skipped, err := writeCSV(out, persons, columns)
-		if skipped > 0 {
-			fmt.Fprintf(log, "Skipped %d persons with missing values (e.g. without a user).\n", skipped)
+		res, err := writeCSV(out, persons, columns)
+		if err != nil {
+			return err
 		}
-		return err
+		return reportCSV(log, res, "persons")
 	case formatJSON:
 		return writeJSON(out, persons)
 	}
