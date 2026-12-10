@@ -25,10 +25,12 @@ type PersonRole struct {
 //
 // Left out are the roles only organizations have in Tenor, such as revisor,
 // revisoradressat, regnskapsforeradressat, konkursdebitor and
-// personlige-konkurs, and the roles Access Management has that Tenor does
-// not: sameier, kontaktperson-ados, kontaktperson-nuf, kontaktperson-kommune
-// and kontaktperson-revisor. Access Management seems to derive the last
-// four from kontaktperson, which Tenor has.
+// personlige-konkurs (see Roles for those), and the roles Access Management
+// has that Tenor does not: sameier, mva-utfyller, mva-signerer, the
+// parti-organ roles, kontaktperson-ados, kontaktperson-nuf,
+// kontaktperson-kommune and kontaktperson-revisor. Access Management seems to
+// derive the last four from kontaktperson, which Tenor has. A stifter can be
+// an organization too; only persons are fetched here.
 var PersonRoles = []PersonRole{
 	{Name: "daglig-leder", Code: "DAGL"},
 	{Name: "innehaver", Code: "INNH"},
@@ -53,6 +55,10 @@ var PersonRoles = []PersonRole{
 	{Name: "bostyrer", Code: "BOBE"},
 	// The spelling is Access Management's.
 	{Name: "kontorfelleskapmedlem", Code: "KTRF"},
+	// The spelling is Access Management's.
+	{Name: "elektronisk-signeringsrettig", Code: "ESGR"},
+	{Name: "elektronisk-signeringsrett-tildeler", Code: "ETDL"},
+	{Name: "stifter", Code: "STFT"},
 }
 
 // PersonRoleNames are the names in PersonRoles, for help texts and error
@@ -72,6 +78,25 @@ func FindPersonRole(name string) (PersonRole, error) {
 		return PersonRole{}, fmt.Errorf("%w: unknown person role %q, use one of %s", errs.Invalid, name, PersonRoleNames())
 	}
 	return PersonRoles[i], nil
+}
+
+// joinPersonRoles gives the names of the roles, comma-separated, e.g.
+// daglig-leder,styreleder.
+func joinPersonRoles(roles []PersonRole) string {
+	names := make([]string, len(roles))
+	for i, r := range roles {
+		names[i] = r.Name
+	}
+	return strings.Join(names, ",")
+}
+
+// personRoleCodes gives the codes of the roles, e.g. DAGL and LEDE.
+func personRoleCodes(roles []PersonRole) []string {
+	codes := make([]string, len(roles))
+	for i, r := range roles {
+		codes[i] = r.Code
+	}
+	return codes
 }
 
 // personRoleByCode looks up the person role with the code from Tenor.

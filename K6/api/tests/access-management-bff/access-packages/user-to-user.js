@@ -6,17 +6,17 @@ import {
     CreateAccessPackageDelegationQueryBuilder,
     DeleteAccessPackageDelegationQueryBuilder,
 } from "../../../../clients/access-management-bff/access-package/index.js";
+import { PersonInputBuilder } from "../../../../clients/access-management-bff/bankruptcy-estate/index.js";
 import {
     ConnectionClient,
     DeleteReporteeConnectionQueryBuilder,
     GetRightHoldersQueryBuilder,
-    ValidatePersonInputBuilder,
 } from "../../../../clients/access-management-bff/connection/index.js";
 import { PersonalTokenBuilder, PersonalTokenGenerator } from "../../../../common-imports.js";
 import { fetchTestData, getItemFromList, getNumberOfVUs, getOptions, lazy, requireEnv, segmentData } from "../../../../helpers.js";
 import { AltinnScopes, CreateScopeString, } from "../../../../scopes.js";
 import { CreateAccessPackageDelegation, DeleteAccessPackageDelegation } from "../../../building-blocks/access-management-bff/access-package/index.js";
-import { CreateRightHolder, DeleteReporteeConnection, GetRightHolders } from "../../../building-blocks/access-management-bff/connection/index.js";
+import { CreatePersonRightHolder, DeleteReporteeConnection, GetRightHolders } from "../../../building-blocks/access-management-bff/connection/index.js";
 import { accessPackagesForUsers as accessPackages } from "../custom-data.js";
 import { getFromTo, getTokenOpts } from "./commons.js";
 
@@ -116,14 +116,13 @@ export default function (segmentedData) {
 
     // // perform test actions; connect users, get rightholders with and without to parameter, delegate access package, delete delegation
     group(groupLabel, function () {
-        CreateRightHolder(
+        CreatePersonRightHolder(
             connectionsApiClient,
             from.partyUuid,
-            new ValidatePersonInputBuilder()
+            new PersonInputBuilder()
                 .withPersonIdentifier(to.ssn)
                 .withLastName(to.lastName)
                 .build(),
-            null,
             postRightholderLabel,
         );
         getRightHolders(connectionsApiClient, from);

@@ -1,19 +1,17 @@
 import { check } from "k6";
 
-import { ValidatePersonInput } from "../../../../clients/access-management-bff/common/common.types.js";
 import { CreateRightHolderQuery } from "../../../../clients/access-management-bff/connection/connection.types.js";
 import { ConnectionClient } from "../../../../clients/access-management-bff/connection/index.js";
 import { withRetries } from "../../common/retry.js";
 
 /**
- * Adds a right holder to a reportee.
+ * Adds an existing party, typically an organization, as a right holder to a
+ * reportee. To add a person by national identity number, use
+ * {@link CreatePersonRightHolder}.
  *
  * @param {ConnectionClient} connectionClient Client for the connection
  * endpoints.
  * @param {string} partyUuid Party UUID of the reportee.
- * @param {ValidatePersonInput|null} [body] The person to add, when they are
- * identified by national identity number. Use
- * {@link ValidatePersonInputBuilder}.
  * @param {CreateRightHolderQuery|null} [queryParams] Optional query
  * parameters. Use {@link CreateRightHolderQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
@@ -22,14 +20,12 @@ import { withRetries } from "../../common/retry.js";
 export function CreateRightHolder(
     connectionClient,
     partyUuid,
-    body = null,
     queryParams = null,
     labels = null,
 ) {
     const res = withRetries(
         () => connectionClient.CreateRightHolder(
             partyUuid,
-            body,
             queryParams,
             labels,
         ),

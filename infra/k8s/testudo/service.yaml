@@ -1,0 +1,19 @@
+# Makes testudo reachable inside the cluster, for example from the K6 tests, at
+# http://testudo.testudo.svc.cluster.local/find/persons?env=at23. It is not
+# exposed outside the cluster: the API answers anyone who can reach it, with
+# our keys.
+apiVersion: v1
+kind: Service
+metadata:
+  name: testudo
+  namespace: testudo
+  labels:
+    app.kubernetes.io/name: testudo
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: testudo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -7,10 +7,11 @@ import {
     DeleteAccessPackageDelegationQueryBuilder,
     GetAccessPackagePermissionQueryBuilder,
 } from "../../../../clients/access-management-bff/access-package/index.js";
+import { PersonInputBuilder } from "../../../../clients/access-management-bff/bankruptcy-estate/index.js";
 import {
     ClientDelegationsClient,
     CreateAgentAccessPackagesQueryBuilder,
-    CreateAgentQueryBuilder,
+    CreatePersonAgentQueryBuilder,
     DelegationBatchInputDtoBuilder,
     DeleteAgentAccessPackagesQueryBuilder,
     DeleteAgentQueryBuilder,
@@ -25,15 +26,14 @@ import {
     CreateRightHolderQueryBuilder,
     DeleteReporteeConnectionQueryBuilder,
     GetRightHoldersQueryBuilder,
-    ValidatePersonInputBuilder,
 } from "../../../../clients/access-management-bff/connection/index.js";
 import { PersonalTokenBuilder, PersonalTokenGenerator } from "../../../../common-imports.js";
 import { fetchTestData, getItemFromList, getNumberOfVUs, getOptions, lazy, pickUnique, requireEnv, segmentData } from "../../../../helpers.js";
 import { AltinnScopes, CreateScopeString } from "../../../../scopes.js";
 import { CreateAccessPackageDelegation, DeleteAccessPackageDelegation, GetAccessPackagePermission } from "../../../building-blocks/access-management-bff/access-package/index.js";
 import {
-    CreateAgent,
     CreateAgentAccessPackages,
+    CreatePersonAgent,
     DeleteAgent,
     DeleteAgentAccessPackages,
     GetAgentAccessPackages,
@@ -190,7 +190,6 @@ export default function (segmentedData) {
         CreateRightHolder(
             connectionsApiClient,
             from.orgUuid,
-            null,
             new CreateRightHolderQueryBuilder()
                 .withRightholderPartyUuid(to.orgUuid)
                 .build(),
@@ -213,13 +212,13 @@ export default function (segmentedData) {
     tokenGenerator.setTokenGeneratorOptions(getTokenOpts(to.userId, to.partyUuid));
 
     group(addUserGroup, function () {
-        CreateAgent(
+        CreatePersonAgent(
             clientDelegationsApiClient,
-            new ValidatePersonInputBuilder()
+            new PersonInputBuilder()
                 .withPersonIdentifier(user.ssn)
                 .withLastName(user.lastName)
                 .build(),
-            new CreateAgentQueryBuilder()
+            new CreatePersonAgentQueryBuilder()
                 .withParty(to.orgUuid)
                 .build(),
             postAgentsLabel,

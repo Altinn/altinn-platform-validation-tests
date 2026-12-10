@@ -1,4 +1,5 @@
-local playwrightVersion = std.extVar('playwrightVersion');
+// The runner image, pinned by digest, from the workflow that built it.
+local image = std.extVar('image');
 
 local jobs = [
   /*
@@ -8,7 +9,7 @@ local jobs = [
     environment: 'at22',
     reportUrl:
       'https://jolly-plant-033965703-at22.westeurope.7.azurestaticapps.net',
-    slackWebhookEnabled: false,
+    slackAlertsDefault: 'none',
   },
   */
   {
@@ -17,7 +18,7 @@ local jobs = [
     environment: 'at23',
     reportUrl:
       'https://jolly-plant-033965703-at23.westeurope.7.azurestaticapps.net',
-    slackWebhookEnabled: false,
+    slackAlertsDefault: 'none',
   },
   {
     name: 'playwright-tt02',
@@ -25,7 +26,7 @@ local jobs = [
     environment: 'tt02',
     reportUrl:
       'https://jolly-plant-033965703-tt02.westeurope.7.azurestaticapps.net',
-    slackWebhookEnabled: false,
+    slackAlertsDefault: 'none',
   },
   {
     name: 'playwright-prod',
@@ -33,7 +34,7 @@ local jobs = [
     environment: 'prod',
     reportUrl:
       'https://jolly-plant-033965703.7.azurestaticapps.net',
-    slackWebhookEnabled: true,
+    slackAlertsDefault: 'test-failures,run-errors',
   },
 ];
 
@@ -90,8 +91,25 @@ local testdataPodMixin = {
   ],
 };
 
-local slackMixin = {
+// Slack alerts. Which outcomes are sent is SLACK_ALERTS in the ConfigMap
+// playwright-alerts-<environment>, set by the "Playwright Slack alerts"
+// workflow. Without the ConfigMap, slackAlertsDefault applies. See
+// infra/playwright/run-playwright-tests.sh for the outcomes.
+local slackMixin(environment, slackAlertsDefault) = {
+  envFrom+: [
+    {
+      configMapRef: {
+        name: 'playwright-alerts-' + environment,
+        optional: true,
+      },
+    },
+  ],
+
   env+: [
+    {
+      name: 'SLACK_ALERTS_DEFAULT',
+      value: slackAlertsDefault,
+    },
     {
       name: 'SLACK_WEBHOOK_URL',
       valueFrom: {
@@ -110,13 +128,11 @@ local cronJob(
   schedule,
   environment,
   reportUrl,
-  slackWebhookEnabled,
+  slackAlertsDefault,
       ) =
   local containerBase = {
     name: 'playwright',
-    image:
-      'altinnplatformvalidationtests.azurecr.io/custom-playwright-runner:' +
-      playwrightVersion,
+    image: image,
 
     args: [environment],
 
@@ -194,7 +210,7 @@ local cronJob(
   local container =
     containerBase
     + (if environment == 'prod' then testdataContainerMixin else {})
-    + (if slackWebhookEnabled then slackMixin else {});
+    + slackMixin(environment, slackAlertsDefault);
 
   local volumes =
     [
@@ -270,7 +286,7 @@ local cronJob(
       job.schedule,
       job.environment,
       job.reportUrl,
-      job.slackWebhookEnabled,
+      job.slackAlertsDefault,
     )
   for job in jobs
 }

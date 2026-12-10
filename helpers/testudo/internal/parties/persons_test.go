@@ -3,6 +3,7 @@ package parties
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
@@ -109,19 +111,19 @@ func TestFindPersonsReplacesThoseNotInRegister(t *testing.T) {
 		var data []string
 		for _, u := range registertest.ReadQuery(t, r) {
 			if u != string(register.PersonURN("00000000002")) {
-				data = append(data, `{"partyUuid":"u-`+u[len(u)-1:]+`","personIdentifier":"`+u[strings.LastIndex(u, ":")+1:]+`"}`)
+				data = append(data, `{"partyUuid":"u-`+u[len(u)-1:]+`","partyType":"person","personIdentifier":"`+u[strings.LastIndex(u, ":")+1:]+`"}`)
 			}
 		}
 		w.Write([]byte(`{"data":[` + strings.Join(data, ",") + `]}`))
 	})
 
 	var log bytes.Buffer
-	persons, err := FindPersons(context.Background(), c, reg, "x:y", 2, "at23", &log)
+	persons, err := FindPersons(context.Background(), c, reg, "x:y", false, 2, "at23", &log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(persons) != 2 || calls != 2 || persons[0].PartyUUID != "u-1" || persons[0].Kildedata == nil ||
-		persons[1].PersonIdentifier != "00000000003" {
+	if len(persons) != 2 || calls != 2 || persons[0].Party.PartyUUID != "u-1" || persons[0].Folkeregisterperson == nil ||
+		persons[1].Party.PersonIdentifier != "00000000003" {
 		t.Fatalf("persons = %+v, calls to Tenor = %d", persons, calls)
 	}
 	if !strings.Contains(log.String(), "Register (at23): 1 persons from Tenor do not exist and were replaced.") {
@@ -132,16 +134,57 @@ func TestFindPersonsReplacesThoseNotInRegister(t *testing.T) {
 func TestToPersonCandidate(t *testing.T) {
 	source := `{"navn":[{"fornavn":"OLA","etternavn":"NORDMANN","erGjeldende":true}]}`
 	k, ok := toPersonCandidate(tenor.Metadata{ID: "01010112345", Kildedata: source})
-	if !ok || k.personIdentifier != "01010112345" || string(k.kildedata) != source {
+	if !ok || k.personIdentifier != "01010112345" || k.doc == nil || k.doc.Navn[0].Etternavn != "NORDMANN" {
 		t.Errorf("k = %+v, ok = %v", k, ok)
 	}
 
 	k, ok = toPersonCandidate(tenor.Metadata{ID: "01010112345", Kildedata: "not json"})
-	if !ok || k.kildedata != nil {
+	if !ok || k.doc != nil {
 		t.Errorf("invalid kildedata: %+v", k)
 	}
 
 	if _, ok := toPersonCandidate(tenor.Metadata{ID: "123"}); ok {
 		t.Error("invalid fødselsnummer was accepted")
+	}
+}
+
+func TestFindPersonsDead(t *testing.T) {
+	var kql string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql = r.URL.Query().Get("kql")
+		w.Write(tenortest.FregResponse(t, 3, 1, 1, 4))
+	})
+	// Person 2 has no date of death in Register, so it is left out.
+	reg := registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var data []string
+		for _, u := range registertest.ReadQuery(t, r) {
+			id := u[strings.LastIndex(u, ":")+1:]
+			death := `,"dateOfDeath":"2020-12-22"`
+			if id == "00000000002" {
+				death = ""
+			}
+			data = append(data, `{"partyUuid":"u-`+id[len(id)-1:]+`","partyType":"person","personIdentifier":"`+id+`"`+death+`}`)
+		}
+		w.Write([]byte(`{"data":[` + strings.Join(data, ",") + `]}`))
+	})
+
+	var log bytes.Buffer
+	persons, err := FindPersons(context.Background(), c, reg, "", true, 3, "tt02", &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kql != `personstatus:"doed"` {
+		t.Errorf("kql = %q", kql)
+	}
+	if len(persons) != 2 || persons[0].Party.PersonIdentifier != "00000000001" || persons[0].Party.DateOfDeath != "2020-12-22" ||
+		persons[1].Party.PersonIdentifier != "00000000003" {
+		t.Fatalf("persons = %+v", persons)
+	}
+	if !strings.Contains(log.String(), "Register (tt02): 1 persons who are dead in Tenor have no date of death in Register") {
+		t.Errorf("log = %q", log.String())
+	}
+
+	if _, err := FindPersons(context.Background(), c, reg, "x:y", true, 1, "tt02", &log); !errors.Is(err, errs.Invalid) {
+		t.Errorf("dead with KQL: err = %v", err)
 	}
 }

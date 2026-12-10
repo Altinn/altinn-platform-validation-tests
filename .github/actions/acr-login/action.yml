@@ -1,0 +1,31 @@
+name: Log in to Azure Container Registry
+description: "Logs in to Azure with OIDC and to the container registry, so docker can push images to it"
+inputs:
+  azure-client-id:
+    description: "AZURE_CLIENT_ID"
+    required: true
+  azure-tenant-id:
+    description: "AZURE_TENANT_ID"
+    required: true
+  azure-subscription-id:
+    description: "AZURE_SUBSCRIPTION_ID"
+    required: true
+  registry-name:
+    description: "Name of the Azure Container Registry"
+    required: false
+    default: "altinnplatformvalidationtests"
+runs:
+  using: "composite"
+  steps:
+    - name: OIDC Login to Azure Public Cloud
+      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      with:
+        client-id: ${{ inputs.azure-client-id }}
+        tenant-id: ${{ inputs.azure-tenant-id }}
+        subscription-id: ${{ inputs.azure-subscription-id }}
+
+    - name: Log in to Azure Container Registry
+      shell: bash
+      env:
+        REGISTRY_NAME: ${{ inputs.registry-name }}
+      run: az acr login --name "$REGISTRY_NAME"

@@ -1,5 +1,5 @@
 import { DelegationBatchInputDto, ResourceDelegationBatchInputDto } from "../common/common.types.js";
-import { CreateAgentAccessPackagesQuery, CreateAgentQuery, CreateAgentResourcesQuery, DeleteAgentAccessPackagesQuery, DeleteAgentQuery, DeleteAgentResourcesQuery, DeleteMyClientProvidersQuery, DeleteMyClientResourcesQuery, DeleteMyClientsQuery, GetAgentAccessPackagesQuery, GetAgentResourcesQuery, GetAgentsQuery, GetClientAccessPackagesQuery, GetClientResourcesQuery, GetClientsQuery, GetMyClientsQuery } from "./client-delegations.types.js";
+import { CreateAgentAccessPackagesQuery, CreateAgentQuery, CreateAgentResourcesQuery, CreatePersonAgentQuery, DeleteAgentAccessPackagesQuery, DeleteAgentQuery, DeleteAgentResourcesQuery, DeleteMyClientProvidersQuery, DeleteMyClientResourcesQuery, DeleteMyClientsQuery, GetAgentAccessPackagesQuery, GetAgentResourcesQuery, GetAgentsQuery, GetClientAccessPackagesQuery, GetClientResourcesQuery, GetClientsQuery, GetMyClientsQuery } from "./client-delegations.types.js";
 
 /**
  * Builder for the query parameters of {@link GetMyClients}.
@@ -215,9 +215,9 @@ class CreateAgentQueryBuilder {
     }
 
     /**
-     * Optional. Party UUID of the person to add as agent.
+     * Optional. Party UUID of the party to add as agent.
      *
-     * @param {string} to Party UUID of the person to add as agent.
+     * @param {string} to Party UUID of the party to add as agent.
      * @returns {CreateAgentQueryBuilder} This builder, for chaining.
      */
     withTo(to) {
@@ -229,6 +229,36 @@ class CreateAgentQueryBuilder {
      * Builds the query object.
      *
      * @returns {CreateAgentQuery} The built query parameters.
+     */
+    build() {
+        return this.query;
+    }
+}
+
+/**
+ * Builder for the query parameters of {@link CreatePersonAgent}.
+ */
+class CreatePersonAgentQueryBuilder {
+    constructor() {
+        this.query = /** @type {CreatePersonAgentQuery} */ ({});
+    }
+
+    /**
+     * Optional. Party UUID of the party the request is made on behalf of.
+     *
+     * @param {string} party Party UUID of the party the request is made on behalf
+     * of.
+     * @returns {CreatePersonAgentQueryBuilder} This builder, for chaining.
+     */
+    withParty(party) {
+        this.query.party = party;
+        return this;
+    }
+
+    /**
+     * Builds the query object.
+     *
+     * @returns {CreatePersonAgentQuery} The built query parameters.
      */
     build() {
         return this.query;
@@ -772,6 +802,7 @@ export {
     CreateAgentAccessPackagesQueryBuilder,
     CreateAgentQueryBuilder,
     CreateAgentResourcesQueryBuilder,
+    CreatePersonAgentQueryBuilder,
     DelegationBatchInputDtoBuilder,
     DeleteAgentAccessPackagesQueryBuilder,
     DeleteAgentQueryBuilder,

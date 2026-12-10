@@ -62,9 +62,9 @@ class CreateRightHolderQueryBuilder {
     }
 
     /**
-     * Optional. Party UUID of the person to add as right holder.
+     * Optional. Party UUID of the party to add as right holder.
      *
-     * @param {string} rightholderPartyUuid Party UUID of the person to add as
+     * @param {string} rightholderPartyUuid Party UUID of the party to add as
      * right holder.
      * @returns {CreateRightHolderQueryBuilder} This builder, for chaining.
      */

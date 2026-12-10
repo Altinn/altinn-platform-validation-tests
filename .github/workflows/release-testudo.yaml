@@ -86,8 +86,10 @@ jobs:
           go-version-file: helpers/testudo/go.mod
           cache-dependency-path: helpers/testudo/go.sum
 
+      # RELEASE tells the binaries which release they are in, so they warn
+      # when a newer build of it is out.
       - name: "Build for Linux, macOS and Windows"
-        run: make -C helpers/testudo -j build-all TAGS="$BUILD_TAGS"
+        run: make -C helpers/testudo -j build-all TAGS="$BUILD_TAGS" RELEASE="$TAG"
 
       - name: "Checksums"
         working-directory: helpers/testudo/dist

@@ -2,17 +2,15 @@ import { check } from "k6";
 
 import { CreateAgentQuery } from "../../../../clients/access-management-bff/client-delegations/client-delegations.types.js";
 import { ClientDelegationsClient } from "../../../../clients/access-management-bff/client-delegations/index.js";
-import { AssignmentDto, ValidatePersonInput } from "../../../../clients/access-management-bff/common/common.types.js";
+import { AssignmentDto } from "../../../../clients/access-management-bff/common/common.types.js";
 import { withRetries } from "../../common/retry.js";
 
 /**
- * Adds an agent to a party.
+ * Adds an existing party, typically an organization, as an agent for a party.
+ * To add a person by national identity number, use {@link CreatePersonAgent}.
  *
  * @param {ClientDelegationsClient} clientDelegationsClient Client for the
  * client delegation endpoints.
- * @param {ValidatePersonInput|null} [body] The person to add as agent, when
- * they are identified by national identity number. Use
- * {@link ValidatePersonInputBuilder}.
  * @param {CreateAgentQuery|null} [queryParams] Optional query parameters. Use
  * {@link CreateAgentQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
@@ -20,12 +18,11 @@ import { withRetries } from "../../common/retry.js";
  */
 export function CreateAgent(
     clientDelegationsClient,
-    body = null,
     queryParams = null,
     labels = null,
 ) {
     const res = withRetries(
-        () => clientDelegationsClient.CreateAgent(body, queryParams, labels),
+        () => clientDelegationsClient.CreateAgent(queryParams, labels),
         "CreateAgent",
     );
 

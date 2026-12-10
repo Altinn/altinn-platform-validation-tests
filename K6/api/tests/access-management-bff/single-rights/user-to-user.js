@@ -6,12 +6,12 @@ import {
     GetAccessPackageDelegationsQueryBuilder,
     SearchAccessPackagesQueryBuilder,
 } from "../../../../clients/access-management-bff/access-package/index.js";
+import { PersonInputBuilder } from "../../../../clients/access-management-bff/bankruptcy-estate/index.js";
 import { Right } from "../../../../clients/access-management-bff/common/common.types.js";
 import {
     ConnectionClient,
     DeleteReporteeConnectionQueryBuilder,
     GetRightHoldersQueryBuilder,
-    ValidatePersonInputBuilder,
 } from "../../../../clients/access-management-bff/connection/index.js";
 import {
     ResourceClient,
@@ -36,7 +36,7 @@ import { fetchTestData, getItemFromList, getNumberOfVUs, getOptions, lazy, requi
 import { AltinnScopes, CreateScopeString } from "../../../../scopes.js";
 import { GetAccessPackageDelegations } from "../../../building-blocks/access-management-bff/access-package/index.js";
 import { SearchAccessPackages } from "../../../building-blocks/access-management-bff/access-package/index.js";
-import { CreateRightHolder, DeleteReporteeConnection, GetRightHolders } from "../../../building-blocks/access-management-bff/connection/index.js";
+import { CreatePersonRightHolder, DeleteReporteeConnection, GetRightHolders } from "../../../building-blocks/access-management-bff/connection/index.js";
 import { GetResourceOwners } from "../../../building-blocks/access-management-bff/resource/index.js";
 import { SearchResources } from "../../../building-blocks/access-management-bff/resource/index.js";
 import { GetRoles } from "../../../building-blocks/access-management-bff/role/index.js";
@@ -211,14 +211,13 @@ export default function (segmentedData) {
     // Part 1.
     // Add user to auser,
     group(addUserGroup.group, function () {
-        CreateRightHolder(
+        CreatePersonRightHolder(
             connectionsApiClient,
             from.partyUuid,
-            new ValidatePersonInputBuilder()
+            new PersonInputBuilder()
                 .withPersonIdentifier(to.ssn)
                 .withLastName(to.lastName)
                 .build(),
-            null,
             postRightholderLabel,
         );
         GetRightHolders(
@@ -295,7 +294,6 @@ export default function (segmentedData) {
                 .withPage(1)
                 .withResultsPerPage(7)
                 .withSearchString("")
-                .withIncludeA2Services(false)
                 .build(),
             searchResourcesLabel,
         );

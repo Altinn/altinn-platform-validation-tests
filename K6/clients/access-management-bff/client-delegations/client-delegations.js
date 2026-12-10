@@ -1,8 +1,8 @@
 import http from "k6/http";
 
 import { buildUrl, jsonBody, requestParams } from "../../common/request.js";
-import { DelegationBatchInputDto, ResourceDelegationBatchInputDto, ValidatePersonInput } from "../common/common.types.js";
-import { CreateAgentAccessPackagesQuery, CreateAgentQuery, CreateAgentResourcesQuery, DeleteAgentAccessPackagesQuery, DeleteAgentQuery, DeleteAgentResourcesQuery, DeleteMyClientProvidersQuery, DeleteMyClientResourcesQuery, DeleteMyClientsQuery, GetAgentAccessPackagesQuery, GetAgentResourcesQuery, GetAgentsQuery, GetClientAccessPackagesQuery, GetClientResourcesQuery, GetClientsQuery, GetMyClientsQuery } from "./client-delegations.types.js";
+import { DelegationBatchInputDto, PersonInput, ResourceDelegationBatchInputDto } from "../common/common.types.js";
+import { CreateAgentAccessPackagesQuery, CreateAgentQuery, CreateAgentResourcesQuery, CreatePersonAgentQuery, DeleteAgentAccessPackagesQuery, DeleteAgentQuery, DeleteAgentResourcesQuery, DeleteMyClientProvidersQuery, DeleteMyClientResourcesQuery, DeleteMyClientsQuery, GetAgentAccessPackagesQuery, GetAgentResourcesQuery, GetAgentsQuery, GetClientAccessPackagesQuery, GetClientResourcesQuery, GetClientsQuery, GetMyClientsQuery } from "./client-delegations.types.js";
 
 const TAGS = {
     GetMyClients: {
@@ -22,6 +22,9 @@ const TAGS = {
     },
     CreateAgent: {
         action: "create-agent",
+    },
+    CreatePersonAgent: {
+        action: "create-person-agent",
     },
     DeleteAgent: {
         action: "delete-agent",
@@ -191,23 +194,46 @@ class ClientDelegationsClient {
     }
 
     /**
-     * Adds an agent to a party.
+     * Adds an existing party, typically an organization, as an agent for a
+     * party. To add a person by national identity number, use
+     * {@link CreatePersonAgent}.
      *
-     * @param {ValidatePersonInput|null} [body] The person to add as agent, when
-     * they are identified by national identity number instead of party UUID.
-     * Prefer using {@link ValidatePersonInputBuilder}.
      * @param {CreateAgentQuery|null} [query] Optional query parameters. Prefer
      * using {@link CreateAgentQueryBuilder}.
      * @param {{[key: string]: string}|null} [labels] Optional k6 request tags.
      * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
      */
-    CreateAgent(body = null, query = null, labels = null) {
+    CreateAgent(query = null, labels = null) {
         return http.post(
             buildUrl(`${this.FULL_PATH}/agents`, query),
-            jsonBody(body),
+            null,
             requestParams({
                 endpoint: `${this.FULL_PATH}/agents`,
                 action: TAGS.CreateAgent.action,
+                labels,
+                token: this.tokenGenerator.getToken(),
+            }),
+        );
+    }
+
+    /**
+     * Adds a person, identified by national identity number or username and
+     * last name, as an agent for a party.
+     *
+     * @param {PersonInput|null} [body] The person to add as agent. Prefer using
+     * {@link PersonInputBuilder}.
+     * @param {CreatePersonAgentQuery|null} [query] Optional query parameters.
+     * Prefer using {@link CreatePersonAgentQueryBuilder}.
+     * @param {{[key: string]: string}|null} [labels] Optional k6 request tags.
+     * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
+     */
+    CreatePersonAgent(body = null, query = null, labels = null) {
+        return http.post(
+            buildUrl(`${this.FULL_PATH}/agents/person`, query),
+            jsonBody(body),
+            requestParams({
+                endpoint: `${this.FULL_PATH}/agents/person`,
+                action: TAGS.CreatePersonAgent.action,
                 labels,
                 token: this.tokenGenerator.getToken(),
                 json: true,

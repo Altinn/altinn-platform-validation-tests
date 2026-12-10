@@ -1,0 +1,81 @@
+name: Playwright Slack alerts
+
+# Sets which Playwright outcomes are sent to Slack in one environment. It
+# writes SLACK_ALERTS to the ConfigMap playwright-alerts-<environment> in the
+# playwright namespace, which the Playwright CronJobs read on their next run.
+# Without the ConfigMap, the default in hack/playwright-cronjobs.jsonnet
+# applies (failures and run errors in prod, nothing elsewhere).
+#
+# The outcomes:
+# - test-failures: some tests failed.
+# - run-errors: the tests did not run, for example a globalSetup that stopped.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment"
+        required: true
+        type: choice
+        options:
+          - at23
+          - tt02
+          - prod
+      test-failures:
+        description: "Alert when tests fail"
+        type: boolean
+        default: true
+      run-errors:
+        description: "Alert when the tests do not run"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: "playwright-slack-alerts-${{ inputs.environment }}"
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: "test"
+    steps:
+      - name: Checkout
+        uses: "actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10"
+
+      - name: "Setup k8s client"
+        uses: "./.github/actions/setup-k8s"
+        with:
+          azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
+          azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+          azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+
+      - name: Apply the ConfigMap
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          TEST_FAILURES: ${{ inputs.test-failures }}
+          RUN_ERRORS: ${{ inputs.run-errors }}
+        run: |
+          set -euo pipefail
+
+          alerts=()
+          if [ "$TEST_FAILURES" = "true" ]; then alerts+=(test-failures); fi
+          if [ "$RUN_ERRORS" = "true" ]; then alerts+=(run-errors); fi
+          if [ "${#alerts[@]}" -eq 0 ]; then alerts=(none); fi
+          SLACK_ALERTS=$(IFS=,; echo "${alerts[*]}")
+
+          echo "Slack alerts in $ENVIRONMENT: $SLACK_ALERTS"
+          kubectl create configmap "playwright-alerts-$ENVIRONMENT" \
+            --namespace playwright \
+            --from-literal "SLACK_ALERTS=$SLACK_ALERTS" \
+            --dry-run=client -o yaml \
+            | kubectl apply -f -
+
+          {
+            echo "### Slack alerts in $ENVIRONMENT"
+            echo
+            echo "\`SLACK_ALERTS=$SLACK_ALERTS\`"
+          } >> "$GITHUB_STEP_SUMMARY"

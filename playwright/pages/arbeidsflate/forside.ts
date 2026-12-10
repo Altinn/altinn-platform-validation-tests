@@ -106,14 +106,15 @@ export class ArbeidsflateForsidePom {
     }
 
     /**
-     * Dialogen for `instans` står i lista innen 3 sekunder. Som `ventPaDialog`, men for når
-     * dialogen skal være der med en gang: lista lastes på nytt i tilfelle Dialogporten
-     * er litt etter, men uten den lange `DIALOGPORTEN_TIMEOUT`.
+     * Dialogen for `instans` står i lista. Som `ventPaDialog`, men for når dialogen skal være
+     * der med en gang: lista lastes på nytt i tilfelle Dialogporten er litt etter, men uten den
+     * lange `DIALOGPORTEN_TIMEOUT`. Lista hentes etter at siden er lastet, så hvert forsøk må
+     * vente noen sekunder på den.
      */
     async assertDialog(instans: Instans) {
         await expect(async () => {
             await this.page.reload();
-            await expect(this.dialogLink(instans)).toBeVisible({ timeout: 1_000 });
+            await expect(this.dialogLink(instans)).toBeVisible({ timeout: 5_000 });
         }, `Instansen ${instans.guid} står i lista`).toPass({ timeout: 15_000, intervals: [1000] });
     }
 

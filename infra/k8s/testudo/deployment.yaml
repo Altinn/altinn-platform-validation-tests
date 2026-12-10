@@ -1,0 +1,71 @@
+# testudo serve, the test data API, in the k6 cluster. The Deploy testudo
+# workflow builds the image from the commit it deploys and puts that image
+# here, pinned by its digest, before it applies this file. Applied by hand, it
+# runs the latest image from the "Build and push k6 and testudo images"
+# workflow.
+#
+# The keys and addresses come from the Secret testudo-config, which is not in
+# git. See README.md for how to create it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: testudo
+  namespace: testudo
+  labels:
+    app.kubernetes.io/name: testudo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: testudo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: testudo
+    spec:
+      # testudo does not use the Kubernetes API.
+      automountServiceAccountToken: false
+      securityContext:
+        # The testudo user in the image. Kubernetes cannot check a user name,
+        # so runAsNonRoot needs the uid.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: testudo
+          image: altinnplatformvalidationtests.azurecr.io/testudo:latest
+          args: ["serve", "--addr", ":8080", "--config", "/config/.testudo.yaml"]
+          ports:
+            - name: http
+              containerPort: 8080
+          # serve has no health endpoint, so the probes only check that it
+          # listens. It stops at start if the Maskinporten key is missing.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: testudo-config
