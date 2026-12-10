@@ -1,11 +1,10 @@
-package cmd
-
-// Shared output for commands that print rows: text, JSON or CSV with optional
-// columns. A column is the path to its value in the command's JSON, e.g.
-// externalRoles.to.party.personIdentifier, so the names are Tenor's and
-// Register's. They do not follow the canonical schema proposed in
-// https://github.com/Altinn/altinn-platform-validation-tests/issues/323, which
-// the K6 test data uses (ssn, userPartyId and so on).
+// Package output is the output of the find commands, which print rows: text,
+// JSON or CSV with optional columns. A column is the path to its value in the
+// command's JSON, e.g. externalRoles.to.party.personIdentifier, so the names
+// are Tenor's and Register's. They do not follow the canonical schema proposed
+// in https://github.com/Altinn/altinn-platform-validation-tests/issues/323,
+// which the K6 test data uses (ssn, userPartyId and so on).
+package output
 
 import (
 	"bytes"
@@ -19,70 +18,55 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/spf13/cobra"
-
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
-	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
-	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/brreg"
 )
 
+// The formats, in --format.
 const (
-	formatText = "text"
-	formatJSON = "json"
-	formatCSV  = "csv"
+	FormatText = "text"
+	FormatJSON = "json"
+	FormatCSV  = "csv"
 )
 
-// outputOptions are the output flags.
-type outputOptions struct {
-	// format is text, json or csv. Empty means the default: text, or json
+// Options are the output flags, and the query parameters with the same names
+// in the API.
+type Options struct {
+	// Format is text, json or csv. Empty means the default: text, or json
 	// with --json.
-	format string
-	// columns are comma-separated CSV columns. Empty means the command's
+	Format string
+	// Columns are comma-separated CSV columns. Empty means the command's
 	// default.
-	columns string
-	// out is the file the result is written to. Empty means stdout.
-	out string
+	Columns string
+	// Out is the file the result is written to. Empty means stdout.
+	Out string
 }
 
-func addOutputFlags(cmd *cobra.Command, o *outputOptions, defaultColumns []string) {
-	cmd.Flags().StringVar(
-		&o.format, "format", "",
-		"Output: text, json or csv (default: text, or json with --json)",
-	)
-	cmd.Flags().StringVar(
-		&o.columns, "columns", "",
-		"Comma-separated columns with --format csv (default: "+strings.Join(defaultColumns, ",")+")",
-	)
-	cmd.Flags().StringVar(
-		&o.out, "out", "",
-		"File the result is written to (default: stdout)",
-	)
-}
-
-// effectiveFormat decides the format when --format is not set.
-func (o outputOptions) effectiveFormat(jsonOutput bool) string {
+// EffectiveFormat decides the format when --format is not set.
+func (o Options) EffectiveFormat(jsonOutput bool) string {
 	switch {
-	case o.format != "":
-		return o.format
+	case o.Format != "":
+		return o.Format
 	case jsonOutput:
-		return formatJSON
+		return FormatJSON
 	default:
-		return formatText
+		return FormatText
 	}
 }
 
-// validateOutput checks the format and columns before anything is fetched.
-func validateOutput(o outputOptions, jsonOutput bool, all, defaults []string) error {
-	format := o.effectiveFormat(jsonOutput)
-	if !slices.Contains([]string{formatText, formatJSON, formatCSV}, format) {
+// Validate checks the format and columns before anything is fetched. all are
+// the columns the command has, and defaults those it prints without
+// --columns.
+func (o Options) Validate(jsonOutput bool, all, defaults []string) error {
+	format := o.EffectiveFormat(jsonOutput)
+	if !slices.Contains([]string{FormatText, FormatJSON, FormatCSV}, format) {
 		return fmt.Errorf("%w: unknown --format %q, use text, json or csv", errs.Invalid, format)
 	}
-	if o.columns != "" && format != formatCSV {
+	if o.Columns != "" && format != FormatCSV {
 		return fmt.Errorf("%w: --columns only works with --format csv", errs.Invalid)
 	}
-	if format == formatCSV {
-		_, err := selectColumns(all, o.columns, defaults)
+	if format == FormatCSV {
+		_, err := SelectColumns(all, o.Columns, defaults)
 		return err
 	}
 	return nil
@@ -127,21 +111,21 @@ func bare(path []segment) string {
 	return strings.Join(keys, ".")
 }
 
-// column is a CSV column: its name, and the path to its value in the JSON.
-type column struct {
+// Column is a CSV column: its name, and the path to its value in the JSON.
+type Column struct {
 	name string
 	path []segment
 }
 
-// selectColumns looks up the columns in spec (comma-separated), or defaults if
+// SelectColumns looks up the columns in spec (comma-separated), or defaults if
 // spec is empty. A column is one of all, with selectors for externalRoles if
 // it has any.
-func selectColumns(all []string, spec string, defaults []string) ([]column, error) {
+func SelectColumns(all []string, spec string, defaults []string) ([]Column, error) {
 	names := defaults
 	if spec != "" {
 		names = strings.Split(spec, ",")
 	}
-	selected := make([]column, 0, len(names))
+	selected := make([]Column, 0, len(names))
 	for _, n := range names {
 		n = strings.TrimSpace(n)
 		path, err := parseColumn(n)
@@ -151,15 +135,15 @@ func selectColumns(all []string, spec string, defaults []string) ([]column, erro
 		if !slices.Contains(all, bare(path)) {
 			return nil, fmt.Errorf("%w: unknown column %q, use one of %s", errs.Invalid, n, strings.Join(all, ","))
 		}
-		selected = append(selected, column{name: n, path: path})
+		selected = append(selected, Column{name: n, path: path})
 	}
 	return selected, nil
 }
 
-// writeCSV writes rows with the selected columns, each row as its JSON.
+// WriteCSV writes rows with the selected columns, each row as its JSON.
 // Rows with a missing value are skipped, since the tests need complete rows,
 // and the number skipped is returned.
-func writeCSV[T any](out io.Writer, rows []T, columns []column) (int, error) {
+func WriteCSV[T any](out io.Writer, rows []T, columns []Column) (int, error) {
 	w := csv.NewWriter(out)
 	header := make([]string, len(columns))
 	for i, c := range columns {
@@ -242,7 +226,7 @@ func pathValue(doc any, path []segment) string {
 	}
 	switch v := doc.(type) {
 	case string:
-		return oneLine(v)
+		return OneLine(v)
 	case json.Number:
 		return v.String()
 	case bool:
@@ -271,16 +255,16 @@ func selectElement(list any, selector string) any {
 	return nil
 }
 
-// oneLine joins the words in s with single spaces, since names in Tenor can
+// OneLine joins the words in s with single spaces, since names in Tenor can
 // have line breaks.
-func oneLine(s string) string {
+func OneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// withOutFile runs write against stdout, or against a buffer that is written
+// WithOutFile runs write against stdout, or against a buffer that is written
 // to path when write finishes without error, so a failed run does not leave a
 // half-written file. Folders in path that do not exist are created.
-func withOutFile(path string, stdout, log io.Writer, write func(io.Writer) error) error {
+func WithOutFile(path string, stdout, log io.Writer, write func(io.Writer) error) error {
 	if path == "" {
 		return write(stdout)
 	}
@@ -298,34 +282,8 @@ func withOutFile(path string, stdout, log io.Writer, write func(io.Writer) error
 	return nil
 }
 
-// personPartyOf gives the party in Register of a person, or an empty party
-// when the person or its party is missing.
-func personPartyOf(p *parties.Person) register.Person {
-	if p == nil || p.Party == nil {
-		return register.Person{}
-	}
-	return *p.Party
-}
-
-// organizationPartyOf gives the party in Register of an organization, or an
-// empty party when the organization or its party is missing.
-func organizationPartyOf(o *parties.Organization) register.Organization {
-	if o == nil || o.Party == nil {
-		return register.Organization{}
-	}
-	return *o.Party
-}
-
-// enhetOf gives the document in Enhetsregisteret of an organization, or an
-// empty one when the organization or its document is missing.
-func enhetOf(o *parties.Organization) *brreg.Enhet {
-	if o == nil || o.Enhet == nil {
-		return &brreg.Enhet{}
-	}
-	return o.Enhet
-}
-
-func writeJSON(out io.Writer, v any) error {
+// WriteJSON writes v as indented JSON.
+func WriteJSON(out io.Writer, v any) error {
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)

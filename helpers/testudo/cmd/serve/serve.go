@@ -1,11 +1,9 @@
-//go:build !slim
-
-package cmd
-
-// testudo serve: the find commands as an HTTP API. Each command is an
-// endpoint, and its flags are query parameters with the same names. The
-// handlers are written out in full rather than sharing a generic one, so each
-// can be read on its own next to the command it mirrors.
+// Package serve is testudo serve: the find commands as an HTTP API. Each
+// command is an endpoint, and its flags are query parameters with the same
+// names. The handlers are written out in full rather than sharing a generic
+// one, so each can be read on its own next to the command it mirrors. It is
+// only in the full build of testudo.
+package serve
 
 import (
 	"bytes"
@@ -28,14 +26,18 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/clients"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/finder"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/output"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 )
 
-func newServeCmd() *cobra.Command {
+// NewCmd is testudo serve.
+func NewCmd() *cobra.Command {
 	var (
 		addr        string
 		corsOrigins []string
@@ -77,7 +79,7 @@ with --cors-origin, so the browser lets it read the responses.`,
 			}
 			// Tenor is set up once, so a missing Maskinporten key stops the
 			// server at start rather than failing every request.
-			c, err := newTenorClient()
+			c, err := clients.NewTenor()
 			if err != nil {
 				return err
 			}
@@ -219,19 +221,19 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(formOptions{
 		Environments: config.Environments,
-		DefaultEnv:   defaultEnv,
+		DefaultEnv:   config.DefaultEnv,
 		Persons: personOptions{
 			commandOptions: commandOptions{
-				Columns:        personColumns,
-				DefaultColumns: defaultPersonColumns,
+				Columns:        finder.PersonColumns,
+				DefaultColumns: finder.DefaultPersonColumns,
 			},
 			Personstatus: []string{tenor.PersonstatusBosatt, tenor.PersonstatusDoed},
 			Verge:        vergeRoles,
 		},
 		Organizations: organizationOptions{
 			commandOptions: commandOptions{
-				Columns:        organizationColumns,
-				DefaultColumns: defaultOrganizationColumns,
+				Columns:        finder.OrganizationColumns,
+				DefaultColumns: finder.DefaultOrganizationColumns,
 			},
 			UnitTypes:            parties.UnitTypes,
 			UnitTypeNames:        parties.UnitTypeNames,
@@ -242,8 +244,8 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 			RoleByRolleinnehaver: parties.PersonRolesByOrganizationRole,
 		},
 		Roles: commandOptions{
-			Columns:        roleColumns,
-			DefaultColumns: defaultRoleColumns,
+			Columns:        finder.RoleColumns,
+			DefaultColumns: finder.DefaultRoleColumns,
 		},
 	})
 }
@@ -291,7 +293,7 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 	if reg, ok := s.registers[env]; ok {
 		return reg, nil
 	}
-	reg, err := newRegisterClient(env)
+	reg, err := clients.NewRegister(env)
 	if err != nil {
 		return nil, err
 	}
@@ -331,32 +333,32 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	// text. json=true still gives JSON, as --json does.
 	format := query.Get("format")
 	if format == "" && !jsonOutput {
-		format = formatCSV
+		format = output.FormatCSV
 	}
 
-	opts := &personsOptions{
-		count:        count,
-		kql:          query.Get("kql"),
-		personstatus: query.Get("personstatus"),
-		verge:        listParameter(query, "verge"),
-		name:         name,
-		jsonOutput:   jsonOutput,
-		env:          cmp.Or(query.Get("env"), defaultEnv),
-		output: outputOptions{
-			format:  format,
-			columns: query.Get("columns"),
+	opts := &finder.PersonsOptions{
+		Count:        count,
+		KQL:          query.Get("kql"),
+		Personstatus: query.Get("personstatus"),
+		Verge:        listParameter(query, "verge"),
+		Name:         name,
+		JSONOutput:   jsonOutput,
+		Env:          cmp.Or(query.Get("env"), config.DefaultEnv),
+		Output: output.Options{
+			Format:  format,
+			Columns: query.Get("columns"),
 		},
 	}
 
-	if err := opts.validate(); err != nil {
+	if err := opts.Validate(); err != nil {
 		writeError(w, err)
 		return
 	}
-	if err := validateOutput(opts.output, opts.jsonOutput, personColumns, defaultPersonColumns); err != nil {
+	if err := opts.Output.Validate(opts.JSONOutput, finder.PersonColumns, finder.DefaultPersonColumns); err != nil {
 		writeError(w, err)
 		return
 	}
-	reg, err := s.registerClient(opts.env)
+	reg, err := s.registerClient(opts.Env)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -365,11 +367,11 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	// The result is collected first, so an error halfway still gets an error
 	// status rather than half a response.
 	var out bytes.Buffer
-	if err := runPersons(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
+	if err := finder.RunPersons(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
 		writeError(w, err)
 		return
 	}
-	writeResult(w, opts.output.effectiveFormat(opts.jsonOutput), out.Bytes())
+	writeResult(w, opts.Output.EffectiveFormat(opts.JSONOutput), out.Bytes())
 }
 
 // findOrganizations is GET /find/organizations. The query parameters are the
@@ -415,35 +417,35 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	// text. json=true still gives JSON, as --json does.
 	format := query.Get("format")
 	if format == "" && !jsonOutput {
-		format = formatCSV
+		format = output.FormatCSV
 	}
 
-	opts := &organizationsOptions{
-		count:               count,
-		unitTypes:           listParameter(query, "unit-type"),
-		subunits:            subunits,
-		minSubunits:         minSubunits,
-		organizationNumbers: listParameter(query, "organisasjonsnummer"),
-		organizationRole:    query.Get("rolleinnehaver"),
-		personRoles:         listParameter(query, "role"),
-		exactPersonRoles:    exactPersonRoles,
-		jsonOutput:          jsonOutput,
-		env:                 cmp.Or(query.Get("env"), defaultEnv),
-		output: outputOptions{
-			format:  format,
-			columns: query.Get("columns"),
+	opts := &finder.OrganizationsOptions{
+		Count:               count,
+		UnitTypes:           listParameter(query, "unit-type"),
+		Subunits:            subunits,
+		MinSubunits:         minSubunits,
+		OrganizationNumbers: listParameter(query, "organisasjonsnummer"),
+		OrganizationRole:    query.Get("rolleinnehaver"),
+		PersonRoles:         listParameter(query, "role"),
+		ExactPersonRoles:    exactPersonRoles,
+		JSONOutput:          jsonOutput,
+		Env:                 cmp.Or(query.Get("env"), config.DefaultEnv),
+		Output: output.Options{
+			Format:  format,
+			Columns: query.Get("columns"),
 		},
 	}
 
-	if err := opts.validate(query.Has("count")); err != nil {
+	if err := opts.Validate(query.Has("count")); err != nil {
 		writeError(w, err)
 		return
 	}
-	if err := validateOutput(opts.output, opts.jsonOutput, organizationColumns, defaultOrganizationColumns); err != nil {
+	if err := opts.Output.Validate(opts.JSONOutput, finder.OrganizationColumns, finder.DefaultOrganizationColumns); err != nil {
 		writeError(w, err)
 		return
 	}
-	reg, err := s.registerClient(opts.env)
+	reg, err := s.registerClient(opts.Env)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -452,11 +454,11 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	// The result is collected first, so an error halfway still gets an error
 	// status rather than half a response.
 	var out bytes.Buffer
-	if err := runOrganizations(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
+	if err := finder.RunOrganizations(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
 		writeError(w, err)
 		return
 	}
-	writeResult(w, opts.output.effectiveFormat(opts.jsonOutput), out.Bytes())
+	writeResult(w, opts.Output.EffectiveFormat(opts.JSONOutput), out.Bytes())
 }
 
 // findRoles is GET /find/roles. The query parameters are the flags of testudo
@@ -480,28 +482,28 @@ func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	// text. json=true still gives JSON, as --json does.
 	format := query.Get("format")
 	if format == "" && !jsonOutput {
-		format = formatCSV
+		format = output.FormatCSV
 	}
 
-	opts := &rolesOptions{
-		organizationNumbers: listParameter(query, "organisasjonsnummer"),
-		jsonOutput:          jsonOutput,
-		env:                 cmp.Or(query.Get("env"), defaultEnv),
-		output: outputOptions{
-			format:  format,
-			columns: query.Get("columns"),
+	opts := &finder.RolesOptions{
+		OrganizationNumbers: listParameter(query, "organisasjonsnummer"),
+		JSONOutput:          jsonOutput,
+		Env:                 cmp.Or(query.Get("env"), config.DefaultEnv),
+		Output: output.Options{
+			Format:  format,
+			Columns: query.Get("columns"),
 		},
 	}
 
-	if err := opts.validate(); err != nil {
+	if err := opts.Validate(); err != nil {
 		writeError(w, err)
 		return
 	}
-	if err := validateOutput(opts.output, opts.jsonOutput, roleColumns, defaultRoleColumns); err != nil {
+	if err := opts.Output.Validate(opts.JSONOutput, finder.RoleColumns, finder.DefaultRoleColumns); err != nil {
 		writeError(w, err)
 		return
 	}
-	reg, err := s.registerClient(opts.env)
+	reg, err := s.registerClient(opts.Env)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -510,11 +512,11 @@ func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	// The result is collected first, so an error halfway still gets an error
 	// status rather than half a response.
 	var out bytes.Buffer
-	if err := runRoles(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
+	if err := finder.RunRoles(r.Context(), s.tenor, reg, &out, s.log, opts); err != nil {
 		writeError(w, err)
 		return
 	}
-	writeResult(w, opts.output.effectiveFormat(opts.jsonOutput), out.Bytes())
+	writeResult(w, opts.Output.EffectiveFormat(opts.JSONOutput), out.Bytes())
 }
 
 // onlyParameters fails when the query has a parameter that is not allowed, so
@@ -574,9 +576,9 @@ func listParameter(query url.Values, name string) []string {
 // writeResult writes body with the content type of format.
 func writeResult(w http.ResponseWriter, format string, body []byte) {
 	switch format {
-	case formatJSON:
+	case output.FormatJSON:
 		w.Header().Set("Content-Type", "application/json")
-	case formatCSV:
+	case output.FormatCSV:
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	default:
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

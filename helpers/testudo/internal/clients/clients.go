@@ -1,6 +1,6 @@
-package cmd
-
-// The clients, set up from the configuration.
+// Package clients sets up the Tenor and Register clients from the
+// configuration.
+package clients
 
 import (
 	"cmp"
@@ -16,12 +16,9 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 )
 
-// defaultEnv is the environment when --env, or env in the API, is not given.
-const defaultEnv = "at23"
-
-// newTenorClient creates a Tenor client with a Maskinporten token, using
+// NewTenor creates a Tenor client with a Maskinporten token, using
 // MASKINPORTEN_CLIENT_ID and MASKINPORTEN_JWK from the configuration.
-func newTenorClient() (*tenor.Client, error) {
+func NewTenor() (*tenor.Client, error) {
 	cfg, err := maskinporten.ConfigFrom(config.For(""))
 	if err != nil {
 		return nil, config.WithHint(err)
@@ -33,9 +30,9 @@ func newTenorClient() (*tenor.Client, error) {
 	return tenor.NewClient(tenor.DefaultBaseURL, mp), nil
 }
 
-// newRegisterClient creates a Register client for env with a platform token
+// NewRegister creates a Register client for env with a platform token
 // from the test token generator.
-func newRegisterClient(env string) (*register.Client, error) {
+func NewRegister(env string) (*register.Client, error) {
 	s, err := readRegisterSetup(env)
 	if err != nil {
 		return nil, err
@@ -47,7 +44,7 @@ func newRegisterClient(env string) (*register.Client, error) {
 	return register.NewClient(s.baseURL, s.key, pt), nil
 }
 
-// registerSetup is what newRegisterClient reads from the configuration.
+// registerSetup is what NewRegister reads from the configuration.
 type registerSetup struct {
 	baseURL string
 	key     string

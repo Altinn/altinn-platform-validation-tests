@@ -1,4 +1,4 @@
-package cmd
+package output
 
 import (
 	"bytes"
@@ -26,13 +26,13 @@ func TestEffectiveFormat(t *testing.T) {
 		json   bool
 		want   string
 	}{
-		{"", false, formatText},
-		{"", true, formatJSON},
-		{"csv", true, formatCSV},
-		{"text", true, formatText},
+		{"", false, FormatText},
+		{"", true, FormatJSON},
+		{"csv", true, FormatCSV},
+		{"text", true, FormatText},
 	}
 	for _, tt := range tests {
-		if got := (outputOptions{format: tt.format}).effectiveFormat(tt.json); got != tt.want {
+		if got := (Options{Format: tt.format}).EffectiveFormat(tt.json); got != tt.want {
 			t.Errorf("%+v: got %q, want %q", tt, got, tt.want)
 		}
 	}
@@ -42,19 +42,19 @@ func TestValidateOutput(t *testing.T) {
 	defaults := []string{"a"}
 	tests := []struct {
 		name    string
-		o       outputOptions
+		o       Options
 		invalid string
 	}{
-		{"text", outputOptions{}, ""},
-		{"csv with defaults", outputOptions{format: "csv"}, ""},
-		{"csv with selected columns", outputOptions{format: "csv", columns: "a,b"}, ""},
-		{"unknown format", outputOptions{format: "xml"}, "unknown --format"},
-		{"columns without csv", outputOptions{columns: "a"}, "only works with --format csv"},
-		{"unknown column", outputOptions{format: "csv", columns: "a,c"}, `unknown column "c", use one of a,b`},
-		{"selector on a column that is not externalRoles", outputOptions{format: "csv", columns: "a[0]"}, "only externalRoles can have a selector"},
+		{"text", Options{}, ""},
+		{"csv with defaults", Options{Format: "csv"}, ""},
+		{"csv with selected columns", Options{Format: "csv", Columns: "a,b"}, ""},
+		{"unknown format", Options{Format: "xml"}, "unknown --format"},
+		{"columns without csv", Options{Columns: "a"}, "only works with --format csv"},
+		{"unknown column", Options{Format: "csv", Columns: "a,c"}, `unknown column "c", use one of a,b`},
+		{"selector on a column that is not externalRoles", Options{Format: "csv", Columns: "a[0]"}, "only externalRoles can have a selector"},
 	}
 	for _, tt := range tests {
-		err := validateOutput(tt.o, false, testColumns, defaults)
+		err := tt.o.Validate(false, testColumns, defaults)
 		if tt.invalid == "" {
 			if err != nil {
 				t.Errorf("%s: %v", tt.name, err)
@@ -68,12 +68,12 @@ func TestValidateOutput(t *testing.T) {
 }
 
 func TestWriteCSV(t *testing.T) {
-	columns, err := selectColumns(testColumns, " b , a", nil)
+	columns, err := SelectColumns(testColumns, " b , a", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	skipped, err := writeCSV(&buf, []testRow{{"1", "x"}, {"2", ""}, {"with,comma", "y"}}, columns)
+	skipped, err := WriteCSV(&buf, []testRow{{"1", "x"}, {"2", ""}, {"with,comma", "y"}}, columns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,13 +153,13 @@ func TestWithOutFile(t *testing.T) {
 	var stdout, log bytes.Buffer
 	write := func(out io.Writer) error { _, err := out.Write([]byte("content")); return err }
 
-	if err := withOutFile("", &stdout, &log, write); err != nil || stdout.String() != "content" {
+	if err := WithOutFile("", &stdout, &log, write); err != nil || stdout.String() != "content" {
 		t.Errorf("stdout = %q, err = %v", stdout.String(), err)
 	}
 
 	path := filepath.Join(t.TempDir(), "out.csv")
 	stdout.Reset()
-	if err := withOutFile(path, &stdout, &log, write); err != nil {
+	if err := WithOutFile(path, &stdout, &log, write); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "content" || stdout.Len() != 0 {
@@ -171,7 +171,7 @@ func TestWithOutFile(t *testing.T) {
 
 	// Missing folders are created.
 	nested := filepath.Join(t.TempDir(), "a", "b", "out.csv")
-	if err := withOutFile(nested, &stdout, &log, write); err != nil {
+	if err := WithOutFile(nested, &stdout, &log, write); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(nested); string(b) != "content" {
@@ -180,7 +180,7 @@ func TestWithOutFile(t *testing.T) {
 
 	// An error along the way leaves no file.
 	failPath := filepath.Join(t.TempDir(), "fail.csv")
-	err := withOutFile(failPath, &stdout, &log, func(out io.Writer) error {
+	err := WithOutFile(failPath, &stdout, &log, func(out io.Writer) error {
 		out.Write([]byte("half"))
 		return errors.New("boom")
 	})

@@ -1,4 +1,4 @@
-package cmd
+package clients
 
 import (
 	"errors"
@@ -22,7 +22,7 @@ func withConfig(t *testing.T, content string) {
 	}
 }
 
-func TestNewRegisterClient(t *testing.T) {
+func TestNewRegister(t *testing.T) {
 	common := "TOKEN_GENERATOR_USERNAME: b\nTOKEN_GENERATOR_PASSWORD: p\n"
 	tests := []struct {
 		name    string
@@ -54,15 +54,15 @@ func TestNewRegisterClient(t *testing.T) {
 			if s.baseURL != "https://platform.at23.altinn.cloud" || s.key != "k" || s.token.Username != "b" {
 				t.Errorf("s = %+v", s)
 			}
-			if _, err := newRegisterClient(tt.env); err != nil {
-				t.Errorf("newRegisterClient: %v", err)
+			if _, err := NewRegister(tt.env); err != nil {
+				t.Errorf("NewRegister: %v", err)
 			}
 		})
 	}
 
 	t.Run("missing subscription key", func(t *testing.T) {
 		withConfig(t, common+"at23:\n  API_BASE_URL: x\n")
-		_, err := newRegisterClient("at23")
+		_, err := NewRegister("at23")
 		if err == nil || !strings.Contains(err.Error(), "REGISTER_SUBSCRIPTION_KEY is missing for at23") ||
 			!strings.Contains(err.Error(), "~/.testudo.yaml") {
 			t.Errorf("err = %v", err)

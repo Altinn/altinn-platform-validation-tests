@@ -1,4 +1,4 @@
-package cmd
+package finder
 
 import (
 	"bytes"
@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/output"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
@@ -21,16 +22,16 @@ func TestRunPersonsOutput(t *testing.T) {
 	})
 	tests := []struct {
 		name string
-		opts personsOptions
+		opts PersonsOptions
 		want string
 	}{
-		{"identifier", personsOptions{count: 2}, "00000000001\n00000000002\n"},
+		{"identifier", PersonsOptions{Count: 2}, "00000000001\n00000000002\n"},
 		// The name is from Register.
-		{"name", personsOptions{count: 2, name: true}, "00000000001\tPERSON 00000000001\n00000000002\tPERSON 00000000002\n"},
+		{"name", PersonsOptions{Count: 2, Name: true}, "00000000001\tPERSON 00000000001\n00000000002\tPERSON 00000000002\n"},
 	}
 	for _, tt := range tests {
 		var out, log bytes.Buffer
-		if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &tt.opts); err != nil {
+		if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &tt.opts); err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
 		if out.String() != tt.want {
@@ -39,7 +40,7 @@ func TestRunPersonsOutput(t *testing.T) {
 	}
 
 	var out, log bytes.Buffer
-	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 5, jsonOutput: true}); err != nil {
+	if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &PersonsOptions{Count: 5, JSONOutput: true}); err != nil {
 		t.Fatal(err)
 	}
 	var persons []map[string]any
@@ -75,7 +76,7 @@ func TestRunPersonsJSONWithRegister(t *testing.T) {
 	})
 
 	var out, log bytes.Buffer
-	err := runPersons(context.Background(), tenor, reg, &out, &log, &personsOptions{count: 2, jsonOutput: true, env: "at23"})
+	err := RunPersons(context.Background(), tenor, reg, &out, &log, &PersonsOptions{Count: 2, JSONOutput: true, Env: "at23"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,14 +109,14 @@ func TestRunPersonsNoneInRegister(t *testing.T) {
 	tenor := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write(tenortest.FregResponse(t, 2, 1, 1, 3))
 	})
-	err := runPersons(context.Background(), tenor, registertest.Empty(t), &bytes.Buffer{}, &bytes.Buffer{}, &personsOptions{count: 2, env: "at23"})
+	err := RunPersons(context.Background(), tenor, registertest.Empty(t), &bytes.Buffer{}, &bytes.Buffer{}, &PersonsOptions{Count: 2, Env: "at23"})
 	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "exist in Register for at23") {
 		t.Errorf("err = %v", err)
 	}
 }
 
 func TestRunPersonsWithoutRegisterClient(t *testing.T) {
-	err := runPersons(context.Background(), nil, nil, &bytes.Buffer{}, &bytes.Buffer{}, &personsOptions{count: 1})
+	err := RunPersons(context.Background(), nil, nil, &bytes.Buffer{}, &bytes.Buffer{}, &PersonsOptions{Count: 1})
 	if !errors.Is(err, errs.Invalid) {
 		t.Errorf("err = %v", err)
 	}
@@ -133,8 +134,8 @@ func TestRunPersonsCSV(t *testing.T) {
 	})
 
 	var out, log bytes.Buffer
-	opts := &personsOptions{count: 3, env: "at23", output: outputOptions{format: "csv"}}
-	if err := runPersons(context.Background(), tenor, reg, &out, &log, opts); err != nil {
+	opts := &PersonsOptions{Count: 3, Env: "at23", Output: output.Options{Format: "csv"}}
+	if err := RunPersons(context.Background(), tenor, reg, &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "party.personIdentifier,party.user.userId,party.partyId,party.partyUuid\n00000000001,20001,501,u-1\n" {
@@ -149,8 +150,8 @@ func TestRunPersonsCSV(t *testing.T) {
 
 	// The names are from Register, not from Tenor (Person 1).
 	out.Reset()
-	opts = &personsOptions{count: 3, output: outputOptions{format: "csv", columns: "party.personIdentifier,party.firstName,party.lastName"}}
-	if err := runPersons(context.Background(), tenor, registertest.Echo(t), &out, &log, opts); err != nil {
+	opts = &PersonsOptions{Count: 3, Output: output.Options{Format: "csv", Columns: "party.personIdentifier,party.firstName,party.lastName"}}
+	if err := RunPersons(context.Background(), tenor, registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(out.String(), "party.personIdentifier,party.firstName,party.lastName\n00000000001,PERSON,00000000001\n") {
@@ -170,8 +171,8 @@ func TestRunPersonsDead(t *testing.T) {
 	})
 
 	var out, log bytes.Buffer
-	opts := &personsOptions{count: 1, personstatus: "doed", env: "tt02", output: outputOptions{format: formatCSV, columns: "party.personIdentifier,party.dateOfDeath"}}
-	if err := runPersons(context.Background(), c, reg, &out, &log, opts); err != nil {
+	opts := &PersonsOptions{Count: 1, Personstatus: "doed", Env: "tt02", Output: output.Options{Format: output.FormatCSV, Columns: "party.personIdentifier,party.dateOfDeath"}}
+	if err := RunPersons(context.Background(), c, reg, &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	if want := "party.personIdentifier,party.dateOfDeath\n00000000001,2020-12-22\n"; out.String() != want {
@@ -182,7 +183,7 @@ func TestRunPersonsDead(t *testing.T) {
 	}
 
 	// Alive in Register.
-	err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, personstatus: "doed", env: "at23"})
+	err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &PersonsOptions{Count: 1, Personstatus: "doed", Env: "at23"})
 	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "dead in both Tenor and Register for at23") {
 		t.Errorf("err = %v", err)
 	}
@@ -191,24 +192,24 @@ func TestRunPersonsDead(t *testing.T) {
 func TestValidatePersonsOptions(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
-		opts    personsOptions
+		opts    PersonsOptions
 		wantErr string
 	}{
-		{"default", personsOptions{count: 1}, ""},
-		{"dead", personsOptions{count: 1, personstatus: "doed"}, ""},
-		{"kql", personsOptions{count: 1, kql: "x:y"}, ""},
-		{"count 0", personsOptions{}, "--count must be at least 1"},
-		{"personstatus and kql", personsOptions{count: 1, personstatus: "doed", kql: "x:y"}, "--personstatus and --kql cannot be used together"},
-		{"bosatt", personsOptions{count: 1, personstatus: "bosatt"}, ""},
-		{"unknown personstatus", personsOptions{count: 1, personstatus: "utflyttet"}, `unknown --personstatus "utflyttet", use bosatt or doed`},
-		{"verge", personsOptions{count: 1, verge: []string{"nav-pensjon", "skatteetaten-skatt"}}, ""},
-		{"verge and personstatus", personsOptions{count: 1, verge: []string{"nav-pensjon"}, personstatus: "doed"}, "--verge cannot be used with --personstatus or --kql"},
-		{"verge and kql", personsOptions{count: 1, verge: []string{"nav-pensjon"}, kql: "x:y"}, "--verge cannot be used with --personstatus or --kql"},
-		{"unknown verge role", personsOptions{count: 1, verge: []string{"nav"}}, "unknown --verge role \"nav\""},
-		{"empty verge role", personsOptions{count: 1, verge: []string{"nav-pensjon", ""}}, "--verge has an empty role"},
-		{"verge role twice", personsOptions{count: 1, verge: []string{"nav-pensjon", "nav-pensjon"}}, "--verge has \"nav-pensjon\" more than once"},
+		{"default", PersonsOptions{Count: 1}, ""},
+		{"dead", PersonsOptions{Count: 1, Personstatus: "doed"}, ""},
+		{"kql", PersonsOptions{Count: 1, KQL: "x:y"}, ""},
+		{"count 0", PersonsOptions{}, "--count must be at least 1"},
+		{"personstatus and kql", PersonsOptions{Count: 1, Personstatus: "doed", KQL: "x:y"}, "--personstatus and --kql cannot be used together"},
+		{"bosatt", PersonsOptions{Count: 1, Personstatus: "bosatt"}, ""},
+		{"unknown personstatus", PersonsOptions{Count: 1, Personstatus: "utflyttet"}, `unknown --personstatus "utflyttet", use bosatt or doed`},
+		{"verge", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon", "skatteetaten-skatt"}}, ""},
+		{"verge and personstatus", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, Personstatus: "doed"}, "--verge cannot be used with --personstatus or --kql"},
+		{"verge and kql", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, KQL: "x:y"}, "--verge cannot be used with --personstatus or --kql"},
+		{"unknown verge role", PersonsOptions{Count: 1, Verge: []string{"nav"}}, "unknown --verge role \"nav\""},
+		{"empty verge role", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon", ""}}, "--verge has an empty role"},
+		{"verge role twice", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon", "nav-pensjon"}}, "--verge has \"nav-pensjon\" more than once"},
 	} {
-		err := tt.opts.validate()
+		err := tt.opts.Validate()
 		if tt.wantErr == "" {
 			if err != nil {
 				t.Errorf("%s: %v", tt.name, err)
@@ -228,7 +229,7 @@ func TestRunPersonsVerge(t *testing.T) {
 
 	// Text: the verge, then the ward.
 	var out, log bytes.Buffer
-	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 2, verge: []string{"nav-pensjon"}, env: "at23"}); err != nil {
+	if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &PersonsOptions{Count: 2, Verge: []string{"nav-pensjon"}, Env: "at23"}); err != nil {
 		t.Fatal(err)
 	}
 	if want := verge1 + "\t" + ward1 + "\n" + verge5 + "\t" + ward5 + "\n"; out.String() != want {
@@ -240,7 +241,7 @@ func TestRunPersonsVerge(t *testing.T) {
 
 	// With --name, the names after each.
 	out.Reset()
-	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, verge: []string{"nav-pensjon"}, name: true}); err != nil {
+	if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, Name: true}); err != nil {
 		t.Fatal(err)
 	}
 	if want := verge1 + "\tPERSON " + verge1 + "\t" + ward1 + "\tPERSON " + ward1 + "\n"; out.String() != want {
@@ -249,9 +250,9 @@ func TestRunPersonsVerge(t *testing.T) {
 
 	// CSV with the columns of the role and the person it is from.
 	out.Reset()
-	opts := &personsOptions{count: 1, verge: []string{"nav-pensjon"}, output: outputOptions{format: formatCSV,
-		columns: "party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles.from.party.displayName,externalRoles.from.party.user.userId,externalRoles.from.party.partyId,externalRoles.from.party.partyUuid,externalRoles[nav-pensjon].role.identifier"}}
-	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+	opts := &PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, Output: output.Options{Format: output.FormatCSV,
+		Columns: "party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles.from.party.displayName,externalRoles.from.party.user.userId,externalRoles.from.party.partyId,externalRoles.from.party.partyUuid,externalRoles[nav-pensjon].role.identifier"}}
+	if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	// Echo numbers the parties in the order they are asked for: the verge,
@@ -265,7 +266,7 @@ func TestRunPersonsVerge(t *testing.T) {
 	// JSON: the role in externalRoles, from the person, with the person's
 	// document and party.
 	out.Reset()
-	if err := runPersons(context.Background(), c, registertest.Echo(t), &out, &log, &personsOptions{count: 1, verge: []string{"nav-pensjon"}, jsonOutput: true}); err != nil {
+	if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, JSONOutput: true}); err != nil {
 		t.Fatal(err)
 	}
 	var persons []map[string]any
@@ -292,15 +293,15 @@ func TestRunPersonsVerge(t *testing.T) {
 	fregOnly := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write(tenortest.FregResponse(t, 1, 1, 1, 2))
 	})
-	opts = &personsOptions{count: 1, output: outputOptions{format: formatCSV, columns: "party.personIdentifier,externalRoles.from.party.personIdentifier"}}
-	if err := runPersons(context.Background(), fregOnly, registertest.Echo(t), &out, &log, opts); err != nil {
+	opts = &PersonsOptions{Count: 1, Output: output.Options{Format: output.FormatCSV, Columns: "party.personIdentifier,externalRoles.from.party.personIdentifier"}}
+	if err := RunPersons(context.Background(), fregOnly, registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "party.personIdentifier,externalRoles.from.party.personIdentifier\n" || !strings.Contains(log.String(), "externalRoles columns without --verge") {
 		t.Errorf("csv = %q, log = %q", out.String(), log.String())
 	}
 
-	err := runPersons(context.Background(), c, registertest.Empty(t), &out, &log, &personsOptions{count: 1, verge: []string{"nav-pensjon"}, env: "at23"})
+	err := RunPersons(context.Background(), c, registertest.Empty(t), &out, &log, &PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, Env: "at23"})
 	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "no verges with nav-pensjon who exist in Register for at23") {
 		t.Errorf("err = %v", err)
 	}

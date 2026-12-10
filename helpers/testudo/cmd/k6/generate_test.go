@@ -1,8 +1,7 @@
-//go:build !slim
-
-package cmd
+package k6
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -13,9 +12,21 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 )
 
+// execute runs testudo k6 with args and returns the error and what it
+// printed.
+func execute(args ...string) (string, error) {
+	cmd := NewCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs(args)
+	err := cmd.Execute()
+	return out.String(), err
+}
+
 // k6's own flags, such as -e, go after --.
 func TestK6GenerateRejectsSingleDashFlags(t *testing.T) {
-	if _, err := execute("k6", "generate", "smoke.yaml", "-e", "FOO=bar"); err == nil {
+	if _, err := execute("generate", "smoke.yaml", "-e", "FOO=bar"); err == nil {
 		t.Error("expected an error")
 	}
 }
@@ -24,16 +35,16 @@ func TestK6GenerateRejectsSingleDashFlags(t *testing.T) {
 // touch the file system.
 func TestK6GenerateTakesOneConfigFile(t *testing.T) {
 	for _, args := range [][]string{
-		{"k6", "generate"},
-		{"k6", "generate", "functional.yaml", "smoke.yaml"},
-		{"k6", "generate", "--", "--vus", "3"},
-		{"k6", "generate", "--cronjobs-only"},
-		{"k6", "generate", "--cronjobs-only", "smoke.yaml", "--", "--vus", "3"},
-		{"k6", "generate", "--slack", "prod", "smoke.yaml"},
-		{"k6", "generate", "--slack", "", "smoke.yaml"},
-		{"k6", "generate", "--parallel", "0", "smoke.yaml"},
-		{"k6", "generate", "--parallel", "-2", "smoke.yaml"},
-		{"k6", "generate", "--cronjobs-only", "--parallel", "4", "smoke.yaml"},
+		{"generate"},
+		{"generate", "functional.yaml", "smoke.yaml"},
+		{"generate", "--", "--vus", "3"},
+		{"generate", "--cronjobs-only"},
+		{"generate", "--cronjobs-only", "smoke.yaml", "--", "--vus", "3"},
+		{"generate", "--slack", "prod", "smoke.yaml"},
+		{"generate", "--slack", "", "smoke.yaml"},
+		{"generate", "--parallel", "0", "smoke.yaml"},
+		{"generate", "--parallel", "-2", "smoke.yaml"},
+		{"generate", "--cronjobs-only", "--parallel", "4", "smoke.yaml"},
 	} {
 		if _, err := execute(args...); !errors.Is(err, errs.Invalid) {
 			t.Errorf("%s: expected errs.Invalid, got %v", strings.Join(args, " "), err)
@@ -54,7 +65,7 @@ func TestK6GenerateRequiresK6(t *testing.T) {
 	}
 	t.Setenv("PATH", t.TempDir())
 
-	out, err := execute("k6", "generate", "smoke.yaml")
+	out, err := execute("generate", "smoke.yaml")
 	if !errors.Is(err, exec.ErrNotFound) || !strings.Contains(err.Error(), "k6 must be on PATH") {
 		t.Errorf("expected k6 to be missing, got %v", err)
 	}
@@ -66,7 +77,7 @@ func TestK6GenerateRequiresK6(t *testing.T) {
 	}
 
 	// The CronJobs are made without k6, so the error is the missing file.
-	if _, err := execute("k6", "generate", "--cronjobs-only", "smoke.yaml"); err == nil || errors.Is(err, exec.ErrNotFound) {
+	if _, err := execute("generate", "--cronjobs-only", "smoke.yaml"); err == nil || errors.Is(err, exec.ErrNotFound) {
 		t.Errorf("--cronjobs-only: expected the config file to be missing, got %v", err)
 	}
 }

@@ -1,4 +1,4 @@
-package cmd
+package finder
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/output"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
@@ -16,8 +17,8 @@ import (
 
 func TestRunRolesText(t *testing.T) {
 	var out, log bytes.Buffer
-	opts := &rolesOptions{organizationNumbers: []string{tenortest.RolesOrganization}, env: "at23"}
-	if err := runRoles(context.Background(), tenortest.RolesClient(t), registertest.Echo(t), &out, &log, opts); err != nil {
+	opts := &RolesOptions{OrganizationNumbers: []string{tenortest.RolesOrganization}, Env: "at23"}
+	if err := RunRoles(context.Background(), tenortest.RolesClient(t), registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
 	// The roles come in Tenor's order. The name is from Tenor, and from
@@ -41,11 +42,11 @@ func TestRunRolesText(t *testing.T) {
 
 func TestRunRolesCSVAndJSON(t *testing.T) {
 	c := tenortest.RolesClient(t)
-	run := func(opts *rolesOptions) (string, string) {
+	run := func(opts *RolesOptions) (string, string) {
 		t.Helper()
-		opts.organizationNumbers, opts.env = []string{tenortest.RolesOrganization}, "at23"
+		opts.OrganizationNumbers, opts.Env = []string{tenortest.RolesOrganization}, "at23"
 		var out, log bytes.Buffer
-		if err := runRoles(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
+		if err := RunRoles(context.Background(), c, registertest.Echo(t), &out, &log, opts); err != nil {
 			t.Fatal(err)
 		}
 		return out.String(), log.String()
@@ -54,7 +55,7 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 	// The default columns are the roles persons hold, so the regnskapsfører,
 	// an organization, and the signing rule, which has no holder, are left
 	// out.
-	out, log := run(&rolesOptions{output: outputOptions{format: formatCSV}})
+	out, log := run(&RolesOptions{Output: output.Options{Format: output.FormatCSV}})
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 6 || lines[0] != "organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId" ||
 		lines[3] != tenortest.RolesOrganization+",MEDL,"+tenortest.RolesPersonNotInFreg+",2002" {
@@ -66,8 +67,8 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 
 	// Persons have a user and organizations a unit type. Each role has the
 	// role in Register.
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV,
-		columns: "rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId,rollegrupper.roller.fratraadt"}})
+	out, _ = run(&RolesOptions{Output: output.Options{Format: output.FormatCSV,
+		Columns: "rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId,rollegrupper.roller.fratraadt"}})
 	p1 := tenortest.RolesPerson
 	want := "rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId,rollegrupper.roller.fratraadt\n" +
 		"daglig-leder," + p1 + ",2001,N\nstyreleder," + p1 + ",2001,N\n" +
@@ -76,18 +77,18 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 	if out != want {
 		t.Errorf("person columns = %q", out)
 	}
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV,
-		columns: "rollegrupper.type.kode,rollegrupper.roller.role.identifier,rollegrupper.roller.virksomhet.organisasjonsnummer,rollegrupper.roller.virksomhet.navn,rollegrupper.roller.virksomhet.organisasjonsform.kode,rollegrupper.roller.virksomhet.party.partyUuid,party.partyUuid"}})
+	out, _ = run(&RolesOptions{Output: output.Options{Format: output.FormatCSV,
+		Columns: "rollegrupper.type.kode,rollegrupper.roller.role.identifier,rollegrupper.roller.virksomhet.organisasjonsnummer,rollegrupper.roller.virksomhet.navn,rollegrupper.roller.virksomhet.organisasjonsform.kode,rollegrupper.roller.virksomhet.party.partyUuid,party.partyUuid"}})
 	if out != "rollegrupper.type.kode,rollegrupper.roller.role.identifier,rollegrupper.roller.virksomhet.organisasjonsnummer,rollegrupper.roller.virksomhet.navn,rollegrupper.roller.virksomhet.organisasjonsform.kode,rollegrupper.roller.virksomhet.party.partyUuid,party.partyUuid\n"+
 		"REGN,regnskapsforer,"+tenortest.RolesAccountant+",REGNSKAP AS,AS,o-"+tenortest.RolesAccountant+",o-"+tenortest.RolesOrganization+"\n" {
 		t.Errorf("organization columns = %q", out)
 	}
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "rollegrupper.roller.type.kode,rollegrupper.roller.ansvarsandel"}})
+	out, _ = run(&RolesOptions{Output: output.Options{Format: output.FormatCSV, Columns: "rollegrupper.roller.type.kode,rollegrupper.roller.ansvarsandel"}})
 	if out != "rollegrupper.roller.type.kode,rollegrupper.roller.ansvarsandel\nDTPR,50 %\n" {
 		t.Errorf("ansvarsandel = %q", out)
 	}
 	// The group's free text is on one line.
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "rollegrupper.type.kode,rollegrupper.fritekst.plassering"}})
+	out, _ = run(&RolesOptions{Output: output.Options{Format: output.FormatCSV, Columns: "rollegrupper.type.kode,rollegrupper.fritekst.plassering"}})
 	if out != "rollegrupper.type.kode,rollegrupper.fritekst.plassering\nSIGN,Styret i fellesskap\n" {
 		t.Errorf("fritekst = %q", out)
 	}
@@ -96,7 +97,7 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 	// them. A role's person or virksomhet has the holder's document, with its
 	// party from Register, read with DecodeParty, and the role its role in
 	// Register.
-	out, _ = run(&rolesOptions{jsonOutput: true})
+	out, _ = run(&RolesOptions{JSONOutput: true})
 	type holder struct {
 		Foedselsnummer      string          `json:"foedselsnummer"`
 		Organisasjonsnummer string          `json:"organisasjonsnummer"`
@@ -142,8 +143,8 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 
 func TestRunRolesNotFound(t *testing.T) {
 	var out, log bytes.Buffer
-	opts := &rolesOptions{organizationNumbers: []string{tenortest.RolesMissing}, env: "at23"}
-	err := runRoles(context.Background(), tenortest.RolesClient(t), registertest.Echo(t), &out, &log, opts)
+	opts := &RolesOptions{OrganizationNumbers: []string{tenortest.RolesMissing}, Env: "at23"}
+	err := RunRoles(context.Background(), tenortest.RolesClient(t), registertest.Echo(t), &out, &log, opts)
 	if !errors.Is(err, errs.NotFound) || !strings.Contains(err.Error(), "Tenor has none of the organizations "+tenortest.RolesMissing) {
 		t.Errorf("err = %v", err)
 	}
@@ -159,7 +160,7 @@ func TestValidateRolesOptions(t *testing.T) {
 		{[]string{tenortest.RolesOrganization}, ""},
 	}
 	for _, tt := range tests {
-		err := (&rolesOptions{organizationNumbers: tt.organizationNumbers}).validate()
+		err := (&RolesOptions{OrganizationNumbers: tt.organizationNumbers}).Validate()
 		if tt.want == "" && err != nil || tt.want != "" && (!errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), tt.want)) {
 			t.Errorf("%v: err = %v, want %q", tt.organizationNumbers, err, tt.want)
 		}

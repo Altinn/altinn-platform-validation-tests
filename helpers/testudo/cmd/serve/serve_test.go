@@ -1,6 +1,4 @@
-//go:build !slim
-
-package cmd
+package serve
 
 import (
 	"bytes"
@@ -11,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/finder"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
@@ -386,15 +385,15 @@ func TestServeOptions(t *testing.T) {
 	if !slices.Contains(options.Environments, options.DefaultEnv) {
 		t.Errorf("defaultEnv %q is not in environments %v", options.DefaultEnv, options.Environments)
 	}
-	if !slices.Equal(options.Persons.Columns, personColumns) ||
-		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) ||
+	if !slices.Equal(options.Persons.Columns, finder.PersonColumns) ||
+		!slices.Equal(options.Persons.DefaultColumns, finder.DefaultPersonColumns) ||
 		!slices.Equal(options.Persons.Personstatus, []string{"bosatt", "doed"}) ||
 		len(options.Persons.Verge) != len(parties.VergeRoles) || !slices.Contains(options.Persons.Verge, "nav-pensjon") {
 		t.Errorf("persons = %+v", options.Persons)
 	}
 	org := options.Organizations
-	if !slices.Equal(org.Columns, organizationColumns) ||
-		!slices.Equal(org.DefaultColumns, defaultOrganizationColumns) ||
+	if !slices.Equal(org.Columns, finder.OrganizationColumns) ||
+		!slices.Equal(org.DefaultColumns, finder.DefaultOrganizationColumns) ||
 		!slices.Contains(org.UnitTypes, "ENK") || org.UnitTypeNames["ENK"] != "Enkeltpersonforetak" ||
 		org.DefaultUnitType != "AS" ||
 		!slices.Contains(org.Role, "styreleder") ||
@@ -405,8 +404,8 @@ func TestServeOptions(t *testing.T) {
 		!slices.Contains(org.RoleByRolleinnehaver["revisor"], "daglig-leder") {
 		t.Errorf("organizations = %+v", org)
 	}
-	if !slices.Equal(options.Roles.Columns, roleColumns) ||
-		!slices.Equal(options.Roles.DefaultColumns, defaultRoleColumns) {
+	if !slices.Equal(options.Roles.Columns, finder.RoleColumns) ||
+		!slices.Equal(options.Roles.DefaultColumns, finder.DefaultRoleColumns) {
 		t.Errorf("roles = %+v", options.Roles)
 	}
 }
