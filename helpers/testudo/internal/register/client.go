@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,94 +82,6 @@ const (
 	FieldOrgSubunits Field = "org.subunits"
 )
 
-// Party types in partyType. The list is not exhaustive.
-const (
-	PartyTypePerson             = "person"
-	PartyTypeOrganization       = "organization"
-	PartyTypeSelfIdentifiedUser = "self-identified-user"
-	PartyTypeSystemUser         = "system-user"
-	PartyTypeEnterpriseUser     = "enterprise-user"
-)
-
-// Party is a party as Register serves it. Which fields are set depends on
-// partyType and on which fields were requested.
-type Party struct {
-	PartyUUID   string     `json:"partyUuid"`
-	VersionID   uint64     `json:"versionId,omitempty"`
-	Urn         string     `json:"urn,omitempty"`
-	ExternalUrn string     `json:"externalUrn,omitempty"`
-	PartyID     uint32     `json:"partyId,omitempty"`
-	PartyType   string     `json:"partyType,omitempty"`
-	DisplayName string     `json:"displayName,omitempty"`
-	CreatedAt   string     `json:"createdAt,omitempty"`
-	ModifiedAt  string     `json:"modifiedAt,omitempty"`
-	IsDeleted   bool       `json:"isDeleted,omitempty"`
-	DeletedAt   string     `json:"deletedAt,omitempty"`
-	User        *PartyUser `json:"user,omitempty"`
-
-	// Person and organization
-	MailingAddress *MailingAddress `json:"mailingAddress,omitempty"`
-
-	// Person
-	PersonIdentifier string         `json:"personIdentifier,omitempty"`
-	FirstName        string         `json:"firstName,omitempty"`
-	MiddleName       string         `json:"middleName,omitempty"`
-	LastName         string         `json:"lastName,omitempty"`
-	ShortName        string         `json:"shortName,omitempty"`
-	Address          *StreetAddress `json:"address,omitempty"`
-	DateOfBirth      string         `json:"dateOfBirth,omitempty"`
-	DateOfDeath      string         `json:"dateOfDeath,omitempty"`
-
-	// Organization
-	OrganizationIdentifier string          `json:"organizationIdentifier,omitempty"`
-	UnitStatus             string          `json:"unitStatus,omitempty"`
-	UnitType               string          `json:"unitType,omitempty"`
-	TelephoneNumber        string          `json:"telephoneNumber,omitempty"`
-	MobileNumber           string          `json:"mobileNumber,omitempty"`
-	FaxNumber              string          `json:"faxNumber,omitempty"`
-	EmailAddress           string          `json:"emailAddress,omitempty"`
-	InternetAddress        string          `json:"internetAddress,omitempty"`
-	BusinessAddress        *MailingAddress `json:"businessAddress,omitempty"`
-
-	// Self-identified user
-	SelfIdentifiedUserType string `json:"selfIdentifiedUserType,omitempty"`
-	Email                  string `json:"email,omitempty"`
-
-	// System user and enterprise user
-	Owner          *PartyRef `json:"owner,omitempty"`
-	SystemUserType string    `json:"systemUserType,omitempty"`
-}
-
-type PartyUser struct {
-	UserID   uint32   `json:"userId,omitempty"`
-	Username string   `json:"username,omitempty"`
-	UserIDs  []uint32 `json:"userIds,omitempty"`
-	// Usernames is not in the contract, but K6 has seen it in responses from
-	// at22.
-	Usernames []string `json:"usernames,omitempty"`
-}
-
-type PartyRef struct {
-	PartyUUID string `json:"partyUuid"`
-	Urn       string `json:"urn,omitempty"`
-}
-
-type StreetAddress struct {
-	MunicipalNumber string `json:"municipalNumber,omitempty"`
-	MunicipalName   string `json:"municipalName,omitempty"`
-	StreetName      string `json:"streetName,omitempty"`
-	HouseNumber     string `json:"houseNumber,omitempty"`
-	HouseLetter     string `json:"houseLetter,omitempty"`
-	PostalCode      string `json:"postalCode,omitempty"`
-	City            string `json:"city,omitempty"`
-}
-
-type MailingAddress struct {
-	Address    string `json:"address,omitempty"`
-	PostalCode string `json:"postalCode,omitempty"`
-	City       string `json:"city,omitempty"`
-}
-
 // TokenSource gives a valid platform access token.
 type TokenSource interface {
 	Token(ctx context.Context) (string, error)
@@ -196,11 +109,11 @@ func NewClient(baseURL, subscriptionKey string, tokens TokenSource) *Client {
 	}
 }
 
-// QueryParties looks up parties with POST /parties/query. More than 100 URNs
-// are split into several calls. Parties that do not exist are simply left out
-// of the response.
-func (c *Client) QueryParties(ctx context.Context, urns []PartyURN, fields ...Field) ([]Party, error) {
-	parties := []Party{}
+// QueryParties looks up parties with POST /parties/query, each as the type for
+// its partyType (see DecodeParty). More than 100 URNs are split into several
+// calls. Parties that do not exist are simply left out of the response.
+func (c *Client) QueryParties(ctx context.Context, urns []PartyURN, fields ...Field) ([]AnyParty, error) {
+	parties := []AnyParty{}
 	for start := 0; start < len(urns); start += MaxPerQuery {
 		batch := urns[start:min(start+MaxPerQuery, len(urns))]
 		body, err := json.Marshal(map[string][]PartyURN{"data": batch})
@@ -208,7 +121,7 @@ func (c *Client) QueryParties(ctx context.Context, urns []PartyURN, fields ...Fi
 			return nil, fmt.Errorf("%w: %v", errs.Invalid, err)
 		}
 		var response struct {
-			Data *[]Party `json:"data"`
+			Data *[]json.RawMessage `json:"data"`
 		}
 		err = c.do(ctx, http.MethodPost, accessManagementPath+"/query", fields, body, &response)
 		if errors.Is(err, errNoContent) {
@@ -220,22 +133,29 @@ func (c *Client) QueryParties(ctx context.Context, urns []PartyURN, fields ...Fi
 		if response.Data == nil {
 			return nil, fmt.Errorf("%w: the Register response has no data", errs.InvalidResponse)
 		}
-		parties = append(parties, *response.Data...)
+		for _, data := range *response.Data {
+			p, err := DecodeParty(data)
+			if err != nil {
+				return nil, err
+			}
+			parties = append(parties, p)
+		}
 	}
 	return parties, nil
 }
 
-// GetParty gets one party with GET /parties/{uuid}.
-func (c *Client) GetParty(ctx context.Context, partyUUID string, fields ...Field) (*Party, error) {
-	var p Party
-	err := c.do(ctx, http.MethodGet, accessManagementPath+"/"+url.PathEscape(partyUUID), fields, nil, &p)
+// GetParty gets one party with GET /parties/{uuid}, as the type for its
+// partyType (see DecodeParty).
+func (c *Client) GetParty(ctx context.Context, partyUUID string, fields ...Field) (AnyParty, error) {
+	var data json.RawMessage
+	err := c.do(ctx, http.MethodGet, accessManagementPath+"/"+url.PathEscape(partyUUID), fields, nil, &data)
 	if errors.Is(err, errNoContent) {
 		return nil, fmt.Errorf("%w: Register responded with no content for %s", errs.InvalidResponse, partyUUID)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &p, nil
+	return DecodeParty(data)
 }
 
 // errNoContent means that Register responded 204 No Content.
@@ -243,15 +163,34 @@ var errNoContent = errors.New("no content")
 
 var norwegianIdentifierRe = regexp.MustCompile(`^(\d{9}|\d{11})$`)
 
+// Parties are the persons and organizations LookupIdentifiers found, by
+// fødselsnummer and by organization number.
+type Parties struct {
+	Persons       map[string]Person
+	Organizations map[string]Organization
+}
+
+// Has reports whether a person or an organization with the identifier was
+// found.
+func (p Parties) Has(identifier string) bool {
+	_, person := p.Persons[identifier]
+	_, organization := p.Organizations[identifier]
+	return person || organization
+}
+
 // LookupIdentifiers looks up fødselsnumre (11 digits) and organization numbers
-// (9 digits) and returns the parties per identifier. Identifiers that do not
-// exist are not in the result.
-func (c *Client) LookupIdentifiers(ctx context.Context, identifiers []string, fields ...Field) (map[string]Party, error) {
+// (9 digits) in one go, and returns the persons and organizations found.
+// Identifiers that do not exist are not in the result. FieldParty is always
+// asked for, since partyType is in it.
+func (c *Client) LookupIdentifiers(ctx context.Context, identifiers []string, fields ...Field) (Parties, error) {
+	if !slices.Contains(fields, FieldParty) {
+		fields = append(slices.Clone(fields), FieldParty)
+	}
 	seen := map[string]bool{}
 	urns := []PartyURN{}
 	for _, id := range identifiers {
 		if !norwegianIdentifierRe.MatchString(id) {
-			return nil, fmt.Errorf("%w: %q is neither a fødselsnummer (11 digits) nor an organization number (9 digits)", errs.Invalid, id)
+			return Parties{}, fmt.Errorf("%w: %q is neither a fødselsnummer (11 digits) nor an organization number (9 digits)", errs.Invalid, id)
 		}
 		if seen[id] {
 			continue
@@ -266,18 +205,25 @@ func (c *Client) LookupIdentifiers(ctx context.Context, identifiers []string, fi
 
 	parties, err := c.QueryParties(ctx, urns, fields...)
 	if err != nil {
-		return nil, err
+		return Parties{}, err
 	}
-	result := make(map[string]Party, len(parties))
+	result := Parties{Persons: map[string]Person{}, Organizations: map[string]Organization{}}
 	for _, p := range parties {
-		id := p.PersonIdentifier
-		if id == "" {
-			id = p.OrganizationIdentifier
+		switch p := p.(type) {
+		case *Person:
+			if !seen[p.PersonIdentifier] {
+				return Parties{}, fmt.Errorf("%w: Register responded with a person we did not ask for (%q)", errs.InvalidResponse, p.PersonIdentifier)
+			}
+			result.Persons[p.PersonIdentifier] = *p
+		case *Organization:
+			if !seen[p.OrganizationIdentifier] {
+				return Parties{}, fmt.Errorf("%w: Register responded with an organization we did not ask for (%q)", errs.InvalidResponse, p.OrganizationIdentifier)
+			}
+			result.Organizations[p.OrganizationIdentifier] = *p
+		default:
+			return Parties{}, fmt.Errorf("%w: Register responded with a party of type %q, %s, to a lookup of persons and organizations",
+				errs.InvalidResponse, p.Common().PartyType, p.Common().PartyUUID)
 		}
-		if !seen[id] {
-			return nil, fmt.Errorf("%w: Register responded with a party we did not ask for (%q)", errs.InvalidResponse, id)
-		}
-		result[id] = p
 	}
 	return result, nil
 }

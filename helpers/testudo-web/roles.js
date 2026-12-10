@@ -1,6 +1,11 @@
 // The roles in organizations as cards: the organization first, then a card
-// per role group with who has each role. Made from GET /find/roles in JSON.
-// Data is written with textContent, never as HTML.
+// per role group with who has each role. Made from GET /find/roles in JSON:
+// each organization is its document in Enhetsregisteret from Tenor, with
+// rollegrupper as Tenor has them. Each role has its holder in person or
+// virksomhet, as in Enhetsregisteret, with the person's document in
+// Folkeregisteret or the organization's in Enhetsregisteret, and the party in
+// Register under party. Data is written with textContent, never
+// as HTML.
 
 // Where an organization is shown in Enhetsregisteret's test environment.
 const enhetsregisteretUrl = "https://data.ppe.brreg.no/enhetsregisteret/oppslag/enheter/";
@@ -8,14 +13,14 @@ const enhetsregisteretUrl = "https://data.ppe.brreg.no/enhetsregisteret/oppslag/
 /**
  * Makes the cards for the organizations.
  *
- * @param {object[]} organizations The organizations from GET /find/roles, each with its role groups.
+ * @param {object[]} organizations The organizations from GET /find/roles.
  * @param {function(string): Promise<object[]>} findRoles Gets the organizations with an organization number, to show who leads an organization that holds a role.
  * @returns {DocumentFragment} The cards.
  */
 export function renderRoles(organizations, findRoles) {
     const fragment = document.createDocumentFragment();
     for (const organization of organizations) {
-        fragment.append(organizationCard(organization), groupCards(organization.groups, findRoles));
+        fragment.append(organizationCard(organization), groupCards(groupsOf(organization), findRoles));
     }
     return fragment;
 }
@@ -27,7 +32,105 @@ export function renderRoles(organizations, findRoles) {
  * @returns {number} The number of roles.
  */
 export function roleCount(organizations) {
-    return organizations.reduce((sum, o) => sum + o.groups.reduce((n, g) => n + g.roles.length, 0), 0);
+    return organizations.reduce((sum, o) => sum + (o.rollegrupper ?? []).reduce((n, g) => n + (g.roller ?? []).length, 0), 0);
+}
+
+/**
+ * Gives the role groups of an organization for the cards. Tenor can split a
+ * group in several, e.g. one per daglig leder, so groups with the same code
+ * are put together, in the order they first come in. A role without a type
+ * is a rule, e.g. who may sign, and gets the group's code, description and
+ * free text.
+ *
+ * @param {object} o The organization.
+ * @returns {Array<{code: string, description: string, roles: object[]}>} The groups, each role with code, description, text, resigned, share, identifier, kind and holder.
+ */
+function groupsOf(o) {
+    const groups = [];
+    const byCode = new Map();
+    for (const g of o.rollegrupper ?? []) {
+        const code = g.type?.kode ?? "";
+        let group = byCode.get(code);
+        if (!group) {
+            group = { code, description: g.type?.beskrivelse ?? "", roles: [] };
+            byCode.set(code, group);
+            groups.push(group);
+        }
+        for (const r of g.roller ?? []) {
+            const rule = !r.type?.kode;
+            const person = r.person?.foedselsnummer;
+            group.roles.push({
+                code: rule ? group.code : r.type.kode,
+                description: rule ? group.description : r.type.beskrivelse,
+                text: rule ? fritekst(g.fritekst) : "",
+                resigned: r.fratraadt === "J",
+                share: (r.ansvarsandel ?? "").trim(),
+                identifier: person || r.virksomhet?.organisasjonsnummer || "",
+                kind: person ? "person" : r.virksomhet?.organisasjonsnummer ? "organization" : "",
+                holder: person ? r.person : r.virksomhet,
+            });
+        }
+    }
+    return groups;
+}
+
+/**
+ * Joins the free text entries of a group, e.g. "Styret i fellesskap".
+ *
+ * @param {Array<{plassering?: string, tekst?: string}>} entries The entries.
+ * @returns {string} The texts, joined by "; ".
+ */
+function fritekst(entries) {
+    return (entries ?? [])
+        .flatMap((e) => [e.plassering, e.tekst])
+        .map((t) => (t ?? "").split(/\s+/).filter(Boolean).join(" "))
+        .filter(Boolean)
+        .join("; ");
+}
+
+/**
+ * Gives the current entry in a list in Folkeregisteret, which keeps earlier
+ * values too, or the first when none is marked current.
+ *
+ * @param {object[]} [entries] The entries, e.g. navn.
+ * @returns {object|undefined} The entry.
+ */
+function current(entries) {
+    return entries?.find((e) => e.erGjeldende) ?? entries?.[0];
+}
+
+/**
+ * Gives the statuses Enhetsregisteret has set for an organization.
+ *
+ * @param {object} o The organization's document.
+ * @returns {string[]} The statuses, e.g. konkurs.
+ */
+function enhetStatuses(o) {
+    return [
+        [o.slettetIEnhetsregisteret, "slettet"],
+        [o.konkurs, "konkurs"],
+        [o.underAvvikling, "under avvikling"],
+        [o.underTvangsavviklingEllerTvangsopplosning, "under tvangsavvikling"],
+    ].filter(([value]) => value === "J").map(([, status]) => status);
+}
+
+/**
+ * Gives the first næringskode of an organization at its most detailed level.
+ *
+ * @param {object} o The organization's document.
+ * @returns {object|undefined} The næringskode, with kode and beskrivelse.
+ */
+function industryOf(o) {
+    let best;
+    for (const n of o.naeringskoder ?? []) {
+        if (!n.kode) {
+            continue;
+        }
+        if (!best || n.rekkefolge < best.rekkefolge || (n.rekkefolge === best.rekkefolge && n.nivaa > best.nivaa)) {
+            best = n;
+        }
+    }
+    return best;
 }
 
 /**
@@ -40,31 +143,35 @@ export function roleCount(organizations) {
  */
 function organizationCard(o) {
     const body = element("div", "card-body");
-    const unitType = o.unitTypeDescription ? `${o.unitTypeDescription} (${o.unitType})` : o.unitType;
+    const form = o.organisasjonsform ?? {};
+    const unitType = form.beskrivelse ? `${form.beskrivelse} (${form.kode})` : form.kode;
     body.append(
-        element("div", "small text-body-secondary text-uppercase", `Organization · ${spaced(o.organizationIdentifier)}`),
-        element("h2", "h5 mt-1 mb-1", o.name || "Unknown name"),
-        element("div", "fw-semibold", unitType),
+        element("div", "small text-body-secondary text-uppercase", `Organization · ${spaced(o.organisasjonsnummer ?? "")}`),
+        element("h2", "h5 mt-1 mb-1", o.navn || "Unknown name"),
+        element("div", "fw-semibold", unitType ?? ""),
     );
-    const statuses = [...(o.statuses ?? [])];
+    const statuses = enhetStatuses(o);
     if (!o.party) {
         statuses.push("not in Register");
     }
     if (statuses.length > 0) {
         body.append(tags(statuses));
     }
+    // The forretningsadresse, or the postadresse when it has no place.
+    const address = o.forretningsadresse?.poststed || o.forretningsadresse?.kommune ? o.forretningsadresse : o.postadresse;
     // 00.000 is næring unknown.
-    const industry = o.industryCode && o.industryCode !== "00.000" ? `${o.industryCode} ${o.industryDescription ?? ""}` : "";
+    const naeringskode = industryOf(o);
+    const industry = naeringskode && naeringskode.kode !== "00.000" ? `${naeringskode.kode} ${naeringskode.beskrivelse ?? ""}` : "";
     body.append(fields([
-        ["Place", [o.postalArea, o.municipality].filter(Boolean).join(", ")],
+        ["Place", [address?.poststed, address?.kommune].filter(Boolean).join(", ")],
         ["Næring", industry],
-        ["Founded", o.foundedDate],
-        ["Org. no.", o.organizationIdentifier, true],
+        ["Founded", o.stiftelsesdato],
+        ["Org. no.", o.organisasjonsnummer, true],
         ["Party UUID", o.party?.partyUuid, true],
         ["Party ID", o.party?.partyId],
     ]));
     const link = element("a", "d-inline-block small mt-2", "Open in Enhetsregisteret →");
-    link.href = enhetsregisteretUrl + encodeURIComponent(o.organizationIdentifier);
+    link.href = enhetsregisteretUrl + encodeURIComponent(o.organisasjonsnummer ?? "");
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     body.append(link);
@@ -77,7 +184,7 @@ function organizationCard(o) {
 /**
  * Makes a card per role group, two side by side on wide screens.
  *
- * @param {object[]} groups The role groups.
+ * @param {Array<{code: string, description: string, roles: object[]}>} groups The role groups, from groupsOf.
  * @param {function(string): Promise<object[]>} findRoles See renderRoles.
  * @returns {HTMLElement} The cards.
  */
@@ -111,16 +218,15 @@ function groupCards(groups, findRoles) {
  * Makes the line for a role: who holds it, their identifiers and statuses.
  * A rule, e.g. who may sign, has no holder and shows its text instead.
  *
- * @param {object} group The role group.
- * @param {object} role The role.
+ * @param {object} group The role group, from groupsOf.
+ * @param {object} role The role, from groupsOf.
  * @param {function(string): Promise<object[]>} findRoles See renderRoles.
  * @returns {HTMLElement} The line.
  */
 function roleItem(group, role, findRoles) {
-    const holder = role.holder;
     const item = element("li", "list-group-item");
     const top = element("div", "d-flex justify-content-between align-items-baseline gap-2");
-    if (!holder.partyType) {
+    if (!role.kind) {
         top.append(element("span", "fst-italic", role.text || "No holder"));
     } else {
         const name = element("span", "fw-semibold");
@@ -129,7 +235,7 @@ function roleItem(group, role, findRoles) {
             star.title = role.description;
             name.append(star);
         }
-        name.append(holder.name || "Unknown name");
+        name.append(holderName(role) || "Unknown name");
         top.append(name);
     }
     if (role.code !== group.code) {
@@ -137,54 +243,75 @@ function roleItem(group, role, findRoles) {
     }
     item.append(top);
 
-    if (holder.partyType) {
-        item.append(fields([...holderFields(holder), ["Share", role.liabilityShare], ["Text", role.text]]));
+    if (role.kind) {
+        item.append(fields([...holderFields(role), ["Share", role.share]]));
     }
     const statuses = [];
     if (role.resigned) {
         statuses.push("resigned");
     }
-    statuses.push(...holderStatuses(holder));
+    statuses.push(...holderStatuses(role));
     if (statuses.length > 0) {
         item.append(tags(statuses));
     }
-    if (holder.partyType === "organization") {
-        item.append(leaderLookup(holder.identifier, findRoles));
+    if (role.kind === "organization") {
+        item.append(leaderLookup(role.identifier, findRoles));
     }
     return item;
 }
 
 /**
- * Gives the fields about a holder: identifier, date of birth or unit type,
- * and the party in Register.
+ * Gives the name of the holder of a role: a person's current name in
+ * Folkeregisteret or an organization's in Enhetsregisteret, and the
+ * displayName in Register when Tenor does not have the holder.
  *
- * @param {object} holder The holder of a role.
+ * @param {object} role The role, from groupsOf.
+ * @returns {string} The name, or empty text.
+ */
+function holderName(role) {
+    const h = role.holder;
+    if (!h) {
+        return "";
+    }
+    const navn = role.kind === "person" ? current(h.navn) : undefined;
+    const name = navn ? [navn.fornavn, navn.mellomnavn, navn.etternavn].filter(Boolean).join(" ") : h.navn;
+    return (typeof name === "string" && name.trim() ? name : h.party?.displayName ?? "").split(/\s+/).filter(Boolean).join(" ");
+}
+
+/**
+ * Gives the fields about the holder of a role: identifier, date of birth or
+ * unit type, and the party in Register.
+ *
+ * @param {object} role The role, from groupsOf.
  * @returns {Array<[string, *, boolean?]>} Label, value, and whether the value can be copied.
  */
-function holderFields(holder) {
-    const rows = holder.partyType === "person"
-        ? [["Fødselsnr", holder.identifier, true], ["Born", holder.dateOfBirth]]
-        : [["Org. no.", holder.identifier, true], ["Unit type", holder.unitType]];
-    rows.push(["User ID", holder.party?.user?.userId, true], ["Party UUID", holder.party?.partyUuid, true]);
+function holderFields(role) {
+    const h = role.holder;
+    const rows = role.kind === "person"
+        ? [["Fødselsnr", role.identifier, true], ["Born", current(h?.foedsel)?.foedselsdato ?? h?.party?.dateOfBirth]]
+        : [["Org. no.", role.identifier, true], ["Unit type", h?.organisasjonsform?.kode]];
+    rows.push(["User ID", h?.party?.user?.userId, true], ["Party UUID", h?.party?.partyUuid, true]);
     return rows;
 }
 
 /**
- * Gives the statuses of a holder: dead or another personstatus than bosatt,
- * deleted, and missing in Register.
+ * Gives the statuses of the holder of a role: dead or another personstatus
+ * than bosatt, slettet, and missing in Register.
  *
- * @param {object} holder The holder of a role.
+ * @param {object} role The role, from groupsOf.
  * @returns {string[]} The statuses.
  */
-function holderStatuses(holder) {
+function holderStatuses(role) {
+    const h = role.holder;
     const statuses = [];
-    if (holder.personStatus && holder.personStatus !== "bosatt") {
-        statuses.push(holder.personStatus === "doed" ? "dead" : holder.personStatus);
+    const status = role.kind === "person" ? current(h?.status)?.status : undefined;
+    if (status && status !== "bosatt") {
+        statuses.push(status === "doed" ? "dead" : status);
     }
-    if (holder.deleted) {
+    if (role.kind === "organization" && h?.slettetIEnhetsregisteret === "J") {
         statuses.push("deleted");
     }
-    if (holder.partyType && !holder.party) {
+    if (role.kind && !h?.party) {
         statuses.push("not in Register");
     }
     return statuses;
@@ -207,9 +334,9 @@ function leaderLookup(organizationNumber, findRoles) {
         button.textContent = "Finding the daglig leder…";
         try {
             const [organization] = await findRoles(organizationNumber);
-            const leader = organization?.groups
+            const leader = organization && groupsOf(organization)
                 .find((g) => g.code === "DAGL")?.roles
-                .find((r) => !r.resigned && r.holder.partyType);
+                .find((r) => !r.resigned && r.kind);
             if (!leader) {
                 box.replaceChildren(element("span", "small text-body-secondary", "No daglig leder in Tenor."));
                 return;
@@ -217,10 +344,10 @@ function leaderLookup(organizationNumber, findRoles) {
             const block = element("div", "border-top pt-2 mt-1");
             block.append(
                 element("div", "small text-body-secondary text-uppercase", "Daglig leder"),
-                element("div", "fw-semibold", leader.holder.name || "Unknown name"),
-                fields(holderFields(leader.holder)),
+                element("div", "fw-semibold", holderName(leader) || "Unknown name"),
+                fields(holderFields(leader)),
             );
-            const statuses = holderStatuses(leader.holder);
+            const statuses = holderStatuses(leader);
             if (statuses.length > 0) {
                 block.append(tags(statuses));
             }

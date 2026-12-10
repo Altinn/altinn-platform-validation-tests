@@ -26,6 +26,9 @@ import (
 // Environments are the environments testudo can be used against.
 var Environments = []string{"tt02", "at22", "at23", "yt01"}
 
+// DefaultEnv is the environment when --env, or env in the API, is not given.
+const DefaultEnv = "at23"
+
 // Load reads the config file at path, or ~/.testudo.yaml when path is empty.
 // Without a path it is fine for the file to be missing, since everything can
 // also be set as environment variables. A file that exists but cannot be read

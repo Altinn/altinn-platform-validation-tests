@@ -47,8 +47,9 @@
                         <div class="mb-3">
                             <label for="verge" class="form-label">Verge role <span class="text-body-secondary">(optional)</span></label>
                             <select id="verge" name="verge" class="form-select" multiple size="5"></select>
-                            <div class="form-text">Finds verges with the roles for a ward instead, with the ward in the ward columns.
-                                Several give a verge with all of them for the same ward. KQL is not used then.</div>
+                            <div class="form-text">Finds verges with the roles instead, each role from the person the verge has it for, in
+                                the externalRoles.from columns. Several give a verge with all of them from the same person.
+                                KQL is not used then.</div>
                         </div>
                         <div class="mb-3">
                             <span class="form-label d-block">Columns</span>
@@ -62,10 +63,10 @@
                             <div class="btn-group btn-group-sm w-100" role="group" aria-label="Find organizations by">
                                 <input type="radio" class="btn-check" name="by" id="by-unit-type" value="unit-type" checked>
                                 <label class="btn btn-outline-secondary" for="by-unit-type">Unit type</label>
-                                <input type="radio" class="btn-check" name="by" id="by-orgno" value="orgno">
-                                <label class="btn btn-outline-secondary" for="by-orgno">Org. numbers</label>
-                                <input type="radio" class="btn-check" name="by" id="by-organization-role" value="organization-role">
-                                <label class="btn btn-outline-secondary" for="by-organization-role">Organization role</label>
+                                <input type="radio" class="btn-check" name="by" id="by-organisasjonsnummer" value="organisasjonsnummer">
+                                <label class="btn btn-outline-secondary" for="by-organisasjonsnummer">Org. numbers</label>
+                                <input type="radio" class="btn-check" name="by" id="by-rolleinnehaver" value="rolleinnehaver">
+                                <label class="btn btn-outline-secondary" for="by-rolleinnehaver">Rolleinnehaver</label>
                             </div>
                         </div>
 
@@ -90,20 +91,21 @@
                             </div>
                         </fieldset>
 
-                        <fieldset data-by="orgno" disabled hidden>
+                        <fieldset data-by="organisasjonsnummer" disabled hidden>
                             <div class="mb-3">
-                                <label for="orgno" class="form-label">Organization numbers</label>
-                                <input id="orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="313490114,312495333">
+                                <label for="organisasjonsnummer" class="form-label">Organization numbers</label>
+                                <input id="organisasjonsnummer" name="organisasjonsnummer" type="text" class="form-control font-monospace" placeholder="313490114,312495333">
                                 <div class="form-text">Comma-separated. Fetches one of each, so count is not used.</div>
                             </div>
                         </fieldset>
 
-                        <fieldset data-by="organization-role" disabled hidden>
+                        <fieldset data-by="rolleinnehaver" disabled hidden>
                             <div class="mb-3">
-                                <label for="organization-role" class="form-label">Role the organization holds in another enhet</label>
-                                <select id="organization-role" name="organization-role" class="form-select"></select>
+                                <label for="rolleinnehaver" class="form-label">Role the organization holds in another enhet</label>
+                                <select id="rolleinnehaver" name="rolleinnehaver" class="form-select"></select>
                                 <div class="form-text">Revisor, regnskapsfører, eierkommune and the other roles organizations hold in
-                                    Enhetsregisteret. The roleIn columns describe an enhet the role is registered in.</div>
+                                    Enhetsregisteret. The role is from an enhet it is registered in, which the externalRoles.from columns
+                                    describe.</div>
                             </div>
                         </fieldset>
 
@@ -112,14 +114,14 @@
                             <input id="organizations-count" name="count" type="number" class="form-control" min="1" max="1000" value="10">
                         </div>
                         <div class="mb-3">
-                            <label for="person-role" class="form-label">Person role <span class="text-body-secondary">(optional)</span></label>
-                            <select id="person-role" name="person-role" class="form-select" multiple size="5"></select>
+                            <label for="role" class="form-label">Role <span class="text-body-secondary">(optional)</span></label>
+                            <select id="role" name="role" class="form-select" multiple size="5"></select>
                             <div class="form-text">Empty gives the leader. Several give one person with all of them.
-                                With a unit type or an organization role, only the roles its organizations have in Tenor
+                                With a unit type or a rolleinnehaver role, only the roles its organizations have in Tenor
                                 are listed.</div>
                             <div class="form-check mt-2">
-                                <input id="exact-person-roles" name="exact-person-roles" type="checkbox" class="form-check-input" value="true">
-                                <label for="exact-person-roles" class="form-check-label">Exactly these roles</label>
+                                <input id="exact-roles" name="exact-roles" type="checkbox" class="form-check-input" value="true">
+                                <label for="exact-roles" class="form-check-label">Exactly these roles</label>
                             </div>
                             <div class="form-text">The person has no other roles in the organization, e.g. a kontaktperson who is not
                                 also daglig leder.</div>
@@ -132,9 +134,9 @@
 
                     <fieldset id="roles" data-endpoint="/find/roles" data-command="find roles" disabled hidden>
                         <div class="mb-3">
-                            <label for="roles-orgno" class="form-label">Organization numbers</label>
+                            <label for="roles-organisasjonsnummer" class="form-label">Organization numbers</label>
                             <div class="input-group">
-                                <input id="roles-orgno" name="orgno" type="text" class="form-control font-monospace" placeholder="310343013,314255275">
+                                <input id="roles-organisasjonsnummer" name="organisasjonsnummer" type="text" class="form-control font-monospace" placeholder="310343013,314255275">
                                 <button id="random-organization" type="button" class="btn btn-outline-secondary">Random</button>
                             </div>
                             <div class="form-text">Comma-separated. Shows who has each role, resigned roles too.

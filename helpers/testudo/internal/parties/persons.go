@@ -2,7 +2,6 @@ package parties
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"regexp"
@@ -11,26 +10,15 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/freg"
 )
-
-// Person is a test person from freg who exists in Register for the
-// environment. Everything except Kildedata and Ward is from Register. In JSON
-// the fields from Register (personIdentifier, partyUuid, user and so on) are
-// at the same level as kildedata.
-type Person struct {
-	// Kildedata is the whole freg document from Tenor.
-	Kildedata json.RawMessage `json:"kildedata,omitempty"`
-	// Ward is the person a verge was fetched with by FindVerges, and nil for
-	// other persons.
-	Ward *Ward `json:"ward,omitempty"`
-	register.Party
-}
 
 // personCandidate is a person from Tenor who has not been looked up in
 // Register yet.
 type personCandidate struct {
 	personIdentifier string
-	kildedata        json.RawMessage
+	// doc is the freg document, or nil when it is not valid JSON.
+	doc *freg.Folkeregisterperson
 }
 
 var personIdentifierRe = regexp.MustCompile(`^\d{11}$`)
@@ -92,21 +80,21 @@ func FindPersons(ctx context.Context, c *tenor.Client, reg *register.Client, kql
 		for i, k := range unseen {
 			ids[i] = k.personIdentifier
 		}
-		partyByID, err := reg.LookupIdentifiers(ctx, ids, registerFields...)
+		found, err := reg.LookupIdentifiers(ctx, ids, registerFields...)
 		if err != nil {
 			return nil, err
 		}
 		for _, k := range unseen {
-			party, ok := partyByID[k.personIdentifier]
+			person, ok := found.Persons[k.personIdentifier]
 			if !ok {
 				notInRegister++
 				continue
 			}
-			if dead && party.DateOfDeath == "" {
+			if dead && person.DateOfDeath == "" {
 				aliveInRegister++
 				continue
 			}
-			persons = append(persons, Person{Kildedata: k.kildedata, Party: party})
+			persons = append(persons, Person{Folkeregisterperson: k.doc, Party: &person})
 			if len(persons) == count {
 				break
 			}
@@ -147,9 +135,5 @@ func toPersonCandidate(md tenor.Metadata) (personCandidate, bool) {
 	if !personIdentifierRe.MatchString(md.ID) {
 		return personCandidate{}, false
 	}
-	k := personCandidate{personIdentifier: md.ID}
-	if json.Valid([]byte(md.Kildedata)) {
-		k.kildedata = json.RawMessage(md.Kildedata)
-	}
-	return k, true
+	return personCandidate{personIdentifier: md.ID, doc: decodeKildedata[freg.Folkeregisterperson](md.Kildedata)}, true
 }
