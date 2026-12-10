@@ -17,10 +17,6 @@ variable "default_host_name" {
   type      = string
   sensitive = false
 }
-variable "at22_host_name" {
-  type      = string
-  sensitive = false
-}
 variable "at23_host_name" {
   type      = string
   sensitive = false
@@ -33,7 +29,7 @@ variable "tt02_host_name" {
 variable "preview_environments" {
   type      = set(string)
   sensitive = false
-  default   = ["at22", "at23", "tt02"]
+  default   = ["at23", "tt02"]
 }
 
 variable "container_registry_name" {

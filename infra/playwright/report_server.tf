@@ -4,7 +4,7 @@
 # of its own: an environment links one backend, and a container app can be
 # linked to only one place. They run in the Container Apps environment the
 # container apps of this repository share, made in infra/container-apps, and
-# scale to zero, so the four cost nothing while nobody opens a report.
+# scale to zero, so they cost nothing while nobody opens a report.
 
 locals {
   report_servers = merge(

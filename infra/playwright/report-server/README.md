@@ -8,14 +8,14 @@ report itself, on the Static Web App `playwright-reports-webapp`, asks for
 server, with `/api` still on the path.
 
 Each environment of the Static Web App, production and the preview
-environments `at22`, `at23` and `tt02`, has a report server of its own, since
-an environment links one backend, and a container app can be linked to only
-one place:
+environments `at23` and `tt02`, has a report server of its own, since an
+environment links one backend, and a container app can be linked to only one
+place:
 
 | Environment | Container app |
 | --- | --- |
 | production | `playwright-report-server` |
-| `at22`, `at23`, `tt02` | `playwright-report-server-<environment>` |
+| `at23`, `tt02` | `playwright-report-server-<environment>` |
 
 They run in the Container Apps environment the container apps of this
 repository share, [infra/container-apps](../../container-apps/README.md), and
@@ -35,7 +35,7 @@ addresses answer 401. They are made in
 
 The [Deploy the Playwright report server](../../../.github/workflows/deploy-playwright-report-server.yml)
 workflow builds the image from [its Dockerfile](../../images/playwright-report-server/Dockerfile)
-when the report server changes on main, and moves the four report servers to
+when the report server changes on main, and moves the report servers to
 it, pinned by digest. It also pushes the image as `latest`, which Terraform
 gives a report server it makes.
 
@@ -58,7 +58,8 @@ To move to the container apps, once:
 2. Run the Deploy the Playwright report server workflow, or merge, so the image
    `playwright-report-server:latest` exists. It warns that the report servers
    are not found, since they do not exist yet.
-3. Detach the function apps from the four environments. An environment has
+3. Detach the function apps from the four environments, and delete the
+   preview environment `at22`, which is no longer in use. An environment has
    only one backend, and the preview environments were linked by hand, outside
    Terraform. Production is detached here too, so Terraform does not remove the
    old link and add the new one at the same time. From here until step 4 is
@@ -71,12 +72,14 @@ To move to the container apps, once:
        az rest --method delete --url "https://management.azure.com$site/builds/$env/userProvidedFunctionApps/$app?api-version=2024-04-01"
      done
    done
+   az rest --method delete --url "https://management.azure.com$site/builds/at22?api-version=2024-04-01"
    ```
 
 4. Apply `infra/playwright`, with `TF_VAR_container_registry_resource_group_name`
    and `TF_VAR_deployer_object_id` set as for
    [infra/testudo-web](../../testudo-web/README.md#set-it-up). It deletes the
-   function apps, their plans and their storage accounts, makes the four
-   report servers and links each to its environment.
+   function apps, their plans and their storage accounts, makes the three
+   report servers and links each to its environment, and removes the sign-in
+   address of `at22` from the app registration.
 5. Point the [sanity check](../../../K6/api/tests/sanity-checks/function-apps-return-401.js)
    at the new addresses, from `terraform output report_server_fqdns`.

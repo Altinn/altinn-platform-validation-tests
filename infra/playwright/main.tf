@@ -3,7 +3,6 @@ resource "azuread_application" "playwrightreports" {
   web {
     redirect_uris = [
       "https://${var.default_host_name}/.auth/login/aad/callback",
-      "https://${var.at22_host_name}/.auth/login/aad/callback",
       "https://${var.at23_host_name}/.auth/login/aad/callback",
       "https://${var.tt02_host_name}/.auth/login/aad/callback",
     ]

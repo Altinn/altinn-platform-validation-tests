@@ -69,7 +69,7 @@ jobs:
         run: |
           # Installs the containerapp extension without asking, if this az needs it.
           az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
-          for app in playwright-report-server playwright-report-server-at22 playwright-report-server-at23 playwright-report-server-tt02; do
+          for app in playwright-report-server playwright-report-server-at23 playwright-report-server-tt02; do
             if ! az containerapp show --name "$app" --resource-group playwright-rg --query name --output none 2>/dev/null; then
               echo "::warning::$app was not found. If it does not exist yet, apply infra/playwright to make it."
               continue
