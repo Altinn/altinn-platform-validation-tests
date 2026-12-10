@@ -3,7 +3,7 @@ module github.com/Altinn/altinn-platform-validation-tests/helpers/testudo
 go 1.27.0
 
 require (
-	github.com/elliotchance/orderedmap/v3 v3.1.0
+	github.com/elliotchance/orderedmap/v3 v3.2.0
 	github.com/google/uuid v1.6.0
 	github.com/lestrrat-go/jwx/v4 v4.6.0
 	github.com/prometheus/client_golang v1.24.1
