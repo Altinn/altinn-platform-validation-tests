@@ -32,10 +32,9 @@ send_slack_alert() {
         --data "{\"text\":\"$1\"}"
 }
 
-git clone https://github.com/Altinn/altinn-platform-validation-tests.git
-cd altinn-platform-validation-tests/playwright
-
-npm install
+# The tests and their packages are in the image, built from the commit the
+# image was made from.
+cd /home/playwright/playwright
 
 set +e
 npm run "test:${ENVIRONMENT}"

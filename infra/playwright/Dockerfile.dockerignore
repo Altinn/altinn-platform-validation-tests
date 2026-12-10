@@ -1,0 +1,14 @@
+# The build context of infra/playwright/Dockerfile is the root of the
+# repository. Only the Playwright tests and the runner script go in.
+*
+!infra/playwright/run-playwright-tests.sh
+!playwright/
+playwright/node_modules
+playwright/playwright-report
+playwright/test-results
+playwright/test-results.json
+playwright/test-results.xml
+playwright/tests/scratch
+playwright/testdata/*/prod.csv
+playwright/.env*
+!playwright/.env.example
