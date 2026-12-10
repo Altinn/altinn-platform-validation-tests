@@ -129,7 +129,8 @@ no single-letter shorthands.
 ## Configuration
 
 testudo reads keys and addresses from `~/.testudo.yaml`, or from the file you
-give with `--config`. Do not commit the file.
+give with `--config`. Do not commit the file. The extension of the file says
+its format, and a file without one is read as YAML.
 
 ```yaml
 MASKINPORTEN_CLIENT_ID: '...'
@@ -519,9 +520,15 @@ an endpoint, and its flags are query parameters with the same names:
 | `GET /find/roles` | `testudo find roles` | `orgno`, `json`, `env`, `format`, `columns` |
 
 ```bash
-testudo serve                  # listens on localhost:8080
-testudo serve --addr :8080     # listens on all network interfaces
+testudo serve                                   # listens on localhost:8080
+testudo serve --addr :8080                      # listens on all network interfaces
+testudo serve --addr :8080 --path-prefix /api   # /api/find/persons and so on
 ```
+
+`--path-prefix` is for a proxy that passes on a path prefix of its own, as
+Azure Static Web Apps passes on `/api`. Every endpoint, `/metrics` included,
+is then under the prefix, and paths without it are not found. The metric
+names the endpoint without the prefix.
 
 ```bash
 curl "localhost:8080/find/persons?env=at23&count=3"
@@ -583,9 +590,12 @@ curl -s localhost:8080/metrics | grep testudo_
 ### Web page
 
 [helpers/testudo-web](../testudo-web/README.md) is a web page for the find
-endpoints. It is deployed on its own and calls testudo serve from the browser,
-so testudo serve must allow its origin with `--cors-origin`, or the browser
-does not let the page read the responses:
+endpoints. It is deployed to an Azure Static Web App, which passes `/api` on
+to testudo serve on the same origin, see
+[infra/testudo-web](../../infra/testudo-web/README.md). Served from another
+origin, as on your own machine, it calls testudo serve from the browser, so
+testudo serve must allow its origin with `--cors-origin`, or the browser does
+not let the page read the responses:
 
 ```bash
 testudo serve --cors-origin http://localhost:8081
