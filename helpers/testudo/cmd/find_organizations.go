@@ -42,75 +42,90 @@ type organizationsOptions struct {
 }
 
 // defaultOrganizationColumns are the CSV columns without --columns.
-var defaultOrganizationColumns = []string{"organizationIdentifier", "displayName", "partyId", "partyUuid"}
+var defaultOrganizationColumns = []string{"organisasjonsnummer", "navn", "party.partyId", "party.partyUuid"}
 
 // organizationColumns are the columns an organization can be printed with in
-// CSV. All values are from Register, except organizationRole, which is the role
-// from --organization-role, and personRole. The organization's own columns have
-// the field names in Register (Party). ssn, userId, userPartyId, userPartyUuid and lastName are
-// the person with personRole: the leader, or the person with all the roles in
-// --person-role, whose names personRole has, comma-separated. The
-// hovedenhet columns are the hovedenhet of an underenhet (the role hovedenhet
-// in Register, overordnetEnhet in Enhetsregisteret), and empty for other
-// organizations. The roleIn columns are the enhet the organization
-// holds the role in, from --organization-role, and empty without it.
-// roleInPersonRole, roleInSsn, roleInUserId, roleInUserPartyId and
-// roleInUserPartyUuid are the leader of that enhet.
-var organizationColumns = []column[parties.Organization]{
-	{name: "organizationIdentifier", value: func(o parties.Organization) string { return o.OrganizationIdentifier }},
-	{name: "displayName", value: func(o parties.Organization) string { return o.DisplayName }},
-	{name: "partyId", value: func(o parties.Organization) string { return partyID(&o.Party) }},
-	{name: "partyUuid", value: func(o parties.Organization) string { return o.PartyUUID }},
-	{name: "unitType", value: func(o parties.Organization) string { return o.UnitType }},
-	{name: "organizationRole", value: func(o parties.Organization) string { return o.OrganizationRole }},
-	{name: "personRole", value: func(o parties.Organization) string { return o.PersonRole }},
-	{name: "ssn", value: func(o parties.Organization) string { return o.Person.PersonIdentifier }},
-	{name: "userId", value: func(o parties.Organization) string { return userID(&o.Person) }},
-	{name: "userPartyId", value: func(o parties.Organization) string { return partyID(&o.Person) }},
-	{name: "userPartyUuid", value: func(o parties.Organization) string { return o.Person.PartyUUID }},
-	{name: "lastName", value: func(o parties.Organization) string { return o.Person.LastName }},
-	{name: "hovedenhetOrganizationIdentifier", value: func(o parties.Organization) string { return hovedenhet(o).OrganizationIdentifier }},
-	{name: "hovedenhetDisplayName", value: func(o parties.Organization) string { return hovedenhet(o).DisplayName }},
-	{name: "hovedenhetPartyId", value: func(o parties.Organization) string { return partyID(o.Hovedenhet) }},
-	{name: "hovedenhetPartyUuid", value: func(o parties.Organization) string { return hovedenhet(o).PartyUUID }},
-	{name: "hovedenhetUnitType", value: func(o parties.Organization) string { return hovedenhet(o).UnitType }},
-	{name: "roleInOrganizationIdentifier", value: func(o parties.Organization) string { return roleInOf(o).OrganizationIdentifier }},
-	{name: "roleInDisplayName", value: func(o parties.Organization) string { return roleInOf(o).DisplayName }},
-	{name: "roleInPartyId", value: func(o parties.Organization) string { return partyID(o.RoleIn) }},
-	{name: "roleInPartyUuid", value: func(o parties.Organization) string { return roleInOf(o).PartyUUID }},
-	{name: "roleInUnitType", value: func(o parties.Organization) string { return roleInOf(o).UnitType }},
-	{name: "roleInPersonRole", value: func(o parties.Organization) string { return o.RoleInPersonRole }},
-	{name: "roleInSsn", value: func(o parties.Organization) string { return roleInPersonOf(o).PersonIdentifier }},
-	{name: "roleInUserId", value: func(o parties.Organization) string { return userID(o.RoleInPerson) }},
-	{name: "roleInUserPartyId", value: func(o parties.Organization) string { return partyID(o.RoleInPerson) }},
-	{name: "roleInUserPartyUuid", value: func(o parties.Organization) string { return roleInPersonOf(o).PartyUUID }},
+// CSV. A column is the path to its value in the JSON (--format json): the
+// organization's own columns are from its document in Enhetsregisteret, with
+// Tenor's names, and party is the organization in Register. externalRoles
+// are the roles testudo found the organization by, as Register has them:
+// those to the person (the leader, or the person with the roles in --role),
+// or for an underenhet the role to its hovedenhet, which has the roles to the
+// person; and with --rolleinnehaver the role from the enhet it is registered
+// in, which has the role to its leader. A person only has its party in
+// Register. Pick a role with its identifier in brackets, e.g.
+// externalRoles[revisor].from.organisasjonsnummer; without one, the column
+// has the values of all the roles, comma-separated when they differ.
+var organizationColumns = []string{
+	"organisasjonsnummer",
+	"navn",
+	"organisasjonsform.kode",
+	"party.partyId",
+	"party.partyUuid",
+	"externalRoles.role.identifier",
+	"externalRoles.to.party.personIdentifier",
+	"externalRoles.to.party.user.userId",
+	"externalRoles.to.party.partyId",
+	"externalRoles.to.party.partyUuid",
+	"externalRoles.to.party.lastName",
+	"externalRoles.to.organisasjonsnummer",
+	"externalRoles.to.navn",
+	"externalRoles.to.organisasjonsform.kode",
+	"externalRoles.to.externalRoles.role.identifier",
+	"externalRoles.to.externalRoles.to.party.personIdentifier",
+	"externalRoles.to.externalRoles.to.party.user.userId",
+	"externalRoles.to.externalRoles.to.party.partyId",
+	"externalRoles.to.externalRoles.to.party.partyUuid",
+	"externalRoles.to.externalRoles.to.party.lastName",
+	"externalRoles.from.organisasjonsnummer",
+	"externalRoles.from.navn",
+	"externalRoles.from.organisasjonsform.kode",
+	"externalRoles.from.party.partyId",
+	"externalRoles.from.party.partyUuid",
+	"externalRoles.from.externalRoles.role.identifier",
+	"externalRoles.from.externalRoles.to.party.personIdentifier",
+	"externalRoles.from.externalRoles.to.party.user.userId",
+	"externalRoles.from.externalRoles.to.party.partyId",
+	"externalRoles.from.externalRoles.to.party.partyUuid",
 }
 
-// hovedenhet is the hovedenhet of o, or an empty party when o is not an
-// underenhet.
-func hovedenhet(o parties.Organization) register.Party {
-	if o.Hovedenhet == nil {
-		return register.Party{}
+// personOf is the person an organization was fetched with: the one its roles
+// are assigned to, or for an underenhet the one with the roles in its
+// hovedenhet. nil means none.
+func personOf(o *parties.Organization) *parties.Person {
+	for _, r := range o.ExternalRoles {
+		switch to := r.To.(type) {
+		case *parties.Person:
+			return to
+		case *parties.Organization:
+			if p := personOf(to); p != nil {
+				return p
+			}
+		}
 	}
-	return *o.Hovedenhet
+	return nil
 }
 
-// roleInOf is the enhet an organization holds its role in, or an empty
-// party when o was not fetched with --organization-role.
-func roleInOf(o parties.Organization) register.Party {
-	if o.RoleIn == nil {
-		return register.Party{}
+// hovedenhetOf is the hovedenhet of an underenhet, or nil for other
+// organizations.
+func hovedenhetOf(o *parties.Organization) *parties.Organization {
+	for _, r := range o.ExternalRoles {
+		if to, ok := r.To.(*parties.Organization); ok {
+			return to
+		}
 	}
-	return *o.RoleIn
+	return nil
 }
 
-// roleInPersonOf is the leader of the enhet an organization holds its role
-// in, or an empty party when there is none.
-func roleInPersonOf(o parties.Organization) register.Party {
-	if o.RoleInPerson == nil {
-		return register.Party{}
+// roleFromOf is the role an organization fetched with --rolleinnehaver holds
+// in another enhet, e.g. revisor, or empty text for other organizations.
+func roleFromOf(o *parties.Organization) string {
+	for _, r := range o.ExternalRoles {
+		if r.From != nil {
+			return r.Role.Identifier
+		}
 	}
-	return *o.RoleInPerson
+	return ""
 }
 
 // validate checks the flags before anything is fetched. countSet is whether
@@ -123,33 +138,33 @@ func (o *organizationsOptions) validate(countSet bool) error {
 	}
 	for _, n := range o.organizationNumbers {
 		if !parties.ValidOrganizationNumber(n) {
-			return fmt.Errorf("%w: --orgno %q is not an organization number (9 digits)", errs.Invalid, n)
+			return fmt.Errorf("%w: --organisasjonsnummer %q is not an organization number (9 digits)", errs.Invalid, n)
 		}
 	}
 	if o.organizationRole != "" {
 		if _, err := parties.FindOrganizationRole(o.organizationRole); err != nil {
-			return fmt.Errorf("%w: unknown --organization-role %q, use one of %s", errs.Invalid, o.organizationRole, parties.OrganizationRoleNames())
+			return fmt.Errorf("%w: unknown --rolleinnehaver %q, use one of %s", errs.Invalid, o.organizationRole, parties.OrganizationRoleNames())
 		}
 	}
 	for i, name := range o.personRoles {
 		if name == "" {
-			return fmt.Errorf("%w: --person-role has an empty role in the list", errs.Invalid)
+			return fmt.Errorf("%w: --role has an empty role in the list", errs.Invalid)
 		}
 		if _, err := parties.FindPersonRole(name); err != nil {
-			return fmt.Errorf("%w: unknown --person-role %q, use one of %s", errs.Invalid, name, parties.PersonRoleNames())
+			return fmt.Errorf("%w: unknown --role %q, use one of %s", errs.Invalid, name, parties.PersonRoleNames())
 		}
 		if slices.Contains(o.personRoles[:i], name) {
-			return fmt.Errorf("%w: --person-role has %q more than once", errs.Invalid, name)
+			return fmt.Errorf("%w: --role has %q more than once", errs.Invalid, name)
 		}
 	}
 	if o.exactPersonRoles && len(o.personRoles) == 0 {
-		return fmt.Errorf("%w: --exact-person-roles needs --person-role", errs.Invalid)
+		return fmt.Errorf("%w: --exact-roles needs --role", errs.Invalid)
 	}
 
-	// --unit-type, --orgno and --organization-role each select the
+	// --unit-type, --organisasjonsnummer and --rolleinnehaver each select the
 	// organizations in their own way.
 	var selected []string
-	for flag, set := range map[string]bool{"--unit-type": len(o.unitTypes) > 0, "--orgno": len(o.organizationNumbers) > 0, "--organization-role": o.organizationRole != ""} {
+	for flag, set := range map[string]bool{"--unit-type": len(o.unitTypes) > 0, "--organisasjonsnummer": len(o.organizationNumbers) > 0, "--rolleinnehaver": o.organizationRole != ""} {
 		if set {
 			selected = append(selected, flag)
 		}
@@ -158,15 +173,15 @@ func (o *organizationsOptions) validate(countSet bool) error {
 		slices.Sort(selected)
 		return fmt.Errorf("%w: %s cannot be used together", errs.Invalid, strings.Join(selected, " and "))
 	}
-	// Without --unit-type, --person-role searches the unit types that have
+	// Without --unit-type, --role searches the unit types that have
 	// all the roles, so there must be one.
 	if o.query().UnitTypesFromPersonRoles() && len(parties.UnitTypesWithPersonRoles(o.personRoles)) == 0 {
-		return fmt.Errorf("%w: no unit type has all of --person-role %s in testudo's sample of Tenor, so choose unit types with --unit-type", errs.Invalid, strings.Join(o.personRoles, ","))
+		return fmt.Errorf("%w: no unit type has all of --role %s in testudo's sample of Tenor, so choose unit types with --unit-type", errs.Invalid, strings.Join(o.personRoles, ","))
 	}
 	// --subunits selects the unit type of the hovedenheter, so it only works
 	// with --unit-type.
 	if o.subunits && (len(o.organizationNumbers) > 0 || o.organizationRole != "") {
-		return fmt.Errorf("%w: --subunits cannot be used with --orgno or --organization-role", errs.Invalid)
+		return fmt.Errorf("%w: --subunits cannot be used with --organisasjonsnummer or --rolleinnehaver", errs.Invalid)
 	}
 	// ADOS units are underenheter themselves, and come with their hovedenhet
 	// without --subunits.
@@ -177,12 +192,12 @@ func (o *organizationsOptions) validate(countSet bool) error {
 		return fmt.Errorf("%w: --min-subunits cannot be negative", errs.Invalid)
 	}
 	if o.minSubunits > 0 && (len(o.organizationNumbers) > 0 || o.organizationRole != "") {
-		return fmt.Errorf("%w: --min-subunits cannot be used with --orgno or --organization-role", errs.Invalid)
+		return fmt.Errorf("%w: --min-subunits cannot be used with --organisasjonsnummer or --rolleinnehaver", errs.Invalid)
 	}
 
 	if len(o.organizationNumbers) > 0 {
 		if countSet {
-			return fmt.Errorf("%w: --count cannot be used with --orgno, which fetches one of each", errs.Invalid)
+			return fmt.Errorf("%w: --count cannot be used with --organisasjonsnummer, which fetches one of each", errs.Invalid)
 		}
 		return nil
 	}
@@ -192,7 +207,7 @@ func (o *organizationsOptions) validate(countSet bool) error {
 	return nil
 }
 
-// wantedCount is how many organizations to fetch: one per --orgno, otherwise
+// wantedCount is how many organizations to fetch: one per --organisasjonsnummer, otherwise
 // --count.
 func (o *organizationsOptions) wantedCount() int {
 	if len(o.organizationNumbers) > 0 {
@@ -225,50 +240,57 @@ func newOrganizationsCmd() *cobra.Command {
 		Long: `Fetch organizations with a person from Tenor. The person is the leader: daglig
 leder, innehaver for ENK, styreleder for BRL and ESEK without a daglig leder,
 bostyrer for KBO (konkursbo), or bestyrende reder for PRE (partsrederi).
-With --person-role it is a person with that role in Enhetsregisteret, e.g.
-styreleder or styremedlem. Some unit types have no leader, e.g. VPFO, so use
---person-role kontaktperson for them. With several comma-separated roles, e.g.
---person-role daglig-leder,styreleder, it is one person who has them all, and
-organizations without such a person are left out. With --exact-person-roles
-the person has those roles and no others in the organization, e.g. a
-kontaktperson who is not also daglig leder.
+With --role it is a person with that role in Enhetsregisteret, e.g.
+styreleder or styremedlem, with the role's identifier in Register. Some unit
+types have no leader, e.g. VPFO, so use --role kontaktperson for them. With
+several comma-separated roles, e.g. --role daglig-leder,styreleder, it is one
+person who has them all, and organizations without such a person are left
+out. With --exact-roles the person has those roles and no others in the
+organization, e.g. a kontaktperson who is not also daglig leder.
 
-Without flags, AS organizations are fetched. With --person-role but no
---unit-type, organizations of every unit type where the roles are found in a
-sample of Tenor are fetched instead, e.g. AS, NUF, FLI and ESEK for
-kontaktperson, but not ADOS. Choose unit types with --unit-type, specific
-organizations with --orgno, or organizations that hold a role in
-Enhetsregisteret in another enhet with --organization-role, such as revisor,
+In JSON and CSV the person is in externalRoles, as Register has it: each role
+is assigned from the organization to the person, e.g.
+externalRoles[daglig-leder].to.party.personIdentifier.
+
+Without flags, AS organizations are fetched. With --role but no --unit-type,
+organizations of every unit type where the roles are found in a sample of
+Tenor are fetched instead, e.g. AS, NUF, FLI and ESEK for kontaktperson, but
+not ADOS. Choose unit types with --unit-type, specific organizations with
+--organisasjonsnummer, or organizations that are rolleinnehaver in another
+enhet in Enhetsregisteret with --rolleinnehaver, such as revisor,
 regnskapsforer, forretningsforer, eierkommune, konkursdebitor or
-revisoradressat. Such a rolleinnehaver is found through an enhet the role is
-registered in, and the roleIn columns describe that enhet. A holder that is an
-underenhet has the person of its hovedenhet, as with --orgno.
+revisoradressat. Such an organization is found through an enhet the role is
+registered in, and the role is assigned from that enhet, e.g.
+externalRoles[revisor].from.organisasjonsnummer. A rolleinnehaver that is an
+underenhet has the person of its hovedenhet, as with --organisasjonsnummer.
 
 With --subunits, underenheter (BEDR and AAFY) of organizations with the unit
 types in --unit-type are fetched instead of the organizations themselves, one
-per hovedenhet. Underenheter have no persons of their own, so the person is
-from the hovedenhet, and the hovedenhet columns describe the hovedenhet.
+per hovedenhet. Underenheter have no persons of their own: the underenhet has
+the role hovedenhet (ikke-naeringsdrivende-hovedenhet for AAFY) to its
+hovedenhet, which has the roles to the person, e.g.
+externalRoles.to.externalRoles.to.party.personIdentifier.
 
 --unit-type ADOS (administrativ enhet - offentlig sektor) fetches ADOS units.
 Access Management treats them as underenheter of the organization in their
-ADOS role, so they are fetched like underenheter: the person and the
-hovedenhet columns are from that organization.
+ADOS role, so they are fetched like underenheter, with the role
+administrativ-enhet-offentlig-sektor to that organization.
 
 --min-subunits requires the organizations to have at least that many
 underenheter, or with --subunits, the hovedenheter.`,
 		Example: `  testudo find organizations --count 10
   testudo find organizations --unit-type enk,nuf --count 5 --format csv
-  testudo find organizations --subunits --count 5 --format csv --columns organizationIdentifier,hovedenhetOrganizationIdentifier,ssn
+  testudo find organizations --subunits --count 5 --format csv --columns organisasjonsnummer,externalRoles.to.organisasjonsnummer,externalRoles.to.externalRoles.to.party.personIdentifier
   testudo find organizations --min-subunits 2 --count 5 --format csv
-  testudo find organizations --unit-type ados --count 5 --format csv --columns organizationIdentifier,hovedenhetOrganizationIdentifier,ssn
-  testudo find organizations --unit-type kbo --count 5 --format csv --columns organizationIdentifier,personRole,ssn
-  testudo find organizations --unit-type pre --count 5 --format csv --columns organizationIdentifier,personRole,ssn
-  testudo find organizations --person-role styremedlem --count 5 --format csv --columns organizationIdentifier,unitType,personRole,ssn
-  testudo find organizations --person-role daglig-leder,styreleder --count 5 --format csv --columns organizationIdentifier,personRole,ssn
-  testudo find organizations --unit-type nuf --person-role kontaktperson --exact-person-roles --count 5 --format csv --columns organizationIdentifier,personRole,ssn
-  testudo find organizations --orgno 313490114 --format csv
-  testudo find organizations --organization-role regnskapsforer --count 5 --format csv
-  testudo find organizations --organization-role konkursdebitor --count 5 --format csv --columns organizationIdentifier,roleInOrganizationIdentifier`,
+  testudo find organizations --unit-type ados --count 5 --format csv --columns organisasjonsnummer,externalRoles.to.organisasjonsnummer,externalRoles.to.externalRoles.to.party.personIdentifier
+  testudo find organizations --unit-type kbo --count 5 --format csv --columns organisasjonsnummer,externalRoles.role.identifier,externalRoles.to.party.personIdentifier
+  testudo find organizations --unit-type pre --count 5 --format csv --columns organisasjonsnummer,externalRoles.role.identifier,externalRoles.to.party.personIdentifier
+  testudo find organizations --role styremedlem --count 5 --format csv --columns organisasjonsnummer,organisasjonsform.kode,externalRoles[styremedlem].to.party.personIdentifier
+  testudo find organizations --role daglig-leder,styreleder --count 5 --format csv --columns organisasjonsnummer,externalRoles.role.identifier,externalRoles.to.party.personIdentifier
+  testudo find organizations --unit-type nuf --role kontaktperson --exact-roles --count 5 --format csv --columns organisasjonsnummer,externalRoles.to.party.personIdentifier
+  testudo find organizations --organisasjonsnummer 313490114 --format csv
+  testudo find organizations --rolleinnehaver regnskapsforer --count 5 --format csv
+  testudo find organizations --rolleinnehaver konkursdebitor --count 5 --format csv --columns organisasjonsnummer,externalRoles[konkursdebitor].from.organisasjonsnummer`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := opts.validate(cmd.Flags().Changed("count")); err != nil {
 				return err
@@ -299,7 +321,7 @@ underenheter, or with --subunits, the hovedenheter.`,
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.unitTypes, "unit-type", nil,
-		"Comma-separated unit types: "+strings.Join(parties.UnitTypes, ", ")+" (default: "+parties.DefaultUnitType+", or with --person-role every unit type that has the roles)",
+		"Comma-separated unit types: "+strings.Join(parties.UnitTypes, ", ")+" (default: "+parties.DefaultUnitType+", or with --role every unit type that has the roles)",
 	)
 	cmd.Flags().IntVar(
 		&opts.minSubunits, "min-subunits", 0,
@@ -310,24 +332,24 @@ underenheter, or with --subunits, the hovedenheter.`,
 		"Fetch underenheter (BEDR and AAFY) of organizations with the unit types in --unit-type",
 	)
 	cmd.Flags().StringSliceVar(
-		&opts.organizationNumbers, "orgno", nil,
+		&opts.organizationNumbers, "organisasjonsnummer", nil,
 		"Comma-separated organization numbers to fetch",
 	)
 	cmd.Flags().StringVar(
-		&opts.organizationRole, "organization-role", "",
+		&opts.organizationRole, "rolleinnehaver", "",
 		"Fetch organizations that hold the role in another enhet: "+parties.OrganizationRoleNames(),
 	)
 	cmd.Flags().StringSliceVar(
-		&opts.personRoles, "person-role", nil,
+		&opts.personRoles, "role", nil,
 		"Comma-separated roles one person has in the organization (default: the leader): "+parties.PersonRoleNames(),
 	)
 	cmd.Flags().BoolVar(
-		&opts.exactPersonRoles, "exact-person-roles", false,
-		"The person has exactly the roles in --person-role, and no others in the organization",
+		&opts.exactPersonRoles, "exact-roles", false,
+		"The person has exactly the roles in --role, and no others in the organization",
 	)
 	cmd.Flags().BoolVar(
 		&opts.jsonOutput, "json", false,
-		"Print as JSON, with the parties from Register",
+		"Print as JSON: each organization's document in Enhetsregisteret from Tenor, with the party in Register under party",
 	)
 	cmd.Flags().StringVar(
 		&opts.env, "env", defaultEnv,
@@ -347,7 +369,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 		return fmt.Errorf("%w: missing Register client", errs.Invalid)
 	}
 	format := opts.output.effectiveFormat(opts.jsonOutput)
-	var columns []column[parties.Organization]
+	var columns []column
 	if format == formatCSV {
 		var err error
 		if columns, err = selectColumns(organizationColumns, opts.output.columns, defaultOrganizationColumns); err != nil {
@@ -400,7 +422,7 @@ func runOrganizations(ctx context.Context, c *tenor.Client, reg *register.Client
 	case formatCSV:
 		skipped, err := writeCSV(out, organizations, columns)
 		if skipped > 0 {
-			fmt.Fprintf(log, "Skipped %d rows with missing values (e.g. a person without a user, hovedenhet columns for an organization that is not an underenhet, or roleIn columns without --organization-role).\n", skipped)
+			fmt.Fprintf(log, "Skipped %d rows with missing values (e.g. a person without a user, externalRoles.to.externalRoles columns for an organization that is not an underenhet, or externalRoles.from columns without --rolleinnehaver).\n", skipped)
 		}
 		if err != nil {
 			return err
@@ -425,16 +447,16 @@ func rolesWord(n int) string {
 }
 
 // writeOrganizationsText writes the organization number, name and the person
-// per line, with the role from --organization-role and the hovedenhet when
-// they are set.
+// per line, with the role from --rolleinnehaver and the hovedenhet when they
+// are set.
 func writeOrganizationsText(out io.Writer, organizations []parties.Organization) {
 	for _, o := range organizations {
-		fields := []string{o.OrganizationIdentifier, o.DisplayName, o.Person.PersonIdentifier}
-		if o.OrganizationRole != "" {
-			fields = append(fields, o.OrganizationRole)
+		fields := []string{enhetOf(&o).Organisasjonsnummer, oneLine(enhetOf(&o).Navn), personPartyOf(personOf(&o)).PersonIdentifier}
+		if role := roleFromOf(&o); role != "" {
+			fields = append(fields, role)
 		}
-		if o.Hovedenhet != nil {
-			fields = append(fields, o.Hovedenhet.OrganizationIdentifier)
+		if h := hovedenhetOf(&o); h != nil {
+			fields = append(fields, enhetOf(h).Organisasjonsnummer)
 		}
 		fmt.Fprintln(out, strings.Join(fields, "\t"))
 	}
