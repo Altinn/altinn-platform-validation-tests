@@ -3,10 +3,10 @@ set -euo pipefail
 
 ENVIRONMENT="${1:?Environment must be provided}"
 
-# Which outcomes are sent to Slack, separated by commas: test-failures,
-# run-errors, success, or none. SLACK_ALERTS comes from the ConfigMap
-# playwright-alerts-<environment>, set by the "Playwright Slack alerts"
-# workflow. Without it, the CronJob's SLACK_ALERTS_DEFAULT applies.
+# Which failures are sent to Slack, separated by commas: test-failures,
+# run-errors, or none. Passing runs are never sent. SLACK_ALERTS comes from
+# the ConfigMap playwright-alerts-<environment>, set by the "Playwright Slack
+# alerts" workflow. Without it, the CronJob's SLACK_ALERTS_DEFAULT applies.
 SLACK_ALERTS="${SLACK_ALERTS:-${SLACK_ALERTS_DEFAULT:-none}}"
 
 # slack_alert_enabled reports whether the outcome $1 is in SLACK_ALERTS.
@@ -84,5 +84,4 @@ fi
 
 else
     echo "All Playwright Tests ran successfully."
-    send_slack_alert "Playwright tests passed in $ENVIRONMENT." success
 fi

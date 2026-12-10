@@ -9,7 +9,6 @@ name: Playwright Slack alerts
 # The outcomes:
 # - test-failures: some tests failed.
 # - run-errors: the tests did not run, for example a globalSetup that stopped.
-# - success: every test passed.
 
 on:
   workflow_dispatch:
@@ -30,10 +29,6 @@ on:
         description: "Alert when the tests do not run"
         type: boolean
         default: true
-      success:
-        description: "Alert when every test passes"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -63,14 +58,12 @@ jobs:
           ENVIRONMENT: ${{ inputs.environment }}
           TEST_FAILURES: ${{ inputs.test-failures }}
           RUN_ERRORS: ${{ inputs.run-errors }}
-          SUCCESS: ${{ inputs.success }}
         run: |
           set -euo pipefail
 
           alerts=()
           if [ "$TEST_FAILURES" = "true" ]; then alerts+=(test-failures); fi
           if [ "$RUN_ERRORS" = "true" ]; then alerts+=(run-errors); fi
-          if [ "$SUCCESS" = "true" ]; then alerts+=(success); fi
           if [ "${#alerts[@]}" -eq 0 ]; then alerts=(none); fi
           SLACK_ALERTS=$(IFS=,; echo "${alerts[*]}")
 
