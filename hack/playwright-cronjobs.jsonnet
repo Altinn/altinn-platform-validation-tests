@@ -1,4 +1,5 @@
-local playwrightVersion = std.extVar('playwrightVersion');
+// The runner image, pinned by digest, from the workflow that built it.
+local image = std.extVar('image');
 
 local jobs = [
   /*
@@ -114,9 +115,7 @@ local cronJob(
       ) =
   local containerBase = {
     name: 'playwright',
-    image:
-      'altinnplatformvalidationtests.azurecr.io/custom-playwright-runner:' +
-      playwrightVersion,
+    image: image,
 
     args: [environment],
 

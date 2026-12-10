@@ -1,4 +1,11 @@
-name: Build and Push Playwright runner Image
+name: Build and deploy the Playwright runner
+
+# Builds the Playwright runner image from the commit it runs on, with the tests
+# in playwright/ and their npm packages in it, and pushes it as
+# custom-playwright-runner:<commit>. It then makes the Playwright CronJobs from
+# hack/playwright-cronjobs.jsonnet with the image pinned to its digest, and
+# applies them, so the CronJobs always run the tests of the latest commit on
+# main without git clone or npm install.
 
 on:
   workflow_dispatch:
@@ -6,17 +13,25 @@ on:
     branches:
       - main
     paths:
-      - "playwright/package.json"
+      - "playwright/**"
       - "infra/playwright/run-playwright-tests.sh"
       - "infra/playwright/Dockerfile"
+      - "infra/playwright/Dockerfile.dockerignore"
+      - "hack/playwright-cronjobs.jsonnet"
+      - "hack/generate_playwright_cronjobs.sh"
       - ".github/workflows/build-and-push-playwright-runner-image.yml"
 
 permissions:
   contents: read
   id-token: write
 
+# One deploy at a time, and the newest commit wins.
+concurrency:
+  group: "playwright-runner"
+  cancel-in-progress: true
+
 jobs:
-  build-and-push-playwright-runner:
+  build-and-deploy:
     runs-on: ubuntu-latest
     environment: "test"
     steps:
@@ -34,24 +49,59 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Azure login
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - name: Log in to the container registry
+        uses: ./.github/actions/acr-login
         with:
-          client-id: "${{ secrets.AZURE_CLIENT_ID }}"
-          tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
-          subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Login to ACR
-        run: az acr login --name altinnplatformvalidationtests
+      # The build context is the root of the repository, so the image gets the
+      # tests; infra/playwright/Dockerfile.dockerignore keeps the rest out.
+      - name: Build and push the runner
+        id: build
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: custom-playwright-runner
+          tags: "${{ github.sha }}"
+          file: infra/playwright/Dockerfile
+          context: .
+          build-args: "PLAYWRIGHT_VERSION=${{ steps.playwright.outputs.version }}"
 
-      - name: Build image
+      # The digest names exactly the image that was pushed.
+      - name: Read the digest of the image
+        id: digest
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+
+      - name: Install jsonnet
         run: |
-          docker build \
-                  --build-arg PLAYWRIGHT_VERSION="${{ steps.playwright.outputs.version }}" \
-                  -t "altinnplatformvalidationtests.azurecr.io/custom-playwright-runner:${{ steps.playwright.outputs.version }}" \
-                  infra/playwright
+          sudo apt-get update
+          sudo apt-get install -y jsonnet
 
-      - name: Push image
+      - name: Install yq
         run: |
-          docker push \
-            "altinnplatformvalidationtests.azurecr.io/custom-playwright-runner:${{ steps.playwright.outputs.version }}"
+          mkdir -p "$HOME/bin"
+          wget -qO "$HOME/bin/yq" \
+            https://github.com/mikefarah/yq/releases/download/v4.53.6/yq_linux_amd64
+          chmod +x "$HOME/bin/yq"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Generate CronJobs
+        env:
+          IMAGE: ${{ steps.digest.outputs.image }}
+        run: |
+          echo "CronJobs run $IMAGE"
+          hack/generate_playwright_cronjobs.sh "$IMAGE"
+
+      - name: "Setup k8s client"
+        uses: "./.github/actions/setup-k8s"
+        with:
+          azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
+          azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+          azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+
+      - name: "Apply Playwright Cronjobs"
+        run: "kubectl apply -f .dist/ -R"
+        shell: "bash"
