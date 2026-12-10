@@ -50,9 +50,24 @@ WORKDIR /home/playwright/
 
 COPY --from=builder /app/generateMetricsFromJunitReport .
 
-COPY --chown=playwright:playwright ./run-playwright-tests.sh .
+COPY --chown=playwright:playwright infra/playwright/run-playwright-tests.sh .
 
 USER playwright
+
+# The tests are built into the image, so a run needs neither git clone nor
+# npm install. The build context is the root of the repository. package.json
+# and package-lock.json are copied first so the npm ci layer is only rebuilt
+# when they change. The browsers come from playwright install above, through
+# PLAYWRIGHT_BROWSERS_PATH.
+WORKDIR /home/playwright/playwright
+
+COPY --chown=playwright:playwright playwright/package.json playwright/package-lock.json ./
+
+RUN npm ci --no-audit --no-fund
+
+COPY --chown=playwright:playwright playwright/ ./
+
+WORKDIR /home/playwright/
 
 
 # TODO: try to cache this inside the image? Instead of having to download it every time

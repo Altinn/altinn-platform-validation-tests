@@ -6,14 +6,11 @@ DIST_DIRECTORY=".dist"
 rm -rf "$DIST_DIRECTORY"
 mkdir -p "$DIST_DIRECTORY"
 
-PLAYWRIGHT_VERSION=$(yq -r '.devDependencies."@playwright/test"' ./playwright/package.json)
+# The runner image, for example
+# altinnplatformvalidationtests.azurecr.io/custom-playwright-runner@sha256:...
+IMAGE="${1:?The runner image must be given}"
 
-if [[ -z "$PLAYWRIGHT_VERSION" ]]; then
-  echo "Could not find @playwright/test in playwright/package.json" >&2
-  exit 1
-fi
-
-jsonnet --ext-str "playwrightVersion=$PLAYWRIGHT_VERSION" \
+jsonnet --ext-str "image=$IMAGE" \
         -m "$DIST_DIRECTORY" ./hack/playwright-cronjobs.jsonnet
 
 for file in "$DIST_DIRECTORY"/*.json; do
