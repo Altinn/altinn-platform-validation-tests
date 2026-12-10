@@ -59,11 +59,11 @@ To move to the container apps, once:
    `playwright-report-server:latest` exists. It warns that the report servers
    are not found, since they do not exist yet.
 3. Detach the function apps from the four environments, and delete the
-   preview environment `at22`, which is no longer in use. An environment has
-   only one backend, and the preview environments were linked by hand, outside
-   Terraform. Production is detached here too, so Terraform does not remove the
-   old link and add the new one at the same time. From here until step 4 is
-   done, the files in the reports do not load.
+   preview environment `at22`, since Playwright no longer runs in at22. An
+   environment has only one backend, and the preview environments were linked
+   by hand, outside Terraform. Production is detached here too, so Terraform
+   does not remove the old link and add the new one at the same time. From
+   here until step 4 is done, the files in the reports do not load.
 
    ```bash
    site="/subscriptions/<subscription>/resourceGroups/playwright-rg/providers/Microsoft.Web/staticSites/playwright-reports-webapp"
