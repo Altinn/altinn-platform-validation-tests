@@ -21,7 +21,7 @@
         "@playwright/test": "1.65.2",
         "@stylistic/eslint-plugin": "^6.0.0",
         "@types/node": "26.6.11",
-        "dotenv": "17.4.2",
+        "dotenv": "18.0.10",
         "eslint": "10.16.0",
         "eslint-plugin-jsdoc": "64.5.4",
         "eslint-plugin-playwright": "2.12.2",
