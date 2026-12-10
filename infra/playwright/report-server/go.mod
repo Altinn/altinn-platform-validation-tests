@@ -1,4 +1,4 @@
-module github.com/Altinn/altinn-platform-validation-tests/infra/playwright/custom_handler
+module github.com/Altinn/altinn-platform-validation-tests/infra/playwright/report-server
 
 go 1.25.0
 

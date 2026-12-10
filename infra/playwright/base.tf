@@ -94,26 +94,3 @@ resource "azurerm_storage_container" "playwright_artifacts" {
   storage_account_id    = azurerm_storage_account.playwright_reports.id
   container_access_type = "private"
 }
-
-resource "azurerm_storage_account" "playwright_artifacts_function_app" {
-  name                = "funcapp6546"
-  resource_group_name = azurerm_resource_group.playwright.name
-  location            = azurerm_resource_group.playwright.location
-
-  account_tier             = "Standard"
-  account_replication_type = "LRS"
-
-  min_tls_version = "TLS1_2"
-
-  allow_nested_items_to_be_public = false
-
-  blob_properties {
-    versioning_enabled = false
-  }
-}
-
-resource "azurerm_storage_container" "playwright_artifacts_function_app" {
-  name                  = "funcapp6546-flexcontainer"
-  storage_account_id    = azurerm_storage_account.playwright_artifacts_function_app.id
-  container_access_type = "private"
-}

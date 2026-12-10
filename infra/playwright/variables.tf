@@ -36,6 +36,22 @@ variable "preview_environments" {
   default   = ["at22", "at23", "tt02"]
 }
 
+variable "container_registry_name" {
+  description = "Registry the deploy workflow pushes the report server image to"
+  type        = string
+  default     = "altinnplatformvalidationtests"
+}
+
+variable "container_registry_resource_group_name" {
+  description = "Resource group of the registry"
+  type        = string
+}
+
+variable "deployer_object_id" {
+  description = "Object ID of the service principal the deploy workflow signs in as, AZURE_CLIENT_ID of the GitHub environment test"
+  type        = string
+}
+
 variable "report_retention_days" {
   description = "Number of days to retain Playwright reports"
   type        = number

@@ -1,0 +1,79 @@
+name: "Deploy the Playwright report server"
+
+# Builds the image of the Playwright report server, infra/playwright/report-server,
+# from the commit it runs on, and moves the report server of each environment of
+# the Static Web App with the reports to it, pinned to its digest. The container
+# apps are made in infra/playwright/report_server.tf. It runs when the report
+# server changes on main, and can be run by hand.
+#
+# The image is also pushed as latest, which Terraform gives a report server it
+# makes, so the image must have been built once before the first apply.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/playwright/report-server/**"
+      - "infra/images/playwright-report-server/**"
+      - ".github/workflows/deploy-playwright-report-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deploy at a time, and a deploy that has started is not cancelled.
+concurrency:
+  group: "deploy-playwright-report-server"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Log in to the container registry
+        uses: ./.github/actions/acr-login
+        with:
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push the report server
+        id: build
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: playwright-report-server
+          tags: "${{ github.sha }} latest"
+          file: infra/images/playwright-report-server/Dockerfile
+          context: infra/playwright/report-server
+
+      # The digest names exactly the image that was pushed, so the report
+      # servers run it even when latest moves.
+      - name: Read the digest of the image
+        id: digest
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+
+      # A report server that does not exist yet, before Terraform has made it,
+      # is skipped with a warning, so the first run can push latest for
+      # Terraform to start from.
+      - name: Move the report servers to the image
+        env:
+          IMAGE: ${{ steps.digest.outputs.image }}
+        run: |
+          # Installs the containerapp extension without asking, if this az needs it.
+          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+          for app in playwright-report-server playwright-report-server-at22 playwright-report-server-at23 playwright-report-server-tt02; do
+            if ! az containerapp show --name "$app" --resource-group playwright-rg --query name --output none 2>/dev/null; then
+              echo "::warning::$app was not found. If it does not exist yet, apply infra/playwright to make it."
+              continue
+            fi
+            az containerapp update --name "$app" --resource-group playwright-rg --image "$IMAGE" --output none
+            echo "Deployed $IMAGE to $app"
+          done
