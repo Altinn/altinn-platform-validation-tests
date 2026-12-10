@@ -1,11 +1,11 @@
-//go:build !slim
-
-package cmd
+// Package k6 is testudo k6: the commands that make the manifests for the K6
+// tests. It is only in the full build of testudo.
+package k6
 
 import "github.com/spf13/cobra"
 
-// newK6Cmd groups the commands for the K6 tests.
-func newK6Cmd() *cobra.Command {
+// NewCmd groups the commands for the K6 tests.
+func NewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "k6",
 		Short: "Make the manifests that run the K6 tests in the k6 cluster",

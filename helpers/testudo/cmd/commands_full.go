@@ -4,10 +4,16 @@ package cmd
 
 // The full build of testudo: the commands for finding test data, and the
 // commands used in automation. The slim build, made with -tags slim, leaves
-// the automation commands out (commands_slim.go). Their files have the build
-// constraint !slim.
+// the automation commands out (commands_slim.go). Each of them is a package
+// that only this file imports, so the slim binary does not contain them.
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/cmd/k6"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/cmd/notify"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/cmd/serve"
+)
 
 // variant is the build of testudo, shown by testudo version.
 const variant = "full"
@@ -22,5 +28,5 @@ Playwright runs to Slack.`
 
 // automationCommands are the commands used in automation.
 func automationCommands() []*cobra.Command {
-	return []*cobra.Command{newServeCmd(), newNotifyCmd(), newK6Cmd()}
+	return []*cobra.Command{serve.NewCmd(), notify.NewCmd(), k6.NewCmd()}
 }

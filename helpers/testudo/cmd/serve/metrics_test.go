@@ -1,6 +1,4 @@
-//go:build !slim
-
-package cmd
+package serve
 
 import (
 	"net/http"

@@ -1113,7 +1113,14 @@ make fmt      # formats the code
 
 | Folder | Contents |
 | --- | --- |
-| `cmd/` | The commands, their flags and the output (text, JSON, CSV). `serve.go` has the API, and `serve_metrics.go` its metrics. `commands_full.go` and `commands_slim.go` say which commands each build has; the files for the automation commands, and their tests, have the build constraint `//go:build !slim`. |
+| `cmd/` | The root command and `version`. `commands_full.go` and `commands_slim.go` say which commands each build has, and are the only files with a build constraint. |
+| `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
+| `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
+| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `serve`, `notify` and `k6`, so the slim build leaves them out. |
+| `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
+| `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
+| `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
+| `internal/updatecheck/` | Finds out whether a newer build of the release is out, and the warning testudo prints then. |
 | `internal/parties/` | Finding persons and organizations: the Tenor queries and the Register lookup. |
 | `internal/tenor/` | Tenor client and KQL helpers. `tenortest/` has fakes for tests. |
 | `internal/register/` | Register client. `registertest/` has fakes for tests. |

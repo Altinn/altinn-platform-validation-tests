@@ -1,6 +1,6 @@
-//go:build !slim
-
-package cmd
+// Package notify is testudo notify: the commands that send notifications
+// about test runs. It is only in the full build of testudo.
+package notify
 
 import (
 	"fmt"
@@ -27,8 +27,8 @@ type notifyPlaywrightOptions struct {
 	dryRun         bool
 }
 
-// newNotifyCmd groups the commands that send notifications.
-func newNotifyCmd() *cobra.Command {
+// NewCmd groups the commands that send notifications.
+func NewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "notify",
 		Short: "Send notifications about test runs",

@@ -1,6 +1,4 @@
-//go:build !slim
-
-package cmd
+package serve
 
 // The metrics of testudo serve, at GET /metrics in the Prometheus text format:
 // the requests it has answered, and the Go runtime and process metrics.

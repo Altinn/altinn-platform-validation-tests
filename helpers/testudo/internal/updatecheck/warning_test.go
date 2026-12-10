@@ -1,11 +1,10 @@
-package cmd
+package updatecheck
 
 import (
 	"testing"
 	"time"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/buildinfo"
-	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/updatecheck"
 )
 
 func TestShouldCheckForUpdate(t *testing.T) {
@@ -47,7 +46,7 @@ func TestUpdateMessage(t *testing.T) {
 		Commit:     "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
 		CommitTime: time.Date(2026, 12, 1, 14, 2, 0, 0, time.UTC),
 	}
-	latest := updatecheck.Release{
+	latest := Release{
 		Commit:     "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
 		CommitTime: time.Date(2026, 12, 7, 8, 15, 0, 0, time.UTC),
 	}

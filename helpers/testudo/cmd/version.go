@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/buildinfo"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/output"
 )
 
 func newVersionCmd() *cobra.Command {
@@ -35,7 +36,7 @@ The config file is not read, so this works even when it is broken.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			info := versionInfo{Variant: variant, Info: buildinfo.Read()}
 			if jsonOutput {
-				return writeJSON(cmd.OutOrStdout(), info)
+				return output.WriteJSON(cmd.OutOrStdout(), info)
 			}
 			return writeVersion(cmd.OutOrStdout(), info)
 		},

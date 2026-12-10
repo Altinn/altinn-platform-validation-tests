@@ -1,8 +1,8 @@
-package cmd
+package updatecheck
 
-// The warning testudo prints when a newer build of its release is out. It is
-// checked before any command runs, also version and serve, and printed to
-// stderr so it never mixes with the result on stdout.
+// The warning testudo prints when a newer build of its release is out. The
+// command line checks it before any command runs, also version and serve, and
+// prints it to stderr so it never mixes with the result on stdout.
 
 import (
 	"context"
@@ -16,7 +16,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/buildinfo"
-	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/updatecheck"
 )
 
 const (
@@ -27,17 +26,17 @@ const (
 	updateCheckTimeout = 2 * time.Second
 )
 
-// updateWarning returns the warning to print when a newer build of this
+// Warning returns the warning to print when a newer build of this
 // testudo's release is out, or "" when it is the latest, when that cannot be
 // told, or when the check does not apply.
-func updateWarning() string {
+func Warning() string {
 	info := buildinfo.Read()
 	if !shouldCheckForUpdate(os.Args[1:], info, os.Getenv) {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), updateCheckTimeout)
 	defer cancel()
-	checker := updatecheck.Checker{Tag: info.Release, CacheFile: updatecheck.DefaultCacheFile(info.Release)}
+	checker := Checker{Tag: info.Release, CacheFile: DefaultCacheFile(info.Release)}
 	latest, ok := checker.Latest(ctx)
 	if !ok || latest.Commit == info.Commit {
 		return ""
@@ -59,7 +58,7 @@ func shouldCheckForUpdate(args []string, info buildinfo.Info, getenv func(string
 
 // updateMessage is the warning, with the command that downloads the new build
 // for this platform.
-func updateMessage(info buildinfo.Info, latest updatecheck.Release, goos, goarch string) string {
+func updateMessage(info buildinfo.Info, latest Release, goos, goarch string) string {
 	file := "testudo-" + goos + "-" + goarch
 	if goos == "windows" {
 		file += ".exe"
@@ -68,7 +67,7 @@ func updateMessage(info buildinfo.Info, latest updatecheck.Release, goos, goarch
 	fmt.Fprintf(&b, "Warning: this testudo is not the latest %s. The latest is built from %s; this one is built from %s.\n",
 		info.Release, describeCommit(latest.Commit, latest.CommitTime), describeCommit(info.Commit, info.CommitTime))
 	fmt.Fprintf(&b, "Download the latest with: gh release download %s --repo %s --pattern %s --clobber",
-		info.Release, updatecheck.Repository, file)
+		info.Release, Repository, file)
 	return b.String()
 }
 

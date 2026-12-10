@@ -1,6 +1,4 @@
-//go:build !slim
-
-package cmd
+package k6
 
 import (
 	"errors"

@@ -1,8 +1,7 @@
-//go:build !slim
-
-package cmd
+package notify
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +10,18 @@ import (
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/playwright"
 )
+
+// execute runs testudo notify with args and returns the error and what it
+// printed.
+func execute(args ...string) (string, error) {
+	cmd := NewCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs(args)
+	err := cmd.Execute()
+	return out.String(), err
+}
 
 func TestFailedMessageListsFiveTests(t *testing.T) {
 	summary := playwright.Summary{Ran: 20}
@@ -41,7 +52,7 @@ func TestNotifyPlaywrightDryRun(t *testing.T) {
 	]}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := execute("notify", "playwright", "--env", "at23", "--report", report, "--report-url", "https://report", "--dry-run")
+	out, err := execute("playwright", "--env", "at23", "--report", report, "--report-url", "https://report", "--dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +62,7 @@ func TestNotifyPlaywrightDryRun(t *testing.T) {
 }
 
 func TestNotifyPlaywrightWithoutReportSaysNotStarted(t *testing.T) {
-	out, err := execute("notify", "playwright", "--env", "tt02", "--report", filepath.Join(t.TempDir(), "missing.json"), "--playwright-exit", "1", "--dry-run")
+	out, err := execute("playwright", "--env", "tt02", "--report", filepath.Join(t.TempDir(), "missing.json"), "--playwright-exit", "1", "--dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +72,7 @@ func TestNotifyPlaywrightWithoutReportSaysNotStarted(t *testing.T) {
 }
 
 func TestNotifyPlaywrightRequiresEnv(t *testing.T) {
-	if _, err := execute("notify", "playwright", "--dry-run"); err == nil {
+	if _, err := execute("playwright", "--dry-run"); err == nil {
 		t.Error("expected an error without --env")
 	}
 }
