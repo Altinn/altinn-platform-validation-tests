@@ -44,7 +44,7 @@ independent of testudo, and can be served by any static web server.
 | `result.js` | The result: the status line, the table, JSON or role cards, errors, Copy and Download. |
 | `roles.js` | The roles in organizations as cards, from `GET /find/roles` in JSON. |
 | `csv.js` | Parses the CSV from testudo serve. |
-| `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine. |
+| `config.json` | `apiUrl`, the address of testudo serve. The one here is for testudo serve on your own machine; the deploy writes `/api` instead. |
 
 ## How it talks to testudo serve
 
@@ -52,10 +52,14 @@ The page calls testudo serve from the browser, at the address in `apiUrl`. It
 asks `GET /options` for the environments, columns and lists in the form, so it
 offers what the endpoints accept without repeating the lists.
 
-The page and testudo serve are on different origins, so the browser only lets
-the page read the responses when testudo serve allows the page's origin with
-`--cors-origin`. When it does not, or when testudo serve is down, the page says
-so and names the flag.
+On your own machine the page and testudo serve are on different origins, so
+the browser only lets the page read the responses when testudo serve allows
+the page's origin with `--cors-origin`. When it does not, or when testudo serve
+is down, the page says so and names the flag.
+
+Deployed, `apiUrl` is `/api`, on the page's own origin, and the Static Web App
+passes the requests on to testudo serve. When a request fails there, the
+sign-in has usually expired, and the page says to reload it.
 
 ## Run it on your own machine
 
@@ -75,17 +79,21 @@ Open <http://localhost:8081>. Changes to the files show when you reload the page
 
 ## Deploy
 
-Deploy the folder as it is, with no build. Before you deploy:
+The [Deploy testudo](../../.github/workflows/deploy-testudo.yml) workflow
+uploads the folder as it is, with no build, to an Azure Static Web App with
+Entra sign-in, and testudo serve behind it at `/api`. It runs when the page
+changes on main. How it is set up, and who may sign in, is in
+[infra/testudo-web](../../infra/testudo-web/README.md).
 
-1. Write the address of testudo serve into `config.json`, for example
-   `{"apiUrl": "https://testudo-api.example.net"}`.
-2. Start testudo serve with the page's address, for example
-   `--cors-origin https://testudo.example.net`. It must be exactly what
-   the browser shows, scheme and host, without a trailing slash.
+To serve the page somewhere else, write the address of testudo serve into
+`config.json`, for example `{"apiUrl": "https://testudo-api.example.net"}`, and
+start testudo serve with the page's origin, for example
+`--cors-origin https://testudo.example.net`: exactly what the browser shows,
+scheme and host, without a trailing slash.
 
 > [!WARNING]
 > The page runs in the browser, so the browser must reach testudo serve
 > directly. testudo serve answers anyone who can reach it, with its keys, and
 > `--cors-origin` only decides which pages may read the answers; it does not
 > stop anyone from calling it. Keep testudo serve on a network only your team
-> can reach, or put sign-in in front of it, before you deploy the page.
+> can reach, or put sign-in in front of it, as the Static Web App does.
