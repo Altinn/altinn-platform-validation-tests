@@ -14,7 +14,7 @@
 - [K6/scopes.js](K6/scopes.js) lists OAuth scopes and provides a simple method to concatenate them.
 - [K6/token-generator.js](K6/token-generator.js) and [K6/maskinporten.js](K6/maskinporten.js) both implement the same "interface", which the [K6/clients](K6/clients) use to get a valid token.
 - [K6/slack-blacklist.js](K6/slack-blacklist.js) suppresses Slack notifications for known-noisy tests. Add an entry there when a test floods a channel without telling us anything new; the test keeps running and reporting to Grafana either way.
-- If you need to add new test data and want to test it before pushing to Github, you can run `npm run serve` and pass in an env var to serve the test file locally: e.g. `export USE_LOCAL_TEST_DATA=true && k6 run <...>`
+- If you need to add new test data and want to test it before pushing to Github, you can run `npm run serve` in `K6/` and pass in an env var to serve the test file locally: e.g. `export USE_LOCAL_TEST_DATA=true && k6 run <...>`
 
 ## Important patterns
 - New to the repo? Read [ADR 0001: How we write K6 tests](docs/adr/0001-how-we-write-k6-tests.md) first. It covers test data, the client / building block / domain check / test layers, and the conventions reviews keep pointing out.

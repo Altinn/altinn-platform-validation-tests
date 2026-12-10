@@ -11,7 +11,7 @@ Read the [repo README](../README.md#important-patterns) for structure, helpers a
 - Clients should be simple and follow Swagger/OpenAPI. Use the existing builders for requests and token options; no checks or test flow in the clients.
 - Only building blocks check HTTP status and general response validity in the API test flow. Put most reusable domain checks in `api/domain-checks/`.
 - Functional: 1 VU / 1 iteration; write separate tests for cases that must always be covered. This refines the README's advice about several iterations to cover a fixture. Smoke: as many iterations as possible within the duration; the number of VUs must be agreed, don't assume 3.
-- When changing code: run the relevant lint and type checks (`npm run lint`, `npm run typecheck`). Keep Playwright out of K6 tasks.
+- When changing code: run the relevant lint and type checks from `K6/` (`npm run lint`, `npm run lint:k6-checks`, `npm run typecheck`). Keep Playwright out of K6 tasks.
 - Write identifiers and comments in English. Use Norwegian only where it makes sense for the domain, for example `newTenorClient`, not `nyTenorKlient`.
 
 ## Templates
