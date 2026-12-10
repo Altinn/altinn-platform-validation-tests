@@ -2,7 +2,7 @@ module github.com/Altinn/altinn-platform-validation-tests/infra/playwright/custo
 
 go 1.25.0
 
-require github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
+require github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.4
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.3 // indirect
