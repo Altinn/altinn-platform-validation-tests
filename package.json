@@ -15,7 +15,7 @@
   "license": "ISC",
   "devDependencies": {
     "@babel/parser": "^8.0.4",
-    "@stylistic/eslint-plugin": "^5.5.0",
+    "@stylistic/eslint-plugin": "^6.0.0",
     "@types/k6": "^2.2.0",
     "eslint": "^10.0.0",
     "eslint-plugin-jsdoc": "^64.0.0",
