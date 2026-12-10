@@ -2,7 +2,7 @@
 
 Read [ADR 0001: How we write K6 tests](../docs/adr/0001-how-we-write-k6-tests.md) before writing or changing a test.
 
-Read the [repo README](../README.md#important-patterns) for structure, helpers and test patterns. Use the [service delegation README](api/tests/access-management/service-owner/connections/README.md) for concrete examples of setup, CSV data, `lazy()` and cleanup.
+Read the [K6 README](README.md#important-patterns) for structure, helpers and test patterns. Use the [service delegation README](api/tests/access-management/service-owner/connections/README.md) for concrete examples of setup, CSV data, `lazy()` and cleanup.
 
 - Use `setup()` for environment validation and CSV data via `helpers.js`. Pick rows with `getItemFromList()`; don't count iterations yourself or derive the count from the CSV length. Split independent rows with `segmentData(data, getNumberOfVUs())` when several VUs change state.
 - `fetchTestData()` reads from GitHub `main` by default, not from local files.
