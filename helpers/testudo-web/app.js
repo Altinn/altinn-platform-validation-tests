@@ -12,7 +12,7 @@
 //   csv.js      parses the CSV from testudo serve
 //
 // The navbar chooses what to find, and the address says which, e.g. #roles.
-// ?orgno=310343013&env=tt02 in the address shows the roles in those
+// ?organisasjonsnummer=310343013&env=tt02 in the address shows the roles in those
 // organizations when the page opens, so a link can be shared.
 
 import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
@@ -40,8 +40,8 @@ async function init() {
     document.getElementById("random-organization").addEventListener("click", findRandomOrganization);
 
     const linked = new URLSearchParams(location.search);
-    if (linked.get("orgno")) {
-        setRoleOrganizations(linked.get("orgno"), linked.get("env"));
+    if (linked.get("organisasjonsnummer")) {
+        setRoleOrganizations(linked.get("organisasjonsnummer"), linked.get("env"));
         await find();
     }
 }
@@ -54,7 +54,7 @@ async function init() {
  * @returns {Promise<object[]>} The organization with its role groups, from GET /find/roles.
  */
 async function rolesOf(organizationNumber, env) {
-    const params = new URLSearchParams({ env, orgno: organizationNumber, format: "json" });
+    const params = new URLSearchParams({ env, organisasjonsnummer: organizationNumber, format: "json" });
     const response = await findParties("/find/roles", params);
     const body = await response.text();
     if (!response.ok) {
@@ -74,7 +74,7 @@ function updateAddress(search) {
     url.hash = search.mode;
     url.search = "";
     if (search.mode === "roles") {
-        const query = new URLSearchParams({ orgno: search.params.get("orgno") ?? "", env: search.params.get("env") ?? "" });
+        const query = new URLSearchParams({ organisasjonsnummer: search.params.get("organisasjonsnummer") ?? "", env: search.params.get("env") ?? "" });
         // Commas are allowed in a query, and the link is easier to read with them.
         url.search = query.toString().replaceAll("%2C", ",");
     }
@@ -118,7 +118,7 @@ async function findRandomOrganization() {
     showSearching("Picking a random organization…");
     let organizationNumber;
     try {
-        const params = new URLSearchParams({ env: currentEnv(), count: "1", format: "csv", columns: "organizationIdentifier" });
+        const params = new URLSearchParams({ env: currentEnv(), count: "1", format: "csv", columns: "organisasjonsnummer" });
         const response = await findParties("/find/organizations", params);
         const body = await response.text();
         if (!response.ok) {

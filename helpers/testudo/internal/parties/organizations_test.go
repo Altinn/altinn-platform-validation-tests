@@ -14,8 +14,10 @@ import (
 	"testing"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/brreg"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
 )
 
@@ -33,7 +35,7 @@ func TestFetchOrganizations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 2 || v[0].organizationIdentifier != "000000001" || v[0].person != tenortest.LeaderSSN(1) || v[0].kildedata == nil {
+	if len(v) != 2 || v[0].organizationIdentifier != "000000001" || v[0].person != tenortest.LeaderSSN(1) || v[0].doc == nil {
 		t.Errorf("organizations = %+v", v)
 	}
 }
@@ -109,9 +111,9 @@ func TestFindOrganizationsRequiresDagligLederInRegister(t *testing.T) {
 		// Organization 1 and its leader exist. For organization 2 only the
 		// leader exists, so it is not included.
 		fmt.Fprintf(w, `{"data":[
-			{"partyUuid":"o-1","partyId":601,"organizationIdentifier":"000000001"},
-			{"partyUuid":"p-1","partyId":701,"personIdentifier":"%s"},
-			{"partyUuid":"p-2","partyId":702,"personIdentifier":"%s"}]}`,
+			{"partyUuid":"o-1","partyId":601,"partyType":"organization","organizationIdentifier":"000000001"},
+			{"partyUuid":"p-1","partyId":701,"partyType":"person","personIdentifier":"%s"},
+			{"partyUuid":"p-2","partyId":702,"partyType":"person","personIdentifier":"%s"}]}`,
 			tenortest.LeaderSSN(1), tenortest.LeaderSSN(2))
 	})
 
@@ -120,11 +122,11 @@ func TestFindOrganizationsRequiresDagligLederInRegister(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 1 || v[0].OrganizationIdentifier != "000000001" || v[0].PartyUUID != "o-1" || v[0].Kildedata == nil ||
-		v[0].PersonRole != "daglig-leder" || v[0].Person.PersonIdentifier != tenortest.LeaderSSN(1) || v[0].Person.PartyID != 701 {
+	if len(v) != 1 || v[0].Party.OrganizationIdentifier != "000000001" || v[0].Party.PartyUUID != "o-1" || v[0].Enhet == nil ||
+		personRoleOf(v[0]) != "daglig-leder" || personOf(v[0]).Party.PersonIdentifier != tenortest.LeaderSSN(1) || personOf(v[0]).Party.PartyID != 701 {
 		t.Fatalf("organizations = %+v", v)
 	}
-	if !strings.Contains(log.String(), "Register (at22): 1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
+	if !strings.Contains(log.String(), "Register (at22): 1 organizations from Tenor, or the parties in their externalRoles, do not exist") {
 		t.Errorf("log = %q", log.String())
 	}
 }
@@ -138,18 +140,21 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 1 || v[0].OrganizationIdentifier != tenortest.SubunitWithLeader {
+	if len(v) != 1 || v[0].Party.OrganizationIdentifier != tenortest.SubunitWithLeader {
 		t.Fatalf("organizations = %+v", v)
 	}
-	if u := v[0]; u.Hovedenhet == nil || u.Hovedenhet.OrganizationIdentifier != tenortest.MainUnitWithLeader ||
-		u.Person.PersonIdentifier != tenortest.MainUnitLeader || u.PersonRole != "daglig-leder" || u.Kildedata == nil {
-		t.Errorf("underenhet = %+v, hovedenhet = %+v", u, u.Hovedenhet)
+	// The underenhet has the role hovedenhet to its hovedenhet, which has the
+	// role to the person.
+	if u := v[0]; hovedenhetOf(u) == nil || hovedenhetOf(u).Party.OrganizationIdentifier != tenortest.MainUnitWithLeader ||
+		u.ExternalRoles[0].Role.Identifier != "hovedenhet" || len(u.ExternalRoles) != 1 ||
+		personOf(u).Party.PersonIdentifier != tenortest.MainUnitLeader || personRoleOf(u) != "daglig-leder" || u.Enhet == nil {
+		t.Errorf("underenhet = %+v, hovedenhet = %+v", u, hovedenhetOf(u))
 	}
 
 	// Hovedenheter with at least two underenheter: only the one with a daglig
 	// leder.
 	v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 3, Subunits: true, MinSubunits: 2}, &bytes.Buffer{})
-	if err != nil || len(v) != 1 || v[0].Hovedenhet == nil || v[0].Hovedenhet.OrganizationIdentifier != tenortest.MainUnitWithLeader {
+	if err != nil || len(v) != 1 || hovedenhetOf(v[0]) == nil || hovedenhetOf(v[0]).Party.OrganizationIdentifier != tenortest.MainUnitWithLeader {
 		t.Fatalf("at least two: organizations = %+v, err = %v", v, err)
 	}
 	if v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 3, Subunits: true, MinSubunits: 3}, &bytes.Buffer{}); err != nil || len(v) != 0 {
@@ -158,14 +163,14 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 
 	// Without Subunits the hovedenhet itself is fetched.
 	v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 3, MinSubunits: 2}, &bytes.Buffer{})
-	if err != nil || len(v) != 1 || v[0].OrganizationIdentifier != tenortest.MainUnitWithLeader || v[0].Hovedenhet != nil {
+	if err != nil || len(v) != 1 || v[0].Party.OrganizationIdentifier != tenortest.MainUnitWithLeader || hovedenhetOf(v[0]) != nil {
 		t.Fatalf("hovedenheter with at least two: organizations = %+v, err = %v", v, err)
 	}
 
 	// Underenheter of ENK.
 	v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{Count: 3, Subunits: true, UnitTypes: []string{"enk"}}, &bytes.Buffer{})
-	if err != nil || len(v) != 1 || v[0].OrganizationIdentifier != tenortest.SubunitOfENK ||
-		v[0].PersonRole != "innehaver" || v[0].Person.PersonIdentifier != tenortest.MainUnitOwner {
+	if err != nil || len(v) != 1 || v[0].Party.OrganizationIdentifier != tenortest.SubunitOfENK ||
+		personRoleOf(v[0]) != "innehaver" || personOf(v[0]).Party.PersonIdentifier != tenortest.MainUnitOwner {
 		t.Fatalf("of ENK: organizations = %+v, err = %v", v, err)
 	}
 
@@ -177,7 +182,7 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	// It also works with --orgno, whatever the organisasjonsform of the
 	// hovedenhet.
 	v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{OrganizationNumbers: []string{tenortest.SubunitWithLeader2}}, &bytes.Buffer{})
-	if err != nil || len(v) != 1 || v[0].Hovedenhet == nil || v[0].Hovedenhet.OrganizationIdentifier != tenortest.MainUnitWithLeader {
+	if err != nil || len(v) != 1 || hovedenhetOf(v[0]) == nil || hovedenhetOf(v[0]).Party.OrganizationIdentifier != tenortest.MainUnitWithLeader {
 		t.Fatalf("with organization number: organizations = %+v, err = %v", v, err)
 	}
 
@@ -185,15 +190,20 @@ func TestFindOrganizationsUnderenheter(t *testing.T) {
 	withoutHovedenhet := registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
 		var data []string
 		for _, u := range registertest.ReadQuery(t, r) {
-			if !strings.HasSuffix(u, ":"+tenortest.MainUnitWithLeader) {
-				data = append(data, `{"partyUuid":"x","personIdentifier":"`+u[strings.LastIndex(u, ":")+1:]+`","organizationIdentifier":"`+u[strings.LastIndex(u, ":")+1:]+`"}`)
+			id := u[strings.LastIndex(u, ":")+1:]
+			switch {
+			case strings.HasSuffix(u, ":"+tenortest.MainUnitWithLeader):
+			case strings.Contains(u, ":person:"):
+				data = append(data, `{"partyUuid":"x","partyType":"person","personIdentifier":"`+id+`"}`)
+			default:
+				data = append(data, `{"partyUuid":"x","partyType":"organization","organizationIdentifier":"`+id+`"}`)
 			}
 		}
 		w.Write([]byte(`{"data":[` + strings.Join(data, ",") + `]}`))
 	})
 	var log bytes.Buffer
 	v, err = FindOrganizations(context.Background(), c, withoutHovedenhet, OrganizationQuery{Count: 3, Subunits: true, Env: "at23"}, &log)
-	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or their person, hovedenhet or roleIn, do not exist") {
+	if err != nil || len(v) != 0 || !strings.Contains(log.String(), "1 organizations from Tenor, or the parties in their externalRoles, do not exist") {
 		t.Errorf("without hovedenhet in Register: organizations = %+v, err = %v, log = %q", v, err, log.String())
 	}
 }
@@ -244,17 +254,18 @@ func TestFindOrganizationsADOS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 1 || v[0].OrganizationIdentifier != adosWithLeader {
+	if len(v) != 1 || v[0].Party.OrganizationIdentifier != adosWithLeader {
 		t.Fatalf("organizations = %+v", v)
 	}
-	if u := v[0]; u.Hovedenhet == nil || u.Hovedenhet.OrganizationIdentifier != kommuneWithLeader ||
-		u.Person.PersonIdentifier != kommuneLeader || u.PersonRole != "daglig-leder" {
-		t.Errorf("ADOS unit = %+v, hovedenhet = %+v", u, u.Hovedenhet)
+	if u := v[0]; hovedenhetOf(u) == nil || hovedenhetOf(u).Party.OrganizationIdentifier != kommuneWithLeader ||
+		u.ExternalRoles[0].Role.Identifier != "administrativ-enhet-offentlig-sektor" ||
+		personOf(u).Party.PersonIdentifier != kommuneLeader || personRoleOf(u) != "daglig-leder" {
+		t.Errorf("ADOS unit = %+v, hovedenhet = %+v", u, hovedenhetOf(u))
 	}
 
 	// The same with --orgno.
 	v, err = FindOrganizations(context.Background(), c, registertest.Echo(t), OrganizationQuery{OrganizationNumbers: []string{adosWithLeader}}, &bytes.Buffer{})
-	if err != nil || len(v) != 1 || v[0].Hovedenhet == nil || v[0].Hovedenhet.OrganizationIdentifier != kommuneWithLeader {
+	if err != nil || len(v) != 1 || hovedenhetOf(v[0]) == nil || hovedenhetOf(v[0]).Party.OrganizationIdentifier != kommuneWithLeader {
 		t.Fatalf("with organization number: organizations = %+v, err = %v", v, err)
 	}
 }
@@ -269,8 +280,8 @@ func TestFindOrganizationsWithPersonRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 3 || v[2].OrganizationIdentifier != "000000003" || v[2].PersonRole != "styreleder" ||
-		v[2].Person.PersonIdentifier != tenortest.ChairSSN(3) {
+	if len(v) != 3 || v[2].Party.OrganizationIdentifier != "000000003" || personRoleOf(v[2]) != "styreleder" ||
+		personOf(v[2]).Party.PersonIdentifier != tenortest.ChairSSN(3) {
 		t.Fatalf("organizations = %+v", v)
 	}
 
@@ -390,23 +401,23 @@ func TestFindOrganizationsWithPersonRoles(t *testing.T) {
 	// Only the organization where one person has both roles, and personRole
 	// has both, in the order they were asked for.
 	v := find(OrganizationQuery{Count: 3, PersonRoles: []string{"daglig-leder", "styreleder"}})
-	if len(v) != 1 || v[0].OrganizationIdentifier != both || v[0].PersonRole != "daglig-leder,styreleder" || v[0].Person.PersonIdentifier != leader {
+	if len(v) != 1 || v[0].Party.OrganizationIdentifier != both || personRoleOf(v[0]) != "daglig-leder,styreleder" || personOf(v[0]).Party.PersonIdentifier != leader {
 		t.Errorf("daglig-leder and styreleder: organizations = %+v", v)
 	}
 	v = find(OrganizationQuery{Count: 3, PersonRoles: []string{"styreleder", "daglig-leder"}})
-	if len(v) != 1 || v[0].OrganizationIdentifier != both || v[0].PersonRole != "styreleder,daglig-leder" {
+	if len(v) != 1 || v[0].Party.OrganizationIdentifier != both || personRoleOf(v[0]) != "styreleder,daglig-leder" {
 		t.Errorf("styreleder and daglig-leder: organizations = %+v", v)
 	}
 
 	// The same with --orgno.
 	v = find(OrganizationQuery{OrganizationNumbers: []string{different, both, resigned}, PersonRoles: []string{"daglig-leder", "styreleder"}})
-	if len(v) != 1 || v[0].OrganizationIdentifier != both || v[0].Person.PersonIdentifier != leader {
+	if len(v) != 1 || v[0].Party.OrganizationIdentifier != both || personOf(v[0]).Party.PersonIdentifier != leader {
 		t.Errorf("with organization numbers: organizations = %+v", v)
 	}
 
 	// One role works as before: all three have an active styreleder.
 	v = find(OrganizationQuery{Count: 3, PersonRoles: []string{"styreleder"}})
-	if len(v) != 3 || v[2].OrganizationIdentifier != resigned || v[2].PersonRole != "styreleder" || v[2].Person.PersonIdentifier != "66666666666" {
+	if len(v) != 3 || v[2].Party.OrganizationIdentifier != resigned || personRoleOf(v[2]) != "styreleder" || personOf(v[2]).Party.PersonIdentifier != "66666666666" {
 		t.Errorf("styreleder: organizations = %+v", v)
 	}
 }
@@ -425,7 +436,7 @@ func TestFindOrganizationsWithPersonRolesPassedOn(t *testing.T) {
 		}
 		q.PersonRoles = []string{"daglig-leder"}
 		v, err := FindOrganizations(context.Background(), c, registertest.Echo(t), q, &bytes.Buffer{})
-		if err != nil || len(v) == 0 || v[0].PersonRole != "daglig-leder" {
+		if err != nil || len(v) == 0 || personRoleOf(v[0]) != "daglig-leder" {
 			t.Errorf("%s with daglig-leder: organizations = %+v, err = %v", name, v, err)
 		}
 		q.PersonRoles = []string{"daglig-leder", "styreleder"}
@@ -473,7 +484,7 @@ func TestPersonWithRoles(t *testing.T) {
 		{"no codes", []string{group("DAGL", role("DAGL", a, "N"))}, nil, ""},
 	}
 	for _, tt := range tests {
-		var groups []rollegruppe
+		var groups []brreg.Rollegruppe
 		if err := json.Unmarshal([]byte("["+strings.Join(tt.groups, ",")+"]"), &groups); err != nil {
 			t.Fatal(err)
 		}
@@ -502,7 +513,7 @@ func TestPersonWithRoles(t *testing.T) {
 		{"the same role in two groups", []string{group("KONT", role("KONT", a, "N")), group("KONT", role("KONT", a, "N"))}, []string{"KONT"}, a},
 	}
 	for _, tt := range exactTests {
-		var groups []rollegruppe
+		var groups []brreg.Rollegruppe
 		if err := json.Unmarshal([]byte("["+strings.Join(tt.groups, ",")+"]"), &groups); err != nil {
 			t.Fatal(err)
 		}
@@ -521,6 +532,27 @@ func TestFindPersonRole(t *testing.T) {
 	}
 }
 
+func TestFindOrganizationsWithOrganizationRole(t *testing.T) {
+	q := OrganizationQuery{Count: 1, OrganizationRole: "revisor"}
+	v, err := FindOrganizations(context.Background(), tenortest.AuditorClient(t), registertest.Echo(t), q, &bytes.Buffer{})
+	if err != nil || len(v) != 1 {
+		t.Fatalf("organizations = %+v, err = %v", v, err)
+	}
+	// The revisor has its daglig leder first, then the role revisor from the
+	// client with a leader, which has the role to its daglig leder.
+	o := v[0]
+	role, client := roleFromOf(o)
+	if o.Party.OrganizationIdentifier != tenortest.AuditorWithLeader || len(o.ExternalRoles) != 2 ||
+		personRoleOf(o) != "daglig-leder" || personOf(o).Party.PersonIdentifier != "10000000001" ||
+		role != "revisor" || o.ExternalRoles[1].Role.URN != "urn:altinn:external-role:ccr:revisor" || o.ExternalRoles[1].To != nil {
+		t.Fatalf("revisor = %+v", o)
+	}
+	if client.Enhet == nil || client.Organisasjonsnummer != "100000012" || client.Party.OrganizationIdentifier != "100000012" ||
+		personRoleOf(*client) != "daglig-leder" || personOf(*client).Party.PersonIdentifier != "10000000012" {
+		t.Errorf("client = %+v", client)
+	}
+}
+
 func TestFindOrganizationsWithOrganizationNumbers(t *testing.T) {
 	c := tenortest.AuditorClient(t)
 	// The revisor without a daglig leder and the organization number that
@@ -530,7 +562,7 @@ func TestFindOrganizationsWithOrganizationNumbers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 2 || v[0].OrganizationIdentifier != tenortest.AuditorWithLeader2 || v[1].OrganizationIdentifier != tenortest.AuditorWithLeader {
+	if len(v) != 2 || v[0].Party.OrganizationIdentifier != tenortest.AuditorWithLeader2 || v[1].Party.OrganizationIdentifier != tenortest.AuditorWithLeader {
 		t.Fatalf("organizations = %+v", v)
 	}
 }
@@ -598,8 +630,8 @@ func TestUnitTypeNames(t *testing.T) {
 }
 
 func TestLeader(t *testing.T) {
-	parse := func(s string) []rollegruppe {
-		var g []rollegruppe
+	parse := func(s string) []brreg.Rollegruppe {
+		var g []brreg.Rollegruppe
 		if err := json.Unmarshal([]byte(s), &g); err != nil {
 			t.Fatal(err)
 		}
@@ -652,7 +684,7 @@ func TestLeader(t *testing.T) {
 func TestToOrganizationCandidate(t *testing.T) {
 	// Organization number from kildedata when the id is missing.
 	k, ok := toOrganizationCandidate(tenor.Metadata{Kildedata: `{"organisasjonsnummer":"123456789","navn":"X AS"}`}, personRoleFilter{})
-	if !ok || k.organizationIdentifier != "123456789" || k.person != "" || k.kildedata == nil {
+	if !ok || k.organizationIdentifier != "123456789" || k.person != "" || k.doc == nil {
 		t.Errorf("k = %+v, ok = %v", k, ok)
 	}
 	// With a person role the person is the one with the role, and the role
@@ -664,7 +696,7 @@ func TestToOrganizationCandidate(t *testing.T) {
 	}
 	// Invalid kildedata, but a valid id.
 	k, ok = toOrganizationCandidate(tenor.Metadata{ID: "123456789", Kildedata: "not json"}, personRoleFilter{})
-	if !ok || k.organizationIdentifier != "123456789" || k.kildedata != nil {
+	if !ok || k.organizationIdentifier != "123456789" || k.doc != nil {
 		t.Errorf("invalid kildedata: %+v", k)
 	}
 	if _, ok := toOrganizationCandidate(tenor.Metadata{ID: "01010112345"}, personRoleFilter{}); ok {
@@ -728,4 +760,54 @@ func TestFindOrganizationsExactWithoutPersonRoles(t *testing.T) {
 	if !errors.Is(err, errs.Invalid) {
 		t.Errorf("err = %v", err)
 	}
+}
+
+// personRoleOf gives the roles an organization has to its person,
+// comma-separated, or for an underenhet those of its hovedenhet.
+func personRoleOf(o Organization) string {
+	var identifiers []string
+	for _, r := range o.ExternalRoles {
+		switch to := r.To.(type) {
+		case *Person:
+			identifiers = append(identifiers, r.Role.Identifier)
+		case *Organization:
+			return personRoleOf(*to)
+		}
+	}
+	return strings.Join(identifiers, ",")
+}
+
+// personOf gives the person an organization has its roles to, or for an
+// underenhet its hovedenhet's, or an empty person when there is none.
+func personOf(o Organization) *Person {
+	for _, r := range o.ExternalRoles {
+		switch to := r.To.(type) {
+		case *Person:
+			return to
+		case *Organization:
+			return personOf(*to)
+		}
+	}
+	return &Person{Party: &register.Person{}}
+}
+
+// hovedenhetOf gives the hovedenhet of an underenhet, or nil.
+func hovedenhetOf(o Organization) *Organization {
+	for _, r := range o.ExternalRoles {
+		if to, ok := r.To.(*Organization); ok {
+			return to
+		}
+	}
+	return nil
+}
+
+// roleFromOf gives the role assigned to an organization from another enhet,
+// and that enhet, or nil.
+func roleFromOf(o Organization) (string, *Organization) {
+	for _, r := range o.ExternalRoles {
+		if from, ok := r.From.(*Organization); ok {
+			return r.Role.Identifier, from
+		}
+	}
+	return "", nil
 }

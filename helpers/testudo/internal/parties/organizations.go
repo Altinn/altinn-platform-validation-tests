@@ -2,7 +2,6 @@ package parties
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/brreg"
 )
 
 // UnitTypes are the unit types FindOrganizations can fetch, with the codes
@@ -156,43 +156,6 @@ func ValidOrganizationNumber(s string) bool {
 	return organizationNumberRe.MatchString(s)
 }
 
-// Organization is an organization from brreg-er-fr where both the
-// organization and the person exist in Register for the environment.
-// Everything about them is from Register. Only Kildedata, and who the person
-// is, is from Tenor.
-type Organization struct {
-	// OrganizationRole is the role in Enhetsregisteret the organization holds
-	// in RoleIn, when it was fetched with an organization role.
-	OrganizationRole string `json:"organizationRole,omitempty"`
-	// Kildedata is the whole brreg document from Tenor.
-	Kildedata json.RawMessage `json:"kildedata,omitempty"`
-	// Party is the organization in Register. In JSON its fields are at the
-	// same level as organizationRole and kildedata.
-	register.Party
-	// PersonRole is the role Person has in the organization, with the name in
-	// PersonRoles, e.g. daglig-leder or styreleder. With several chosen roles
-	// they are comma-separated, e.g. daglig-leder,styreleder.
-	PersonRole string `json:"personRole"`
-	// Person is the person with PersonRole in Register. Without a chosen
-	// person role it is the leader (see leader). With several, it is one
-	// person who has them all. For underenheter the person is from the
-	// hovedenhet.
-	Person register.Party `json:"person"`
-	// Hovedenhet is the hovedenhet in Register when the organization is an
-	// underenhet (BEDR, AAFY or ADOS).
-	Hovedenhet *register.Party `json:"hovedenhet,omitempty"`
-	// RoleIn is the enhet in Register the organization holds OrganizationRole
-	// in, i.e. an enhet where the role is registered with the organization as
-	// rolleinnehaver.
-	RoleIn *register.Party `json:"roleIn,omitempty"`
-	// RoleInPersonRole is the role RoleInPerson has in RoleIn, e.g.
-	// daglig-leder.
-	RoleInPersonRole string `json:"roleInPersonRole,omitempty"`
-	// RoleInPerson is the leader of RoleIn in Register, or nil when RoleIn
-	// has none, or the leader does not exist in Register.
-	RoleInPerson *register.Party `json:"roleInPerson,omitempty"`
-}
-
 // organizationCandidate is an organization from Tenor that has not been
 // looked up in Register yet.
 type organizationCandidate struct {
@@ -203,16 +166,30 @@ type organizationCandidate struct {
 	person     string
 	personRole string
 	// hovedenhet is the organization number of the hovedenhet when the
-	// organization is an underenhet.
+	// organization is an underenhet, and hovedenhetDoc its brreg document
+	// once it has been fetched.
 	hovedenhet       string
+	hovedenhetDoc    *brreg.Enhet
 	organizationRole string
 	// roleIn is the organization number of the enhet the organization holds
-	// organizationRole in, and roleInPerson the fødselsnummer of its leader,
-	// with roleInPersonRole.
+	// organizationRole in, with its brreg document, and roleInPerson the
+	// fødselsnummer of its leader, with roleInPersonRole.
 	roleIn           string
+	roleInDoc        *brreg.Enhet
 	roleInPerson     string
 	roleInPersonRole string
-	kildedata        json.RawMessage
+	// doc is the brreg document, or nil when it is not valid JSON.
+	doc *brreg.Enhet
+}
+
+// mainUnitRole is the role in Register the underenhet has to its hovedenhet,
+// from its unit type, e.g. hovedenhet for BEDR.
+func (k organizationCandidate) mainUnitRole() register.ExternalRoleRef {
+	identifier := "hovedenhet"
+	if k.doc != nil && mainUnitRoles[k.doc.Organisasjonsform.Kode] != "" {
+		identifier = mainUnitRoles[k.doc.Organisasjonsform.Kode]
+	}
+	return register.NewExternalRoleRef(register.ExternalRoleSourceCCR, identifier)
 }
 
 // OrganizationQuery is which organizations FindOrganizations fetches. Only
@@ -319,59 +296,57 @@ func FindOrganizations(ctx context.Context, c *tenor.Client, reg *register.Clien
 				ids = append(ids, k.roleInPerson)
 			}
 		}
-		partyByID, err := reg.LookupIdentifiers(ctx, ids, registerFields...)
+		inRegister, err := reg.LookupIdentifiers(ctx, ids, registerFields...)
 		if err != nil {
 			return nil, err
 		}
 
 		for _, k := range unseen {
-			party, found := partyByID[k.organizationIdentifier]
-			person, personFound := partyByID[k.person]
-			var hovedenhet *register.Party
+			party, found := inRegister.Organizations[k.organizationIdentifier]
+			person, personFound := inRegister.Persons[k.person]
+			o := newOrganization(k.doc)
+			o.Party = &party
+			personRoles := ccrRolesTo(strings.Split(k.personRole, ","), &Person{Party: &person})
 			if k.hovedenhet != "" {
-				if h, ok := partyByID[k.hovedenhet]; ok {
-					hovedenhet = &h
+				// An underenhet has no persons of its own: the person has the
+				// roles in the hovedenhet.
+				if h, ok := inRegister.Organizations[k.hovedenhet]; ok {
+					hovedenhet := newOrganization(k.hovedenhetDoc)
+					hovedenhet.Party, hovedenhet.ExternalRoles = &h, personRoles
+					o.ExternalRoles = append(o.ExternalRoles, ExternalRoleAssignment{Role: k.mainUnitRole(), To: &hovedenhet})
 				} else {
 					found = false
 				}
+			} else {
+				o.ExternalRoles = append(o.ExternalRoles, personRoles...)
 			}
-			var roleIn *register.Party
 			if k.roleIn != "" {
-				if cl, ok := partyByID[k.roleIn]; ok {
-					roleIn = &cl
+				if cl, ok := inRegister.Organizations[k.roleIn]; ok {
+					roleIn := newOrganization(k.roleInDoc)
+					roleIn.Party = &cl
+					// The leader of the enhet is optional: a CSV row that asks
+					// for it is left out when it is missing.
+					if cp, ok := inRegister.Persons[k.roleInPerson]; ok && k.roleInPerson != "" {
+						roleIn.ExternalRoles = ccrRolesTo([]string{k.roleInPersonRole}, &Person{Party: &cp})
+					}
+					role := register.NewExternalRoleRef(register.ExternalRoleSourceCCR, k.organizationRole)
+					o.ExternalRoles = append(o.ExternalRoles, ExternalRoleAssignment{Role: role, From: &roleIn})
 				} else {
 					found = false
 				}
-			}
-			// The leader of roleIn is optional: a CSV row that asks for it is
-			// left out when it is missing.
-			var roleInPerson *register.Party
-			roleInPersonRole := ""
-			if cp, ok := partyByID[k.roleInPerson]; ok && k.roleInPerson != "" {
-				roleInPerson, roleInPersonRole = &cp, k.roleInPersonRole
 			}
 			if !found || !personFound {
 				notInRegister++
 				continue
 			}
-			organizations = append(organizations, Organization{
-				OrganizationRole: k.organizationRole,
-				Kildedata:        k.kildedata,
-				Party:            party,
-				PersonRole:       k.personRole,
-				Person:           person,
-				Hovedenhet:       hovedenhet,
-				RoleIn:           roleIn,
-				RoleInPersonRole: roleInPersonRole,
-				RoleInPerson:     roleInPerson,
-			})
+			organizations = append(organizations, o)
 			if len(organizations) == q.Count {
 				break
 			}
 		}
 	}
 	if notInRegister > 0 {
-		fmt.Fprintf(log, "Register (%s): %d organizations from Tenor, or their person, hovedenhet or roleIn, do not exist and were replaced.\n", q.Env, notInRegister)
+		fmt.Fprintf(log, "Register (%s): %d organizations from Tenor, or the parties in their externalRoles, do not exist and were replaced.\n", q.Env, notInRegister)
 	}
 	return organizations, nil
 }
@@ -464,7 +439,7 @@ func fetchUnderenheter(ctx context.Context, c *tenor.Client, kql string, personR
 		if !ok {
 			continue
 		}
-		u.person, u.personRole = h.person, h.personRole
+		u.person, u.personRole, u.hovedenhetDoc = h.person, h.personRole, h.doc
 		candidates = append(candidates, u)
 	}
 	return candidates, nil
@@ -529,7 +504,7 @@ func withHovedenheter(ctx context.Context, c *tenor.Client, candidates []organiz
 			if !ok || h.person == "" {
 				continue
 			}
-			k.person, k.personRole = h.person, h.personRole
+			k.person, k.personRole, k.hovedenhetDoc = h.person, h.personRole, h.doc
 		}
 		kept = append(kept, k)
 	}
@@ -555,37 +530,13 @@ func OrganizationKQL(unitTypes []string) string {
 
 var organizationNumberRe = regexp.MustCompile(`^\d{9}$`)
 
-// rollegruppe is a group in rollegrupper in a brreg document, e.g. DAGL or
-// STYR.
-type rollegruppe struct {
-	Type struct {
-		Kode string `json:"kode"`
-	} `json:"type"`
-	Roller []struct {
-		// Type is the role, e.g. DAGL, or LEDE and MEDL in STYR.
-		Type struct {
-			Kode string `json:"kode"`
-		} `json:"type"`
-		Person struct {
-			Foedselsnummer string `json:"foedselsnummer"`
-		} `json:"person"`
-		// Virksomhet is set when the role is held by an organization, e.g. a
-		// revisor.
-		Virksomhet struct {
-			Organisasjonsnummer string `json:"organisasjonsnummer"`
-		} `json:"virksomhet"`
-		// Fratraadt is "J" or "N".
-		Fratraadt string `json:"fratraadt"`
-	} `json:"roller"`
-}
-
 // leader returns the fødselsnummer of the daglig leder (DAGL), or of the
 // innehaver (INNH) if there is no daglig leder, and the code for the role.
 // The unit types in leaderCodes have their own: the styreleder (LEDE) of a
 // borettslag or eierseksjonssameie that has no daglig leder, the bostyrer
 // (BOBE) of a konkursbo, and the bestyrende reder (BEST) of a partsrederi,
 // or its daglig leder when the bestyrende reder is an organization.
-func leader(unitType string, groups []rollegruppe) (personIdentifier, code string) {
+func leader(unitType string, groups []brreg.Rollegruppe) (personIdentifier, code string) {
 	codes, ok := leaderCodes[unitType]
 	if !ok {
 		codes = defaultLeaderCodes
@@ -601,7 +552,7 @@ func leader(unitType string, groups []rollegruppe) (personIdentifier, code strin
 // personWithRole returns the fødselsnummer of the first person with the role
 // code, e.g. DAGL or MEDL. Resigned roles and roles without a fødselsnummer
 // are skipped.
-func personWithRole(groups []rollegruppe, code string) string {
+func personWithRole(groups []brreg.Rollegruppe, code string) string {
 	return personWithRoles(groups, []string{code}, false)
 }
 
@@ -610,7 +561,7 @@ func personWithRole(groups []rollegruppe, code string) string {
 // organization. A role can have several holders, e.g. MEDL or SIGN, so every
 // holder of the first code is tried, in order. Resigned roles and roles
 // without a fødselsnummer are skipped, and do not count as other roles.
-func personWithRoles(groups []rollegruppe, codes []string, exact bool) string {
+func personWithRoles(groups []brreg.Rollegruppe, codes []string, exact bool) string {
 	if len(codes) == 0 {
 		return ""
 	}
@@ -646,7 +597,7 @@ func personWithRoles(groups []rollegruppe, codes []string, exact bool) string {
 
 // organizationWithRole returns the organization number of the first
 // organization with the role code, e.g. BEDR.
-func organizationWithRole(groups []rollegruppe, code string) string {
+func organizationWithRole(groups []brreg.Rollegruppe, code string) string {
 	for _, g := range groups {
 		for _, r := range g.Roller {
 			if r.Type.Kode == code && r.Fratraadt != "J" && organizationNumberRe.MatchString(r.Virksomhet.Organisasjonsnummer) {
@@ -716,17 +667,11 @@ func fetchGivenOrganizations(ctx context.Context, c *tenor.Client, organizationN
 // if the role is missing. Documents without a valid organization number are
 // skipped.
 func toOrganizationCandidate(md tenor.Metadata, personRoles personRoleFilter) (organizationCandidate, bool) {
-	var kildedata struct {
-		Organisasjonsnummer string `json:"organisasjonsnummer"`
-		Organisasjonsform   struct {
-			Kode string `json:"kode"`
-		} `json:"organisasjonsform"`
-		Underenhet struct {
-			Hovedenhet string `json:"hovedenhet"`
-		} `json:"underenhet"`
-		Rollegrupper []rollegruppe `json:"rollegrupper"`
+	doc := decodeKildedata[brreg.Enhet](md.Kildedata)
+	kildedata := doc
+	if kildedata == nil {
+		kildedata = &brreg.Enhet{}
 	}
-	validJSON := json.Unmarshal([]byte(md.Kildedata), &kildedata) == nil
 
 	organizationNumber := md.ID
 	if !organizationNumberRe.MatchString(organizationNumber) {
@@ -737,7 +682,7 @@ func toOrganizationCandidate(md tenor.Metadata, personRoles personRoleFilter) (o
 	}
 
 	unitType := kildedata.Organisasjonsform.Kode
-	k := organizationCandidate{organizationIdentifier: organizationNumber}
+	k := organizationCandidate{organizationIdentifier: organizationNumber, doc: doc}
 	if slices.Contains(underenhetUnitTypes, unitType) {
 		k.hovedenhet = organizationWithRole(kildedata.Rollegrupper, unitType)
 		if k.hovedenhet == "" && organizationNumberRe.MatchString(kildedata.Underenhet.Hovedenhet) {
@@ -748,9 +693,6 @@ func toOrganizationCandidate(md tenor.Metadata, personRoles personRoleFilter) (o
 		k.personRole = joinPersonRoles(personRoles.roles)
 	} else if personIdentifier, code := leader(kildedata.Organisasjonsform.Kode, kildedata.Rollegrupper); personIdentifier != "" {
 		k.person, k.personRole = personIdentifier, personRoleByCode(code).Name
-	}
-	if validJSON {
-		k.kildedata = json.RawMessage(md.Kildedata)
 	}
 	return k, true
 }

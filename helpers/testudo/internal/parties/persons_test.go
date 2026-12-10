@@ -111,7 +111,7 @@ func TestFindPersonsReplacesThoseNotInRegister(t *testing.T) {
 		var data []string
 		for _, u := range registertest.ReadQuery(t, r) {
 			if u != string(register.PersonURN("00000000002")) {
-				data = append(data, `{"partyUuid":"u-`+u[len(u)-1:]+`","personIdentifier":"`+u[strings.LastIndex(u, ":")+1:]+`"}`)
+				data = append(data, `{"partyUuid":"u-`+u[len(u)-1:]+`","partyType":"person","personIdentifier":"`+u[strings.LastIndex(u, ":")+1:]+`"}`)
 			}
 		}
 		w.Write([]byte(`{"data":[` + strings.Join(data, ",") + `]}`))
@@ -122,8 +122,8 @@ func TestFindPersonsReplacesThoseNotInRegister(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(persons) != 2 || calls != 2 || persons[0].PartyUUID != "u-1" || persons[0].Kildedata == nil ||
-		persons[1].PersonIdentifier != "00000000003" {
+	if len(persons) != 2 || calls != 2 || persons[0].Party.PartyUUID != "u-1" || persons[0].Folkeregisterperson == nil ||
+		persons[1].Party.PersonIdentifier != "00000000003" {
 		t.Fatalf("persons = %+v, calls to Tenor = %d", persons, calls)
 	}
 	if !strings.Contains(log.String(), "Register (at23): 1 persons from Tenor do not exist and were replaced.") {
@@ -134,12 +134,12 @@ func TestFindPersonsReplacesThoseNotInRegister(t *testing.T) {
 func TestToPersonCandidate(t *testing.T) {
 	source := `{"navn":[{"fornavn":"OLA","etternavn":"NORDMANN","erGjeldende":true}]}`
 	k, ok := toPersonCandidate(tenor.Metadata{ID: "01010112345", Kildedata: source})
-	if !ok || k.personIdentifier != "01010112345" || string(k.kildedata) != source {
+	if !ok || k.personIdentifier != "01010112345" || k.doc == nil || k.doc.Navn[0].Etternavn != "NORDMANN" {
 		t.Errorf("k = %+v, ok = %v", k, ok)
 	}
 
 	k, ok = toPersonCandidate(tenor.Metadata{ID: "01010112345", Kildedata: "not json"})
-	if !ok || k.kildedata != nil {
+	if !ok || k.doc != nil {
 		t.Errorf("invalid kildedata: %+v", k)
 	}
 
@@ -163,7 +163,7 @@ func TestFindPersonsDead(t *testing.T) {
 			if id == "00000000002" {
 				death = ""
 			}
-			data = append(data, `{"partyUuid":"u-`+id[len(id)-1:]+`","personIdentifier":"`+id+`"`+death+`}`)
+			data = append(data, `{"partyUuid":"u-`+id[len(id)-1:]+`","partyType":"person","personIdentifier":"`+id+`"`+death+`}`)
 		}
 		w.Write([]byte(`{"data":[` + strings.Join(data, ",") + `]}`))
 	})
@@ -176,8 +176,8 @@ func TestFindPersonsDead(t *testing.T) {
 	if kql != `personstatus:"doed"` {
 		t.Errorf("kql = %q", kql)
 	}
-	if len(persons) != 2 || persons[0].PersonIdentifier != "00000000001" || persons[0].DateOfDeath != "2020-12-22" ||
-		persons[1].PersonIdentifier != "00000000003" {
+	if len(persons) != 2 || persons[0].Party.PersonIdentifier != "00000000001" || persons[0].Party.DateOfDeath != "2020-12-22" ||
+		persons[1].Party.PersonIdentifier != "00000000003" {
 		t.Fatalf("persons = %+v", persons)
 	}
 	if !strings.Contains(log.String(), "Register (tt02): 1 persons who are dead in Tenor have no date of death in Register") {

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
-	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
 )
@@ -20,12 +20,14 @@ func TestRunRolesText(t *testing.T) {
 	if err := runRoles(context.Background(), tenortest.RolesClient(t), registertest.Echo(t), &out, &log, opts); err != nil {
 		t.Fatal(err)
 	}
-	// The name is from Register for the person freg does not have.
+	// The roles come in Tenor's order. The name is from Tenor, and from
+	// Register for the person freg does not have. A rule has the group's code
+	// and free text.
 	o, p1, p2 := tenortest.RolesOrganization, tenortest.RolesPerson, tenortest.RolesPersonNotInFreg
 	want := o + "\tDAGL\tDaglig leder\t" + p1 + "\tANNE MARIE HANSEN\n" +
-		o + "\tDAGL\tDaglig leder\t" + p2 + "\tPERSON " + p2 + "\n" +
 		o + "\tLEDE\tStyrets leder\t" + p1 + "\tANNE MARIE HANSEN\n" +
 		o + "\tMEDL\tStyremedlem\t" + p2 + "\tPERSON " + p2 + "\tresigned\n" +
+		o + "\tDAGL\tDaglig leder\t" + p2 + "\tPERSON " + p2 + "\n" +
 		o + "\tDTPR\tDeltaker med proratarisk ansvar (delt ansvar)\t" + p1 + "\tANNE MARIE HANSEN\n" +
 		o + "\tREGN\tRegnskapsfører\t" + tenortest.RolesAccountant + "\tREGNSKAP AS\n" +
 		o + "\tSIGN\tSignatur\t\t\tStyret i fellesskap\n"
@@ -49,43 +51,92 @@ func TestRunRolesCSVAndJSON(t *testing.T) {
 		return out.String(), log.String()
 	}
 
-	// The signing rule has no holder, so its row is left out.
+	// The default columns are the roles persons hold, so the regnskapsfører,
+	// an organization, and the signing rule, which has no holder, are left
+	// out.
 	out, log := run(&rolesOptions{output: outputOptions{format: formatCSV}})
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 7 || lines[0] != "organizationIdentifier,role,roleDescription,holderIdentifier,holderName,resigned" ||
-		lines[4] != tenortest.RolesOrganization+",MEDL,Styremedlem,"+tenortest.RolesPersonNotInFreg+",PERSON "+tenortest.RolesPersonNotInFreg+",true" {
+	if len(lines) != 6 || lines[0] != "organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId" ||
+		lines[3] != tenortest.RolesOrganization+",MEDL,"+tenortest.RolesPersonNotInFreg+",2002" {
 		t.Errorf("default columns = %s", out)
 	}
-	if !strings.Contains(log, "Skipped 1 rows") {
+	if !strings.Contains(log, "Skipped 2 rows") {
 		t.Errorf("log = %q", log)
 	}
 
-	// Persons have a user and organizations a unit type.
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "personRole,holderIdentifier,userId,dateOfBirth"}})
+	// Persons have a user and organizations a unit type. Each role has the
+	// role in Register.
+	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV,
+		columns: "rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId,rollegrupper.roller.fratraadt"}})
 	p1 := tenortest.RolesPerson
-	want := "personRole,holderIdentifier,userId,dateOfBirth\ndaglig-leder," + p1 + ",2001,1928-01-13\n" +
-		"styreleder," + p1 + ",2001,1928-01-13\ndeltaker-delt-ansvar," + p1 + ",2001,1928-01-13\n"
+	want := "rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId,rollegrupper.roller.fratraadt\n" +
+		"daglig-leder," + p1 + ",2001,N\nstyreleder," + p1 + ",2001,N\n" +
+		"styremedlem," + tenortest.RolesPersonNotInFreg + ",2002,J\ndaglig-leder," + tenortest.RolesPersonNotInFreg + ",2002,N\n" +
+		"deltaker-delt-ansvar," + p1 + ",2001,N\n"
 	if out != want {
 		t.Errorf("person columns = %q", out)
 	}
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "roleGroup,holderType,holderUnitType,partyUuid"}})
-	if out != "roleGroup,holderType,holderUnitType,partyUuid\nREGN,organization,AS,o-"+tenortest.RolesOrganization+"\n" {
+	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV,
+		columns: "rollegrupper.type.kode,rollegrupper.roller.role.identifier,rollegrupper.roller.virksomhet.organisasjonsnummer,rollegrupper.roller.virksomhet.navn,rollegrupper.roller.virksomhet.organisasjonsform.kode,rollegrupper.roller.virksomhet.party.partyUuid,party.partyUuid"}})
+	if out != "rollegrupper.type.kode,rollegrupper.roller.role.identifier,rollegrupper.roller.virksomhet.organisasjonsnummer,rollegrupper.roller.virksomhet.navn,rollegrupper.roller.virksomhet.organisasjonsform.kode,rollegrupper.roller.virksomhet.party.partyUuid,party.partyUuid\n"+
+		"REGN,regnskapsforer,"+tenortest.RolesAccountant+",REGNSKAP AS,AS,o-"+tenortest.RolesAccountant+",o-"+tenortest.RolesOrganization+"\n" {
 		t.Errorf("organization columns = %q", out)
 	}
-	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "role,liabilityShare"}})
-	if out != "role,liabilityShare\nDTPR,50 %\n" {
-		t.Errorf("liabilityShare = %q", out)
+	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "rollegrupper.roller.type.kode,rollegrupper.roller.ansvarsandel"}})
+	if out != "rollegrupper.roller.type.kode,rollegrupper.roller.ansvarsandel\nDTPR,50 %\n" {
+		t.Errorf("ansvarsandel = %q", out)
+	}
+	// The group's free text is on one line.
+	out, _ = run(&rolesOptions{output: outputOptions{format: formatCSV, columns: "rollegrupper.type.kode,rollegrupper.fritekst.plassering"}})
+	if out != "rollegrupper.type.kode,rollegrupper.fritekst.plassering\nSIGN,Styret i fellesskap\n" {
+		t.Errorf("fritekst = %q", out)
 	}
 
-	// JSON has the organization with its roles in groups.
+	// JSON is the organization's document with the rollegrupper as Tenor has
+	// them. A role's person or virksomhet has the holder's document, with its
+	// party from Register, read with DecodeParty, and the role its role in
+	// Register.
 	out, _ = run(&rolesOptions{jsonOutput: true})
-	var organizations []parties.ErOrganization
+	type holder struct {
+		Foedselsnummer      string          `json:"foedselsnummer"`
+		Organisasjonsnummer string          `json:"organisasjonsnummer"`
+		Navn                json.RawMessage `json:"navn"`
+		Party               json.RawMessage `json:"party"`
+	}
+	type rolle struct {
+		Role       *struct{ Source, Identifier, URN string } `json:"role"`
+		Person     holder                                    `json:"person"`
+		Virksomhet holder                                    `json:"virksomhet"`
+	}
+	var organizations []struct {
+		Organisasjonsnummer string `json:"organisasjonsnummer"`
+		Rollegrupper        []struct {
+			Type   struct{ Kode string } `json:"type"`
+			Roller []rolle               `json:"roller"`
+		} `json:"rollegrupper"`
+	}
 	if err := json.Unmarshal([]byte(out), &organizations); err != nil {
 		t.Fatal(err)
 	}
-	if len(organizations) != 1 || organizations[0].Municipality != "HEIM" || len(organizations[0].Groups) != 5 ||
-		organizations[0].Groups[0].Roles[0].Holder.Name != "ANNE MARIE HANSEN" || organizations[0].Groups[0].Roles[0].Holder.Party == nil {
-		t.Errorf("json = %s", out)
+	if len(organizations) != 1 || organizations[0].Organisasjonsnummer != tenortest.RolesOrganization || len(organizations[0].Rollegrupper) != 6 {
+		t.Fatalf("json = %s", out)
+	}
+	groups := organizations[0].Rollegrupper
+	// A person in freg has navn as a list, an organization as text, and a rule
+	// has no holder and no role.
+	leader, accountant, rule := groups[0].Roller[0], groups[4].Roller[0], groups[5].Roller[0]
+	person := leader.Person
+	if person.Foedselsnummer != tenortest.RolesPerson || !strings.HasPrefix(string(person.Navn), "[") || leader.Virksomhet.Navn != nil ||
+		leader.Role == nil || leader.Role.Source != "ccr" || leader.Role.Identifier != "daglig-leder" || leader.Role.URN != "urn:altinn:external-role:ccr:daglig-leder" ||
+		accountant.Virksomhet.Organisasjonsnummer != tenortest.RolesAccountant || string(accountant.Virksomhet.Navn) != `"REGNSKAP AS"` ||
+		accountant.Role == nil || accountant.Role.Identifier != "regnskapsforer" ||
+		rule.Person.Foedselsnummer != "" || rule.Person.Party != nil || rule.Virksomhet.Organisasjonsnummer != "" || rule.Virksomhet.Party != nil || rule.Role != nil {
+		t.Fatalf("json = %s", out)
+	}
+	if p, err := register.DecodeParty(person.Party); err != nil {
+		t.Errorf("holder party: %v", err)
+	} else if _, ok := p.(*register.Person); !ok {
+		t.Errorf("holder party is %T, json = %s", p, out)
 	}
 }
 
@@ -103,8 +154,8 @@ func TestValidateRolesOptions(t *testing.T) {
 		organizationNumbers []string
 		want                string
 	}{
-		{nil, "give the organizations with --orgno"},
-		{[]string{"12345678"}, `--orgno "12345678" is not an organization number`},
+		{nil, "give the organizations with --organisasjonsnummer"},
+		{[]string{"12345678"}, `--organisasjonsnummer "12345678" is not an organization number`},
 		{[]string{tenortest.RolesOrganization}, ""},
 	}
 	for _, tt := range tests {

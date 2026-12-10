@@ -19,8 +19,10 @@ import (
 type personsOptions struct {
 	count int
 	kql   string
-	// dead fetches persons who are dead in Folkeregisteret and Register.
-	dead bool
+	// personstatus is the personstatus in Folkeregisteret: empty or bosatt
+	// for the default persons, or doed for persons who are dead in both
+	// Folkeregisteret and Register.
+	personstatus string
 	// verge fetches verges who have these roles for a ward, e.g. nav-pensjon.
 	verge      []string
 	name       bool
@@ -30,48 +32,38 @@ type personsOptions struct {
 }
 
 // defaultPersonColumns are the CSV columns without --columns.
-var defaultPersonColumns = []string{"personIdentifier", "userId", "partyId", "partyUuid"}
+var defaultPersonColumns = []string{"party.personIdentifier", "party.user.userId", "party.partyId", "party.partyUuid"}
 
-// personColumns are the columns a person can be printed with in CSV. The names
-// and values are the fields in Register (Party), except vergemaalType and
-// vergeRoles. dateOfDeath is empty for persons who are alive. The ward columns
-// are the person a verge was fetched with by --verge, and empty without it:
-// wardPersonIdentifier, wardDisplayName, wardUserId, wardPartyId and
-// wardPartyUuid from Register, vergemaalType from Folkeregisteret, e.g. voksen,
-// and vergeRoles, the roles in --verge, comma-separated.
-var personColumns = []column[parties.Person]{
-	{name: "personIdentifier", value: func(p parties.Person) string { return p.PersonIdentifier }},
-	{name: "userId", value: func(p parties.Person) string { return userID(&p.Party) }},
-	{name: "partyId", value: func(p parties.Person) string { return partyID(&p.Party) }},
-	{name: "partyUuid", value: func(p parties.Person) string { return p.PartyUUID }},
-	{name: "displayName", value: func(p parties.Person) string { return p.DisplayName }},
-	{name: "lastName", value: func(p parties.Person) string { return p.LastName }},
-	{name: "firstName", value: func(p parties.Person) string { return p.FirstName }},
-	{name: "dateOfDeath", value: func(p parties.Person) string { return p.DateOfDeath }},
-	{name: "wardPersonIdentifier", value: func(p parties.Person) string { return wardOf(p).PersonIdentifier }},
-	{name: "wardDisplayName", value: func(p parties.Person) string { return wardOf(p).DisplayName }},
-	{name: "wardUserId", value: func(p parties.Person) string { return userID(wardPartyOf(p)) }},
-	{name: "wardPartyId", value: func(p parties.Person) string { return partyID(wardPartyOf(p)) }},
-	{name: "wardPartyUuid", value: func(p parties.Person) string { return wardOf(p).PartyUUID }},
-	{name: "vergemaalType", value: func(p parties.Person) string { return wardOf(p).VergemaalType }},
-	{name: "vergeRoles", value: func(p parties.Person) string { return strings.Join(wardOf(p).Roles, ",") }},
+// personColumns are the columns a person can be printed with in CSV. A column
+// is the path to its value in the JSON (--format json): party is the person in
+// Register, and externalRoles the roles a verge has from the ward, with
+// --verge. party.dateOfDeath is empty for persons who are alive.
+var personColumns = []string{
+	"party.personIdentifier",
+	"party.user.userId",
+	"party.partyId",
+	"party.partyUuid",
+	"party.displayName",
+	"party.lastName",
+	"party.firstName",
+	"party.dateOfDeath",
+	"externalRoles.role.identifier",
+	"externalRoles.from.party.personIdentifier",
+	"externalRoles.from.party.displayName",
+	"externalRoles.from.party.user.userId",
+	"externalRoles.from.party.partyId",
+	"externalRoles.from.party.partyUuid",
 }
 
-// wardOf is the ward a verge was fetched with, or an empty ward for other
-// persons.
-func wardOf(p parties.Person) parties.Ward {
-	if p.Ward == nil {
-		return parties.Ward{}
+// wardOf is the person a verge was fetched with by --verge, whom the verge's
+// roles are from, or nil for other persons.
+func wardOf(p parties.Person) *parties.Person {
+	for _, r := range p.ExternalRoles {
+		if ward, ok := r.From.(*parties.Person); ok {
+			return ward
+		}
 	}
-	return *p.Ward
-}
-
-// wardPartyOf is the ward's party from Register, or nil for other persons.
-func wardPartyOf(p parties.Person) *register.Party {
-	if p.Ward == nil {
-		return nil
-	}
-	return &p.Ward.Party
+	return nil
 }
 
 func newPersonsCmd() *cobra.Command {
@@ -80,18 +72,21 @@ func newPersonsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "persons",
 		Short: "Fetch test persons from Tenor",
-		Long: `Fetch test persons from Tenor that exist in Register. Without flags they are
-bosatt and 18 or older. --dead fetches persons who are dead, in both
-Folkeregisteret and Register, of any age. --kql is your own Tenor query instead.
+		Long: `Fetch test persons from Tenor that exist in Register. Without flags they have
+personstatus bosatt and are 18 or older. --personstatus doed fetches persons
+who are dead, in both Folkeregisteret and Register, of any age. --kql is your
+own Tenor query instead.
 
 --verge fetches verges: persons who have a vergemål or fremtidsfullmakt for
-another person, the ward, with the roles from Sivilrettsforvaltningen that
-Access Management imports, e.g. nav-pensjon. With several comma-separated
-roles, the verge has them all for the same ward. Each verge comes once, with
-one ward, and both exist in Register. The ward columns describe the ward.`,
+another person, with the roles from Sivilrettsforvaltningen (source cra in
+Register) that Access Management imports, e.g. nav-pensjon. With several
+comma-separated roles, the verge has them all from the same person. Each verge
+comes once, and both exist in Register. In JSON each role is in externalRoles,
+from the person the verge has it for, and the externalRoles.from columns
+describe that person.`,
 		Example: `  testudo find persons --count 5
-  testudo find persons --dead --count 5 --format csv --columns personIdentifier,userId,dateOfDeath
-  testudo find persons --verge nav-pensjon --count 5 --format csv --columns personIdentifier,userId,wardPersonIdentifier,wardPartyUuid
+  testudo find persons --personstatus doed --count 5 --format csv --columns party.personIdentifier,party.user.userId,party.dateOfDeath
+  testudo find persons --verge nav-pensjon --count 5 --format csv --columns party.personIdentifier,party.user.userId,externalRoles.from.party.personIdentifier,externalRoles.from.party.partyUuid
   testudo find persons --verge skatteetaten-skatt,bank-representasjon-dagligbank --count 5 --name`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := opts.validate(); err != nil {
@@ -125,13 +120,13 @@ one ward, and both exist in Register. The ward columns describe the ward.`,
 		&opts.kql, "kql", "",
 		"Custom KQL (default: personstatus bosatt, 18 or older)",
 	)
-	cmd.Flags().BoolVar(
-		&opts.dead, "dead", false,
-		"Fetch persons who are dead in Folkeregisteret and Register",
+	cmd.Flags().StringVar(
+		&opts.personstatus, "personstatus", "",
+		"personstatus in Folkeregisteret: bosatt, or doed for persons who are dead in Folkeregisteret and Register (default: bosatt)",
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.verge, "verge", nil,
-		"Fetch verges with these comma-separated roles for a ward: "+parties.VergeRoleNames(),
+		"Fetch verges with these comma-separated roles from the same person (source cra in Register): "+parties.VergeRoleNames(),
 	)
 	cmd.Flags().BoolVar(
 		&opts.name, "name", false,
@@ -139,7 +134,7 @@ one ward, and both exist in Register. The ward columns describe the ward.`,
 	)
 	cmd.Flags().BoolVar(
 		&opts.jsonOutput, "json", false,
-		"Print the full kildedata and the party from Register as JSON",
+		"Print as JSON: each person's document in Folkeregisterperson from Tenor, with the party in Register under party",
 	)
 	cmd.Flags().StringVar(
 		&opts.env, "env", defaultEnv,
@@ -155,11 +150,14 @@ func (o *personsOptions) validate() error {
 	if o.count < 1 {
 		return fmt.Errorf("%w: --count must be at least 1", errs.Invalid)
 	}
-	if o.dead && o.kql != "" {
-		return fmt.Errorf("%w: --dead and --kql cannot be used together", errs.Invalid)
+	if !slices.Contains([]string{"", tenor.PersonstatusBosatt, tenor.PersonstatusDoed}, o.personstatus) {
+		return fmt.Errorf("%w: unknown --personstatus %q, use %s or %s", errs.Invalid, o.personstatus, tenor.PersonstatusBosatt, tenor.PersonstatusDoed)
 	}
-	if len(o.verge) > 0 && (o.dead || o.kql != "") {
-		return fmt.Errorf("%w: --verge cannot be used with --dead or --kql", errs.Invalid)
+	if o.personstatus != "" && o.kql != "" {
+		return fmt.Errorf("%w: --personstatus and --kql cannot be used together", errs.Invalid)
+	}
+	if len(o.verge) > 0 && (o.personstatus != "" || o.kql != "") {
+		return fmt.Errorf("%w: --verge cannot be used with --personstatus or --kql", errs.Invalid)
 	}
 	_, err := vergeRoles(o.verge)
 	return err
@@ -193,7 +191,7 @@ func runPersons(ctx context.Context, c *tenor.Client, reg *register.Client, out,
 		return fmt.Errorf("%w: missing Register client", errs.Invalid)
 	}
 	format := opts.output.effectiveFormat(opts.jsonOutput)
-	var columns []column[parties.Person]
+	var columns []column
 	if format == formatCSV {
 		var err error
 		if columns, err = selectColumns(personColumns, opts.output.columns, defaultPersonColumns); err != nil {
@@ -219,7 +217,7 @@ func runPersons(ctx context.Context, c *tenor.Client, reg *register.Client, out,
 	case formatCSV:
 		skipped, err := writeCSV(out, persons, columns)
 		if skipped > 0 {
-			fmt.Fprintf(log, "Skipped %d persons with missing values (e.g. without a user, or ward columns without --verge).\n", skipped)
+			fmt.Fprintf(log, "Skipped %d persons with missing values (e.g. without a user, or externalRoles columns without --verge).\n", skipped)
 		}
 		return err
 	case formatJSON:
@@ -229,11 +227,13 @@ func runPersons(ctx context.Context, c *tenor.Client, reg *register.Client, out,
 	return nil
 }
 
-// findPersons fetches the persons for --kql or --dead, or the default ones.
+// findPersons fetches the persons for --kql or --personstatus, or the
+// default ones.
 func findPersons(ctx context.Context, c *tenor.Client, reg *register.Client, log io.Writer, opts *personsOptions) ([]parties.Person, error) {
 	kql := opts.kql
+	dead := opts.personstatus == tenor.PersonstatusDoed
 	switch {
-	case opts.dead:
+	case dead:
 		fmt.Fprintf(log, "Fetching %d dead person(s) from Tenor with KQL: %s\n", opts.count, parties.DeadPersonKQL())
 	case kql == "":
 		kql = parties.DefaultPersonKQL(time.Now())
@@ -242,11 +242,11 @@ func findPersons(ctx context.Context, c *tenor.Client, reg *register.Client, log
 		fmt.Fprintf(log, "Fetching %d person(s) from Tenor with KQL: %s\n", opts.count, kql)
 	}
 
-	persons, err := parties.FindPersons(ctx, c, reg, kql, opts.dead, opts.count, opts.env, log)
+	persons, err := parties.FindPersons(ctx, c, reg, kql, dead, opts.count, opts.env, log)
 	if err != nil {
 		return nil, err
 	}
-	if len(persons) == 0 && opts.dead {
+	if len(persons) == 0 && dead {
 		return nil, fmt.Errorf("%w: no persons who are dead in both Tenor and Register for %s", errs.NotFound, opts.env)
 	}
 	if len(persons) == 0 {
@@ -261,13 +261,13 @@ func findVerges(ctx context.Context, c *tenor.Client, reg *register.Client, log 
 	if err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(log, "Fetching %d verge(s) with %s from Tenor through the wards, with KQL: %s\n", opts.count, strings.Join(opts.verge, ","), parties.VergeKQL(roles))
+	fmt.Fprintf(log, "Fetching %d verge(s) with %s from Tenor through the persons with a vergemål, with KQL: %s\n", opts.count, strings.Join(opts.verge, ","), parties.VergeKQL(roles))
 	verges, err := parties.FindVerges(ctx, c, reg, roles, opts.count, opts.env, log)
 	if err != nil {
 		return nil, err
 	}
 	if len(verges) == 0 {
-		return nil, fmt.Errorf("%w: no verges with %s who exist in Register for %s, with their wards", errs.NotFound, strings.Join(opts.verge, ","), opts.env)
+		return nil, fmt.Errorf("%w: no verges with %s who exist in Register for %s, with the person the roles are from", errs.NotFound, strings.Join(opts.verge, ","), opts.env)
 	}
 	return verges, nil
 }
@@ -276,14 +276,15 @@ func findVerges(ctx context.Context, c *tenor.Client, reg *register.Client, log 
 // with name, and then the ward's when the person is a verge.
 func writePersonsText(out io.Writer, persons []parties.Person, name bool) {
 	for _, p := range persons {
-		fields := []string{p.PersonIdentifier}
+		party := personPartyOf(&p)
+		fields := []string{party.PersonIdentifier}
 		if name {
-			fields = append(fields, p.DisplayName)
+			fields = append(fields, party.DisplayName)
 		}
-		if p.Ward != nil {
-			fields = append(fields, p.Ward.PersonIdentifier)
+		if ward := wardOf(p); ward != nil {
+			fields = append(fields, personPartyOf(ward).PersonIdentifier)
 			if name {
-				fields = append(fields, p.Ward.DisplayName)
+				fields = append(fields, personPartyOf(ward).DisplayName)
 			}
 		}
 		fmt.Fprintln(out, strings.Join(fields, "\t"))

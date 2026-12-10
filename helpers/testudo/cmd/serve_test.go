@@ -45,7 +45,7 @@ func TestServeFindPersons(t *testing.T) {
 	rec := get(s, "/find/persons?env=at23&count=2")
 	lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" ||
-		len(lines) != 3 || lines[0] != "personIdentifier,userId,partyId,partyUuid" {
+		len(lines) != 3 || lines[0] != "party.personIdentifier,party.user.userId,party.partyId,party.partyUuid" {
 		t.Fatalf("status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 	}
 
@@ -54,8 +54,8 @@ func TestServeFindPersons(t *testing.T) {
 		t.Errorf("no env: status = %d, body = %s", rec.Code, rec.Body)
 	}
 
-	rec = get(s, "/find/persons?env=at23&count=2&columns=personIdentifier,displayName")
-	want := "personIdentifier,displayName\n00000000001,PERSON 00000000001\n00000000002,PERSON 00000000002\n"
+	rec = get(s, "/find/persons?env=at23&count=2&columns=party.personIdentifier,party.displayName")
+	want := "party.personIdentifier,party.displayName\n00000000001,PERSON 00000000001\n00000000002,PERSON 00000000002\n"
 	if rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("columns: status = %d, body = %q", rec.Code, rec.Body)
 	}
@@ -70,7 +70,7 @@ func TestServeFindPersons(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &persons); err != nil {
 			t.Fatal(err)
 		}
-		if len(persons) != 2 || persons[0]["personIdentifier"] != "00000000001" {
+		if party, _ := persons[0]["party"].(map[string]any); len(persons) != 2 || party["personIdentifier"] != "00000000001" {
 			t.Errorf("%s: json = %s", target, rec.Body)
 		}
 	}
@@ -87,14 +87,14 @@ func TestServeFindVerges(t *testing.T) {
 	s := testServer(tenortest.VergeClient(t), registertest.Echo(t))
 
 	// One role, or two, comma-separated or as repeated parameters. Verge1 has
-	// both for Ward1.
+	// both from Ward1.
 	for _, target := range []string{
-		"/find/persons?env=at23&count=1&verge=nav-pensjon&columns=personIdentifier,wardPersonIdentifier,vergeRoles",
-		"/find/persons?env=at23&count=1&verge=nav-pensjon,nav-arbeid&columns=personIdentifier,wardPersonIdentifier,vergeRoles",
-		"/find/persons?env=at23&count=1&verge=nav-pensjon&verge=nav-arbeid&columns=personIdentifier,wardPersonIdentifier,vergeRoles",
+		"/find/persons?env=at23&count=1&verge=nav-pensjon&columns=party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles[nav-pensjon].role.identifier",
+		"/find/persons?env=at23&count=1&verge=nav-pensjon,nav-arbeid&columns=party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles[nav-pensjon].role.identifier",
+		"/find/persons?env=at23&count=1&verge=nav-pensjon&verge=nav-arbeid&columns=party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles[nav-pensjon].role.identifier",
 	} {
 		rec := get(s, target)
-		want := "personIdentifier,wardPersonIdentifier,vergeRoles\n" + tenortest.Verge1 + "," + tenortest.Ward1 + ","
+		want := "party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles[nav-pensjon].role.identifier\n" + tenortest.Verge1 + "," + tenortest.Ward1 + ",nav-pensjon\n"
 		if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), want) {
 			t.Errorf("%s: status = %d, body = %q", target, rec.Code, rec.Body)
 		}
@@ -117,11 +117,12 @@ func TestServeFindPersonsErrors(t *testing.T) {
 		{"/find/persons?env=at23&count=two", http.StatusBadRequest, "count must be a number"},
 		{"/find/persons?env=at23&count=100000", http.StatusBadRequest, "count must be between 1 and 1000"},
 		{"/find/persons?env=at23&name=maybe", http.StatusBadRequest, "name must be true or false"},
-		{"/find/persons?env=at23&dead=maybe", http.StatusBadRequest, "dead must be true or false"},
-		{"/find/persons?env=at23&dead&kql=x:y", http.StatusBadRequest, "--dead and --kql cannot be used together"},
-		{"/find/persons?env=at23&verge=nav-pensjon&kql=x:y", http.StatusBadRequest, "--verge cannot be used with --dead or --kql"},
+		{"/find/persons?env=at23&personstatus=utflyttet", http.StatusBadRequest, `unknown --personstatus "utflyttet", use bosatt or doed`},
+		{"/find/persons?env=at23&personstatus=doed&kql=x:y", http.StatusBadRequest, "--personstatus and --kql cannot be used together"},
+		{"/find/persons?env=at23&dead", http.StatusBadRequest, `unknown query parameter "dead"`},
+		{"/find/persons?env=at23&verge=nav-pensjon&kql=x:y", http.StatusBadRequest, "--verge cannot be used with --personstatus or --kql"},
 		{"/find/persons?env=at23&verge=nav", http.StatusBadRequest, `unknown --verge role "nav"`},
-		{"/find/persons?env=at23&format=json&columns=displayName", http.StatusBadRequest, "--columns only works with --format csv"},
+		{"/find/persons?env=at23&format=json&columns=party.displayName", http.StatusBadRequest, "--columns only works with --format csv"},
 		{"/find/persons?env=at23&columns=age", http.StatusBadRequest, `unknown column "age"`},
 		{"/find/persons?env=at23&format=xml", http.StatusBadRequest, `unknown --format "xml"`},
 		{"/find/persons?env=prod", http.StatusBadRequest, `unknown environment "prod"`},
@@ -156,7 +157,7 @@ func TestServeFindOrganizations(t *testing.T) {
 	rec := get(s, "/find/organizations?env=at23&count=2")
 	lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" ||
-		len(lines) != 3 || lines[0] != "organizationIdentifier,displayName,partyId,partyUuid" {
+		len(lines) != 3 || lines[0] != "organisasjonsnummer,navn,party.partyId,party.partyUuid" {
 		t.Fatalf("status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 	}
 
@@ -165,15 +166,15 @@ func TestServeFindOrganizations(t *testing.T) {
 		t.Errorf("no env: status = %d, body = %s", rec.Code, rec.Body)
 	}
 
-	rec = get(s, "/find/organizations?env=at23&count=2&columns=organizationIdentifier,displayName,ssn")
-	want := "organizationIdentifier,displayName,ssn\n" +
-		"000000001,VIRKSOMHET 000000001," + tenortest.LeaderSSN(1) + "\n" +
-		"000000002,VIRKSOMHET 000000002," + tenortest.LeaderSSN(2) + "\n"
+	rec = get(s, "/find/organizations?env=at23&count=2&columns=organisasjonsnummer,navn,externalRoles.to.party.personIdentifier")
+	want := "organisasjonsnummer,navn,externalRoles.to.party.personIdentifier\n" +
+		"000000001,FIRMA 1 AS," + tenortest.LeaderSSN(1) + "\n" +
+		"000000002,FIRMA 2 AS," + tenortest.LeaderSSN(2) + "\n"
 	if rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("columns: status = %d, body = %q", rec.Code, rec.Body)
 	}
 
-	// JSON has everything, with the leader as the person.
+	// JSON has everything, with the role to the leader in externalRoles.
 	rec = get(s, "/find/organizations?env=at23&count=2&format=json")
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("json: status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
@@ -182,7 +183,8 @@ func TestServeFindOrganizations(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &organizations); err != nil {
 		t.Fatal(err)
 	}
-	if len(organizations) != 2 || organizations[0]["personRole"] != "daglig-leder" {
+	roles, _ := organizations[0]["externalRoles"].([]any)
+	if len(organizations) != 2 || len(roles) != 1 || roles[0].(map[string]any)["role"].(map[string]any)["identifier"] != "daglig-leder" {
 		t.Errorf("json = %s", rec.Body)
 	}
 
@@ -200,18 +202,18 @@ func TestServeFindOrganizations(t *testing.T) {
 		}
 	}
 
-	// person-role is a list too. Nobody in the fake Tenor has two roles, so
+	// role is a list too. Nobody in the fake Tenor has two roles, so
 	// one person as daglig leder and styreleder is not found, while each of
 	// them is.
 	for _, target := range []string{
-		"/find/organizations?env=at23&count=2&person-role=daglig-leder,styreleder",
-		"/find/organizations?env=at23&count=2&person-role=daglig-leder&person-role=styreleder",
+		"/find/organizations?env=at23&count=2&role=daglig-leder,styreleder",
+		"/find/organizations?env=at23&count=2&role=daglig-leder&role=styreleder",
 	} {
 		if rec := get(s, target); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status = %d, body = %s", target, rec.Code, rec.Body)
 		}
 	}
-	rec = get(s, "/find/organizations?env=at23&count=2&person-role=styreleder&columns=organizationIdentifier,personRole")
+	rec = get(s, "/find/organizations?env=at23&count=2&role=styreleder&columns=organisasjonsnummer,externalRoles.role.identifier")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "000000001,styreleder\n") {
 		t.Errorf("styreleder: status = %d, body = %q", rec.Code, rec.Body)
 	}
@@ -230,18 +232,20 @@ func TestServeFindOrganizationsErrors(t *testing.T) {
 		{"/find/organizations?env=at23&n=5", `unknown query parameter "n"`},
 		{"/find/organizations?env=at23&count=100000", "count must be between 1 and 1000"},
 		{"/find/organizations?env=at23&unit-type=XYZ", `unknown --unit-type "XYZ"`},
-		{"/find/organizations?env=at23&unit-type=AS&orgno=123456789", "--orgno and --unit-type cannot be used together"},
-		{"/find/organizations?env=at23&orgno=123456789&count=2", "--count cannot be used with --orgno"},
+		{"/find/organizations?env=at23&unit-type=AS&organisasjonsnummer=123456789", "--organisasjonsnummer and --unit-type cannot be used together"},
+		{"/find/organizations?env=at23&organisasjonsnummer=123456789&count=2", "--count cannot be used with --organisasjonsnummer"},
+		{"/find/organizations?env=at23&orgno=123456789", `unknown query parameter "orgno"`},
 		// subunits without a value is true.
-		{"/find/organizations?env=at23&subunits&orgno=123456789", "--subunits cannot be used with --orgno or --organization-role"},
+		{"/find/organizations?env=at23&subunits&organisasjonsnummer=123456789", "--subunits cannot be used with --organisasjonsnummer or --rolleinnehaver"},
 		{"/find/organizations?env=at23&subunits=maybe", "subunits must be true or false"},
 		{"/find/organizations?env=at23&min-subunits=many", "min-subunits must be a number"},
-		{"/find/organizations?env=at23&person-role=sjef", `unknown --person-role "sjef"`},
-		{"/find/organizations?env=at23&exact-person-roles", "--exact-person-roles needs --person-role"},
-		{"/find/organizations?env=at23&person-role=kontaktperson&exact-person-roles=maybe", "exact-person-roles must be true or false"},
-		{"/find/organizations?env=at23&person-role=bostyrer&person-role=styreleder", "no unit type has all of --person-role bostyrer,styreleder"},
-		{"/find/organizations?env=at23&person-role=daglig-leder,sjef", `unknown --person-role "sjef"`},
-		{"/find/organizations?env=at23&person-role=styreleder&person-role=styreleder", `--person-role has "styreleder" more than once`},
+		{"/find/organizations?env=at23&role=sjef", `unknown --role "sjef"`},
+		{"/find/organizations?env=at23&exact-roles", "--exact-roles needs --role"},
+		{"/find/organizations?env=at23&role=kontaktperson&exact-roles=maybe", "exact-roles must be true or false"},
+		{"/find/organizations?env=at23&role=bostyrer&role=styreleder", "no unit type has all of --role bostyrer,styreleder"},
+		{"/find/organizations?env=at23&role=daglig-leder,sjef", `unknown --role "sjef"`},
+		{"/find/organizations?env=at23&role=styreleder&role=styreleder", `--role has "styreleder" more than once`},
+		{"/find/organizations?env=at23&rolleinnehaver=advokat", `unknown --rolleinnehaver "advokat"`},
 	}
 	for _, tt := range tests {
 		rec := get(s, tt.target)
@@ -255,30 +259,31 @@ func TestServeFindOrganizationsErrors(t *testing.T) {
 func TestServeFindRoles(t *testing.T) {
 	s := testServer(tenortest.RolesClient(t), registertest.Echo(t))
 
-	// CSV with the default columns is the default. The signing rule has no
-	// holder, so its row is left out.
-	rec := get(s, "/find/roles?env=at23&orgno="+tenortest.RolesOrganization)
+	// CSV with the default columns is the default: the roles persons hold,
+	// so the regnskapsfører and the signing rule are left out.
+	rec := get(s, "/find/roles?env=at23&organisasjonsnummer="+tenortest.RolesOrganization)
 	lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" ||
-		len(lines) != 7 || lines[0] != "organizationIdentifier,role,roleDescription,holderIdentifier,holderName,resigned" {
+		len(lines) != 6 || lines[0] != "organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId" {
 		t.Fatalf("status = %d, content type = %q, body = %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 	}
 
-	// orgno is a list, and organizations Tenor does not have are left out.
-	rec = get(s, "/find/roles?env=at23&orgno="+tenortest.RolesMissing+"&orgno="+tenortest.RolesOrganization+"&columns=role,holderName")
-	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "role,holderName\nDAGL,ANNE MARIE HANSEN\n") {
+	// organisasjonsnummer is a list, and organizations Tenor does not have are
+	// left out.
+	rec = get(s, "/find/roles?env=at23&organisasjonsnummer="+tenortest.RolesMissing+"&organisasjonsnummer="+tenortest.RolesOrganization+"&columns=rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer\nDAGL,"+tenortest.RolesPerson+"\n") {
 		t.Errorf("list: status = %d, body = %q", rec.Code, rec.Body)
 	}
 
-	// JSON has each organization with its roles in groups.
-	rec = get(s, "/find/roles?env=at23&format=json&orgno="+tenortest.RolesOrganization)
+	// JSON has each organization's document with its rollegrupper.
+	rec = get(s, "/find/roles?env=at23&format=json&organisasjonsnummer="+tenortest.RolesOrganization)
 	var organizations []struct {
-		Name   string
-		Groups []struct{ Code string }
+		Organisasjonsnummer string
+		Rollegrupper        []struct{ Roller []any }
 	}
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" ||
 		json.Unmarshal(rec.Body.Bytes(), &organizations) != nil || len(organizations) != 1 ||
-		organizations[0].Name != "FIRMA EN DA" || len(organizations[0].Groups) != 5 {
+		organizations[0].Organisasjonsnummer != tenortest.RolesOrganization || len(organizations[0].Rollegrupper) != 6 {
 		t.Errorf("json: status = %d, body = %s", rec.Code, rec.Body)
 	}
 
@@ -287,11 +292,12 @@ func TestServeFindRoles(t *testing.T) {
 		status int
 		want   string
 	}{
-		{"/find/roles?env=at23", http.StatusBadRequest, "give the organizations with --orgno"},
-		{"/find/roles?env=at23&orgno=1234", http.StatusBadRequest, `--orgno "1234" is not an organization number`},
-		{"/find/roles?env=at23&orgno=" + tenortest.RolesOrganization + "&count=2", http.StatusBadRequest, `unknown query parameter "count"`},
-		{"/find/roles?env=at23&orgno=" + tenortest.RolesOrganization + "&columns=age", http.StatusBadRequest, `unknown column "age"`},
-		{"/find/roles?env=at23&orgno=" + tenortest.RolesMissing, http.StatusNotFound, "Tenor has none of the organizations " + tenortest.RolesMissing},
+		{"/find/roles?env=at23", http.StatusBadRequest, "give the organizations with --organisasjonsnummer"},
+		{"/find/roles?env=at23&organisasjonsnummer=1234", http.StatusBadRequest, `--organisasjonsnummer "1234" is not an organization number`},
+		{"/find/roles?env=at23&organisasjonsnummer=" + tenortest.RolesOrganization + "&count=2", http.StatusBadRequest, `unknown query parameter "count"`},
+		{"/find/roles?env=at23&organisasjonsnummer=" + tenortest.RolesOrganization + "&columns=age", http.StatusBadRequest, `unknown column "age"`},
+		{"/find/roles?env=at23&organisasjonsnummer=" + tenortest.RolesOrganization + "&columns=rollegrupper.roller.holder.party.displayName", http.StatusBadRequest, `unknown column "rollegrupper.roller.holder.party.displayName"`},
+		{"/find/roles?env=at23&organisasjonsnummer=" + tenortest.RolesMissing, http.StatusNotFound, "Tenor has none of the organizations " + tenortest.RolesMissing},
 	}
 	for _, tt := range tests {
 		rec := get(s, tt.target)
@@ -380,25 +386,26 @@ func TestServeOptions(t *testing.T) {
 	if !slices.Contains(options.Environments, options.DefaultEnv) {
 		t.Errorf("defaultEnv %q is not in environments %v", options.DefaultEnv, options.Environments)
 	}
-	if !slices.Equal(options.Persons.Columns, columnNames(personColumns)) ||
+	if !slices.Equal(options.Persons.Columns, personColumns) ||
 		!slices.Equal(options.Persons.DefaultColumns, defaultPersonColumns) ||
-		len(options.Persons.VergeRoles) != len(parties.VergeRoles) || !slices.Contains(options.Persons.VergeRoles, "nav-pensjon") {
+		!slices.Equal(options.Persons.Personstatus, []string{"bosatt", "doed"}) ||
+		len(options.Persons.Verge) != len(parties.VergeRoles) || !slices.Contains(options.Persons.Verge, "nav-pensjon") {
 		t.Errorf("persons = %+v", options.Persons)
 	}
 	org := options.Organizations
-	if !slices.Equal(org.Columns, columnNames(organizationColumns)) ||
+	if !slices.Equal(org.Columns, organizationColumns) ||
 		!slices.Equal(org.DefaultColumns, defaultOrganizationColumns) ||
 		!slices.Contains(org.UnitTypes, "ENK") || org.UnitTypeNames["ENK"] != "Enkeltpersonforetak" ||
 		org.DefaultUnitType != "AS" ||
-		!slices.Contains(org.PersonRoles, "styreleder") ||
-		!slices.Contains(org.PersonRolesByUnitType["ENK"], "innehaver") ||
-		!slices.Equal(org.OrganizationRoles[:3], []string{"revisor", "regnskapsforer", "forretningsforer"}) ||
-		!slices.Contains(org.OrganizationRoles, "konkursdebitor") ||
-		len(org.PersonRolesByOrganizationRole) != len(parties.OrganizationRoles) ||
-		!slices.Contains(org.PersonRolesByOrganizationRole["revisor"], "daglig-leder") {
+		!slices.Contains(org.Role, "styreleder") ||
+		!slices.Contains(org.RoleByUnitType["ENK"], "innehaver") ||
+		!slices.Equal(org.Rolleinnehaver[:3], []string{"revisor", "regnskapsforer", "forretningsforer"}) ||
+		!slices.Contains(org.Rolleinnehaver, "konkursdebitor") ||
+		len(org.RoleByRolleinnehaver) != len(parties.OrganizationRoles) ||
+		!slices.Contains(org.RoleByRolleinnehaver["revisor"], "daglig-leder") {
 		t.Errorf("organizations = %+v", org)
 	}
-	if !slices.Equal(options.Roles.Columns, columnNames(roleColumns)) ||
+	if !slices.Equal(options.Roles.Columns, roleColumns) ||
 		!slices.Equal(options.Roles.DefaultColumns, defaultRoleColumns) {
 		t.Errorf("roles = %+v", options.Roles)
 	}

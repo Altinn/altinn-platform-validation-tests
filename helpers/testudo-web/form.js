@@ -14,15 +14,16 @@ const randomButton = document.getElementById("random-organization");
 const jsonBox = document.getElementById("json");
 const command = document.getElementById("command");
 const unitTypeSelect = document.getElementById("unit-type");
-const personRoleSelect = document.getElementById("person-role");
-const organizationRoleSelect = document.getElementById("organization-role");
+const roleSelect = document.getElementById("role");
+const rolleinnehaverSelect = document.getElementById("rolleinnehaver");
 const vergeSelect = document.getElementById("verge");
 
-// From GET /options: all the person roles, and the ones organizations of each
-// unit type, and the holders of each organization role, have.
-let personRoles = [];
-let personRolesByUnitType = {};
-let personRolesByOrganizationRole = {};
+// From GET /options: all the roles a person can have in an organization, and
+// the ones persons have in organizations of each unit type, and in the
+// organizations that hold each rolleinnehaver role.
+let roles = [];
+let roleByUnitType = {};
+let roleByRolleinnehaver = {};
 
 // What to find: persons, organizations or roles. It is also the id of the
 // fieldset with the fields for it.
@@ -35,20 +36,20 @@ let mode = modes[0];
  * @param {function(): void} onSubmit Called when the form is sent.
  */
 export function setUpForm(options, onSubmit) {
-    ({ personRolesByUnitType, personRolesByOrganizationRole } = options.organizations);
-    // Unit types are listed by name and person roles alphabetically, in
-    // Norwegian order (æ, ø and å last).
-    personRoles = options.organizations.personRoles.toSorted((a, b) => a.localeCompare(b, "nb"));
+    ({ roleByUnitType, roleByRolleinnehaver } = options.organizations);
+    // Unit types are listed by name and roles alphabetically, in Norwegian
+    // order (æ, ø and å last).
+    roles = options.organizations.role.toSorted((a, b) => a.localeCompare(b, "nb"));
     fillSelect("env", options.environments, [options.defaultEnv]);
     const { unitTypeNames } = options.organizations;
     const unitTypes = options.organizations.unitTypes.toSorted((a, b) =>
         (unitTypeNames[a] ?? a).localeCompare(unitTypeNames[b] ?? b, "nb"));
-    // None is chosen at first: that gives AS, or with a person role every
-    // unit type that has it.
+    // None is chosen at first: that gives AS, or with a role every unit type
+    // that has it.
     fillSelect("unit-type", unitTypes, [], unitTypeNames);
-    fillSelect("person-role", personRoles, []);
-    fillSelect("organization-role", options.organizations.organizationRoles, []);
-    fillSelect("verge", options.persons.vergeRoles, []);
+    fillSelect("role", roles, []);
+    fillSelect("rolleinnehaver", options.organizations.rolleinnehaver, []);
+    fillSelect("verge", options.persons.verge, []);
     fillColumns("persons", options.persons);
     fillColumns("organizations", options.organizations);
 
@@ -104,7 +105,7 @@ export function currentEnv() {
  * @param {string} [env] The environment, if it should change and is one of the choices.
  */
 export function setRoleOrganizations(organizationNumbers, env) {
-    document.getElementById("roles-orgno").value = organizationNumbers;
+    document.getElementById("roles-organisasjonsnummer").value = organizationNumbers;
     if (env && [...form.elements.env.options].some((option) => option.value === env)) {
         form.elements.env.value = env;
     }
@@ -209,11 +210,12 @@ function update() {
     for (const fieldset of form.querySelectorAll("fieldset[data-by]")) {
         fieldset.disabled = fieldset.hidden = fieldset.dataset.by !== by;
     }
-    // --orgno fetches one of each, and --count cannot be used with it.
-    document.getElementById("organizations-count").disabled = by === "orgno";
-    listPersonRoles(by);
-    // --exact-person-roles needs --person-role.
-    form.elements["exact-person-roles"].disabled = personRoleSelect.selectedOptions.length === 0;
+    // --organisasjonsnummer fetches one of each, and --count cannot be used
+    // with it.
+    document.getElementById("organizations-count").disabled = by === "organisasjonsnummer";
+    listRoles(by);
+    // --exact-roles needs --role.
+    form.elements["exact-roles"].disabled = roleSelect.selectedOptions.length === 0;
     // --verge cannot be used with --kql.
     form.elements.kql.disabled = vergeSelect.selectedOptions.length > 0;
 
@@ -227,35 +229,35 @@ function update() {
 }
 
 /**
- * Lists only the person roles that organizations of the chosen unit types,
- * or the holders of the chosen organization role, have, so the form does not
- * offer a role that will never be found. With no unit type chosen, a person
- * role searches every unit type that has it, so the roles of all unit types
- * are listed. With organization numbers the organizations are not known, so
- * all roles are listed. A chosen role that is no longer listed is dropped,
- * since it would still be sent.
+ * Lists only the roles persons have in organizations of the chosen unit
+ * types, or in the organizations that hold the chosen rolleinnehaver role, so
+ * the form does not offer a role that will never be found. With no unit type
+ * chosen, a role searches every unit type that has it, so the roles of all
+ * unit types are listed. With organization numbers the organizations are not
+ * known, so all roles are listed. A chosen role that is no longer listed is
+ * dropped, since it would still be sent.
  *
- * @param {string} by How organizations are found: unit-type, orgno or organization-role.
+ * @param {string} by How organizations are found: unit-type, organisasjonsnummer or rolleinnehaver.
  */
-function listPersonRoles(by) {
-    let roles = personRoles;
+function listRoles(by) {
+    let listable = roles;
     if (by === "unit-type") {
         const chosen = [...unitTypeSelect.selectedOptions].map((option) => option.value);
-        const unitTypes = chosen.length > 0 ? chosen : Object.keys(personRolesByUnitType);
-        const found = new Set(unitTypes.flatMap((unitType) => personRolesByUnitType[unitType] ?? personRoles));
-        roles = personRoles.filter((role) => found.has(role));
-    } else if (by === "organization-role") {
-        const found = new Set(personRolesByOrganizationRole[organizationRoleSelect.value] ?? personRoles);
-        roles = personRoles.filter((role) => found.has(role));
+        const unitTypes = chosen.length > 0 ? chosen : Object.keys(roleByUnitType);
+        const found = new Set(unitTypes.flatMap((unitType) => roleByUnitType[unitType] ?? roles));
+        listable = roles.filter((role) => found.has(role));
+    } else if (by === "rolleinnehaver") {
+        const found = new Set(roleByRolleinnehaver[rolleinnehaverSelect.value] ?? roles);
+        listable = roles.filter((role) => found.has(role));
     }
 
-    const listed = [...personRoleSelect.options].map((option) => option.value);
-    if (listed.join() === roles.join()) {
+    const listed = [...roleSelect.options].map((option) => option.value);
+    if (listed.join() === listable.join()) {
         return;
     }
-    const selected = [...personRoleSelect.selectedOptions].map((option) => option.value);
-    personRoleSelect.replaceChildren();
-    fillSelect("person-role", roles, selected);
+    const selected = [...roleSelect.selectedOptions].map((option) => option.value);
+    roleSelect.replaceChildren();
+    fillSelect("role", listable, selected);
 }
 
 /**

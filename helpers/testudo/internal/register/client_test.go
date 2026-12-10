@@ -48,16 +48,19 @@ func TestQueryPartiesDecodesAllTypes(t *testing.T) {
 	if len(parties) != 3 {
 		t.Fatalf("parties = %d", len(parties))
 	}
-	p := parties[0]
+	p, ok := parties[0].(*register.Person)
+	if !ok {
+		t.Fatalf("parties[0] is %T", parties[0])
+	}
 	if p.PartyID != 501 || p.PartyType != register.PartyTypePerson || p.User == nil || p.User.UserID != 20001 ||
 		len(p.User.UserIDs) != 2 || p.Address == nil || p.Address.City != "OSLO" || p.MailingAddress.Address != "Gata 1" ||
 		p.DeletedAt != "" || p.VersionID != 7 {
 		t.Errorf("person = %+v", p)
 	}
-	if o := parties[1]; o.OrganizationIdentifier != "123456789" || o.UnitType != "AS" || o.BusinessAddress.City != "BERGEN" {
+	if o, ok := parties[1].(*register.Organization); !ok || o.OrganizationIdentifier != "123456789" || o.UnitType != "AS" || o.BusinessAddress.City != "BERGEN" {
 		t.Errorf("org = %+v", o)
 	}
-	if s := parties[2]; s.SystemUserType != "client-party-system-user" || s.Owner == nil || s.Owner.PartyUUID != "p-2" {
+	if s, ok := parties[2].(*register.SystemUser); !ok || s.SystemUserType != "client-party-system-user" || s.Owner == nil || s.Owner.PartyUUID != "p-2" {
 		t.Errorf("system user = %+v", s)
 	}
 }
@@ -112,18 +115,18 @@ func TestLookupIdentifiers(t *testing.T) {
 			t.Errorf("duplicates were not removed: %v", urns)
 		}
 		w.Write([]byte(`{"data":[
-			{"partyUuid":"a","partyId":1,"personIdentifier":"01010112345"},
-			{"partyUuid":"b","partyId":2,"organizationIdentifier":"123456789"}]}`))
+			{"partyUuid":"a","partyId":1,"partyType":"person","personIdentifier":"01010112345"},
+			{"partyUuid":"b","partyId":2,"partyType":"organization","organizationIdentifier":"123456789"}]}`))
 	})
 	m, err := c.LookupIdentifiers(context.Background(),
 		[]string{"01010112345", "123456789", "01010112345", "99999999999"}, register.FieldParty)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m) != 2 || m["01010112345"].PartyID != 1 || m["123456789"].PartyUUID != "b" {
+	if len(m.Persons) != 1 || len(m.Organizations) != 1 || m.Persons["01010112345"].PartyID != 1 || m.Organizations["123456789"].PartyUUID != "b" {
 		t.Errorf("m = %+v", m)
 	}
-	if _, ok := m["99999999999"]; ok {
+	if _, ok := m.Persons["99999999999"]; ok {
 		t.Error("unknown identifier should not be included")
 	}
 
@@ -134,7 +137,12 @@ func TestLookupIdentifiers(t *testing.T) {
 
 func TestLookupIdentifiersUnknownParty(t *testing.T) {
 	c := registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"data":[{"partyUuid":"x","personIdentifier":"22222222222"}]}`))
+		// partyType tells persons from organizations, and is in the party field
+		// group, so it is asked for also when the caller does not.
+		if r.URL.Query().Get("fields") != "party" {
+			t.Errorf("fields = %q", r.URL.Query().Get("fields"))
+		}
+		w.Write([]byte(`{"data":[{"partyUuid":"x","partyType":"person","personIdentifier":"22222222222"}]}`))
 	})
 	if _, err := c.LookupIdentifiers(context.Background(), []string{"11111111111"}); !errors.Is(err, errs.InvalidResponse) {
 		t.Errorf("err = %v", err)
@@ -147,14 +155,25 @@ func TestGetParty(t *testing.T) {
 			r.URL.Query().Get("fields") != "person.name" {
 			t.Errorf("%s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
 		}
-		w.Write([]byte(`{"partyUuid":"p-1","firstName":"KARI"}`))
+		w.Write([]byte(`{"partyUuid":"p-1","partyType":"person","firstName":"KARI"}`))
 	})
 	p, err := c.GetParty(context.Background(), "p-1", register.FieldPersonName)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.FirstName != "KARI" {
+	if person, ok := p.(*register.Person); !ok || person.FirstName != "KARI" {
 		t.Errorf("p = %+v", p)
+	}
+}
+
+// A lookup of persons and organizations gives an error, not a wrong party,
+// when Register answers with another kind of party.
+func TestLookupIdentifiersOtherPartyType(t *testing.T) {
+	c := registertest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"data":[{"partyUuid":"x","partyType":"system-user"}]}`))
+	})
+	if _, err := c.LookupIdentifiers(context.Background(), []string{"11111111111"}); !errors.Is(err, errs.InvalidResponse) {
+		t.Errorf("err = %v", err)
 	}
 }
 

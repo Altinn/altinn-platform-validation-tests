@@ -10,13 +10,13 @@ package parties
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/brreg"
 )
 
 // OrganizationRole is a role an organization can hold in another enhet in
@@ -96,13 +96,11 @@ const organizationsPerSearch = 50
 // roleHolderIn reads the organization number of the rolleinnehaver with
 // the role code from an enhet's rollegrupper, or an empty string.
 func roleHolderIn(md tenor.Metadata, code string) string {
-	var kildedata struct {
-		Rollegrupper []rollegruppe `json:"rollegrupper"`
-	}
-	if json.Unmarshal([]byte(md.Kildedata), &kildedata) != nil {
+	doc := decodeKildedata[brreg.Enhet](md.Kildedata)
+	if doc == nil {
 		return ""
 	}
-	for _, g := range kildedata.Rollegrupper {
+	for _, g := range doc.Rollegrupper {
 		for _, r := range g.Roller {
 			// The role has the code, or has none and its group has.
 			if r.Type.Kode != code && (r.Type.Kode != "" || g.Type.Kode != code) {
@@ -171,7 +169,8 @@ func fetchOrganizationRoleHolders(ctx context.Context, c *tenor.Client, role Org
 		}
 		k.organizationRole = role.Name
 		roleIn := roleInOf[organizationNumber]
-		k.roleIn, k.roleInPerson, k.roleInPersonRole = roleIn.organizationIdentifier, roleIn.person, roleIn.personRole
+		k.roleIn, k.roleInDoc = roleIn.organizationIdentifier, roleIn.doc
+		k.roleInPerson, k.roleInPersonRole = roleIn.person, roleIn.personRole
 		holders = append(holders, k)
 	}
 	// A holder that is an underenhet, e.g. the office a revisoradressat

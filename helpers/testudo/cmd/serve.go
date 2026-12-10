@@ -67,8 +67,8 @@ with --cors-origin, so the browser lets it read the responses.`,
   testudo serve --addr :8080
   testudo serve --cors-origin http://localhost:8081
   curl "localhost:8080/find/persons?env=at23&count=3"
-  curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organizationIdentifier,ssn"
-  curl "localhost:8080/find/roles?env=tt02&orgno=310343013"`,
+  curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organisasjonsnummer,externalRoles.to.party.personIdentifier"
+  curl "localhost:8080/find/roles?env=tt02&organisasjonsnummer=310343013"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			for _, origin := range corsOrigins {
 				if err := validateOrigin(origin); err != nil {
@@ -172,28 +172,32 @@ type commandOptions struct {
 	DefaultColumns []string `json:"defaultColumns"`
 }
 
-// personOptions are the choices for testudo find persons.
+// personOptions are the choices for testudo find persons, under the flags'
+// names.
 type personOptions struct {
 	commandOptions
-	VergeRoles []string `json:"vergeRoles"`
+	Personstatus []string `json:"personstatus"`
+	Verge        []string `json:"verge"`
 }
 
-// organizationOptions are the choices for testudo find organizations.
+// organizationOptions are the choices for testudo find organizations, under
+// the flags' names.
 type organizationOptions struct {
 	commandOptions
 	UnitTypes     []string          `json:"unitTypes"`
 	UnitTypeNames map[string]string `json:"unitTypeNames"`
-	// DefaultUnitType is searched when no unit type is chosen, and no person
-	// role either.
+	// DefaultUnitType is searched when no unit type is chosen, and no role
+	// either.
 	DefaultUnitType string   `json:"defaultUnitType"`
-	PersonRoles     []string `json:"personRoles"`
-	// PersonRolesByUnitType are the person roles organizations of each unit
-	// type have in Tenor, so the page only offers those.
-	PersonRolesByUnitType map[string][]string `json:"personRolesByUnitType"`
-	OrganizationRoles     []string            `json:"organizationRoles"`
-	// PersonRolesByOrganizationRole are the person roles the holders of each
-	// organization role have in Tenor, so the page only offers those.
-	PersonRolesByOrganizationRole map[string][]string `json:"personRolesByOrganizationRole"`
+	Role            []string `json:"role"`
+	// RoleByUnitType are the roles persons have in organizations of each unit
+	// type in Tenor, so the page only offers those.
+	RoleByUnitType map[string][]string `json:"roleByUnitType"`
+	Rolleinnehaver []string            `json:"rolleinnehaver"`
+	// RoleByRolleinnehaver are the roles persons have in the organizations
+	// that hold each role in --rolleinnehaver in Tenor, so the page only
+	// offers those.
+	RoleByRolleinnehaver map[string][]string `json:"roleByRolleinnehaver"`
 }
 
 // options is GET /options: the environments, columns and lists the web page
@@ -218,38 +222,30 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 		DefaultEnv:   defaultEnv,
 		Persons: personOptions{
 			commandOptions: commandOptions{
-				Columns:        columnNames(personColumns),
+				Columns:        personColumns,
 				DefaultColumns: defaultPersonColumns,
 			},
-			VergeRoles: vergeRoles,
+			Personstatus: []string{tenor.PersonstatusBosatt, tenor.PersonstatusDoed},
+			Verge:        vergeRoles,
 		},
 		Organizations: organizationOptions{
 			commandOptions: commandOptions{
-				Columns:        columnNames(organizationColumns),
+				Columns:        organizationColumns,
 				DefaultColumns: defaultOrganizationColumns,
 			},
-			UnitTypes:                     parties.UnitTypes,
-			UnitTypeNames:                 parties.UnitTypeNames,
-			DefaultUnitType:               parties.DefaultUnitType,
-			PersonRoles:                   personRoles,
-			PersonRolesByUnitType:         parties.PersonRolesByUnitType,
-			OrganizationRoles:             organizationRoles,
-			PersonRolesByOrganizationRole: parties.PersonRolesByOrganizationRole,
+			UnitTypes:            parties.UnitTypes,
+			UnitTypeNames:        parties.UnitTypeNames,
+			DefaultUnitType:      parties.DefaultUnitType,
+			Role:                 personRoles,
+			RoleByUnitType:       parties.PersonRolesByUnitType,
+			Rolleinnehaver:       organizationRoles,
+			RoleByRolleinnehaver: parties.PersonRolesByOrganizationRole,
 		},
 		Roles: commandOptions{
-			Columns:        columnNames(roleColumns),
+			Columns:        roleColumns,
 			DefaultColumns: defaultRoleColumns,
 		},
 	})
-}
-
-// columnNames are the names of columns, in order.
-func columnNames[T any](columns []column[T]) []string {
-	names := make([]string, len(columns))
-	for i, c := range columns {
-		names[i] = c.name
-	}
-	return names
 }
 
 // listen serves on addr until ctx is done or the process gets Ctrl+C or
@@ -304,23 +300,18 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 }
 
 // findPersons is GET /find/persons. The query parameters are the flags of
-// testudo find persons: count, kql, dead, verge, name, json, env, format and
-// columns.
+// testudo find persons: count, kql, personstatus, verge, name, json, env,
+// format and columns.
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "dead", "verge", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "kql", "personstatus", "verge", "name", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
 
 	count, err := intParameter(query, "count", 1)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	dead, err := boolParameter(query, "dead")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -344,13 +335,13 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	}
 
 	opts := &personsOptions{
-		count:      count,
-		kql:        query.Get("kql"),
-		dead:       dead,
-		verge:      listParameter(query, "verge"),
-		name:       name,
-		jsonOutput: jsonOutput,
-		env:        cmp.Or(query.Get("env"), defaultEnv),
+		count:        count,
+		kql:          query.Get("kql"),
+		personstatus: query.Get("personstatus"),
+		verge:        listParameter(query, "verge"),
+		name:         name,
+		jsonOutput:   jsonOutput,
+		env:          cmp.Or(query.Get("env"), defaultEnv),
 		output: outputOptions{
 			format:  format,
 			columns: query.Get("columns"),
@@ -383,13 +374,13 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 
 // findOrganizations is GET /find/organizations. The query parameters are the
 // flags of testudo find organizations: count, unit-type, min-subunits,
-// subunits, orgno, organization-role, person-role, exact-person-roles, json,
+// subunits, organisasjonsnummer, rolleinnehaver, role, exact-roles, json,
 // env, format and columns.
 func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "orgno", "organization-role", "person-role", "exact-person-roles", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "organisasjonsnummer", "rolleinnehaver", "role", "exact-roles", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -409,7 +400,7 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	exactPersonRoles, err := boolParameter(query, "exact-person-roles")
+	exactPersonRoles, err := boolParameter(query, "exact-roles")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -432,9 +423,9 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 		unitTypes:           listParameter(query, "unit-type"),
 		subunits:            subunits,
 		minSubunits:         minSubunits,
-		organizationNumbers: listParameter(query, "orgno"),
-		organizationRole:    query.Get("organization-role"),
-		personRoles:         listParameter(query, "person-role"),
+		organizationNumbers: listParameter(query, "organisasjonsnummer"),
+		organizationRole:    query.Get("rolleinnehaver"),
+		personRoles:         listParameter(query, "role"),
 		exactPersonRoles:    exactPersonRoles,
 		jsonOutput:          jsonOutput,
 		env:                 cmp.Or(query.Get("env"), defaultEnv),
@@ -469,12 +460,12 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 }
 
 // findRoles is GET /find/roles. The query parameters are the flags of testudo
-// find roles: orgno, json, env, format and columns.
+// find roles: organisasjonsnummer, json, env, format and columns.
 func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "orgno", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "organisasjonsnummer", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -493,7 +484,7 @@ func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	opts := &rolesOptions{
-		organizationNumbers: listParameter(query, "orgno"),
+		organizationNumbers: listParameter(query, "organisasjonsnummer"),
 		jsonOutput:          jsonOutput,
 		env:                 cmp.Or(query.Get("env"), defaultEnv),
 		output: outputOptions{

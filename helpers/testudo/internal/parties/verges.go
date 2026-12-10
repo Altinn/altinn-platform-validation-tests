@@ -7,11 +7,10 @@ package parties
 // ward, from Sivilrettsforvaltningen (provider cra), e.g.
 // urn:altinn:external-role:cra:nav-pensjon. Tenor can search for the wards by
 // the pairs, but has no field for the verge, so the verges are read from the
-// wards' kildedata.
+// wards' freg documents.
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
@@ -20,6 +19,7 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/freg"
 )
 
 // VergeRole is a role a verge has for the ward.
@@ -114,46 +114,16 @@ func VergeKQL(roles []VergeRole) string {
 	return tenor.And(parts...)
 }
 
-// Ward is the person a verge has a vergemål or fremtidsfullmakt for, with the
-// ward's freg document and party from Register, as in Person.
-type Ward struct {
-	Person
-	// VergemaalType is vergemaaltype in freg, e.g. voksen, mindreaarig or
-	// stadfestetFremtidsfullmakt.
-	VergemaalType string `json:"vergemaalType,omitempty"`
-	// Roles are the names of the roles the verge was fetched with. The verge
-	// has them for the ward, and may have more; the ward's kildedata has them
-	// all.
-	Roles []string `json:"roles"`
-}
-
 // vergemaal is a verge in a ward's freg document.
 type vergemaal struct {
-	verge         string
-	vergemaalType string
+	verge string
 }
 
-// tjenesteomraade is a pair in a verge's tjenesteomraade in freg.
-type tjenesteomraade struct {
-	Virksomhet string `json:"vergeTjenestevirksomhet"`
-	Oppgave    string `json:"vergeTjenesteoppgave"`
-}
-
-// vergemaalOf gives the verges in a ward's freg document with a current
-// vergemål or fremtidsfullmakt, a fødselsnummer or D-nummer, and all the
-// roles. Some verges have only a name and date of birth.
-func vergemaalOf(kildedata string, roles []VergeRole) []vergemaal {
-	var doc struct {
-		VergemaalEllerFremtidsfullmakt []struct {
-			ErGjeldende   bool   `json:"erGjeldende"`
-			Vergemaaltype string `json:"vergemaaltype"`
-			Verge         struct {
-				FoedselsEllerDNummer string            `json:"foedselsEllerDNummer"`
-				Tjenesteomraade      []tjenesteomraade `json:"tjenesteomraade"`
-			} `json:"verge"`
-		} `json:"vergemaalEllerFremtidsfullmakt"`
-	}
-	if json.Unmarshal([]byte(kildedata), &doc) != nil {
+// vergemaalOf gives the verges in a ward's freg document, which may be nil,
+// with a current vergemål or fremtidsfullmakt, a fødselsnummer or D-nummer,
+// and all the roles. Some verges have only a name and date of birth.
+func vergemaalOf(doc *freg.Folkeregisterperson, roles []VergeRole) []vergemaal {
+	if doc == nil {
 		return nil
 	}
 	var verges []vergemaal
@@ -163,10 +133,10 @@ func vergemaalOf(kildedata string, roles []VergeRole) []vergemaal {
 		}
 		hasAll := true
 		for _, r := range roles {
-			hasAll = hasAll && slices.Contains(v.Verge.Tjenesteomraade, tjenesteomraade{Virksomhet: r.Virksomhet, Oppgave: r.Oppgave})
+			hasAll = hasAll && slices.Contains(v.Verge.Tjenesteomraade, freg.VergeTjenesteomraade{VergeTjenestevirksomhet: r.Virksomhet, VergeTjenesteoppgave: r.Oppgave})
 		}
 		if hasAll {
-			verges = append(verges, vergemaal{verge: v.Verge.FoedselsEllerDNummer, vergemaalType: v.Vergemaaltype})
+			verges = append(verges, vergemaal{verge: v.Verge.FoedselsEllerDNummer})
 		}
 	}
 	return verges
@@ -181,10 +151,10 @@ type vergeCandidate struct {
 
 // FindVerges fetches count verges who have all the roles for a ward, and who
 // exist both in Tenor and in Register for env, as do their wards. Each verge
-// comes once, with one ward in Ward. Verges or wards who do not exist in
+// comes once, with one ward, which each of its roles is from. Verges or wards who do not exist in
 // Register are replaced with new ones from Tenor, in up to maxRegisterRounds
-// rounds, and how many were replaced is written to log. The verge's kildedata
-// is empty when the verge is not in freg in Tenor.
+// rounds, and how many were replaced is written to log. The verge's freg
+// document is nil when the verge is not in freg in Tenor.
 func FindVerges(ctx context.Context, c *tenor.Client, reg *register.Client, roles []VergeRole, count int, env string, log io.Writer) ([]Person, error) {
 	if count < 1 || count > MaxCount {
 		return nil, fmt.Errorf("%w: count must be between 1 and %d, got %d", errs.Invalid, MaxCount, count)
@@ -214,14 +184,14 @@ func FindVerges(ctx context.Context, c *tenor.Client, reg *register.Client, role
 		for _, k := range candidates {
 			ids = append(ids, k.verge, k.ward.personIdentifier)
 		}
-		partyByID, err := reg.LookupIdentifiers(ctx, ids, registerFields...)
+		inRegister, err := reg.LookupIdentifiers(ctx, ids, registerFields...)
 		if err != nil {
 			return nil, err
 		}
 		var found []vergeCandidate
 		for _, k := range candidates {
-			_, vergeOK := partyByID[k.verge]
-			_, wardOK := partyByID[k.ward.personIdentifier]
+			_, vergeOK := inRegister.Persons[k.verge]
+			_, wardOK := inRegister.Persons[k.ward.personIdentifier]
 			if !vergeOK || !wardOK {
 				notInRegister++
 				continue
@@ -239,19 +209,22 @@ func FindVerges(ctx context.Context, c *tenor.Client, reg *register.Client, role
 			return nil, err
 		}
 		for _, k := range found {
-			p := Person{Party: partyByID[k.verge], Ward: &Ward{
-				Person:        Person{Kildedata: k.ward.kildedata, Party: partyByID[k.ward.personIdentifier]},
-				VergemaalType: k.vergemaalType,
-				Roles:         names,
-			}}
+			vergeParty, wardParty := inRegister.Persons[k.verge], inRegister.Persons[k.ward.personIdentifier]
+			// The verge has each role from the ward, in Register's terms. The
+			// kind of vergemål is in the ward's document.
+			ward := &Person{Folkeregisterperson: k.ward.doc, Party: &wardParty}
+			p := Person{Party: &vergeParty, ExternalRoles: make([]ExternalRoleAssignment, len(names))}
+			for i, name := range names {
+				p.ExternalRoles[i] = ExternalRoleAssignment{Role: register.NewExternalRoleRef(register.ExternalRoleSourceCRA, name), From: ward}
+			}
 			if verge, ok := toPersonCandidate(documents[k.verge]); ok {
-				p.Kildedata = verge.kildedata
+				p.Folkeregisterperson = verge.doc
 			}
 			verges = append(verges, p)
 		}
 	}
 	if notInRegister > 0 {
-		fmt.Fprintf(log, "Register (%s): %d verges from Tenor, or their wards, do not exist and were replaced.\n", env, notInRegister)
+		fmt.Fprintf(log, "Register (%s): %d verges from Tenor, or the persons their roles are from, do not exist and were replaced.\n", env, notInRegister)
 	}
 	return verges, nil
 }
@@ -266,7 +239,7 @@ func fetchVergeCandidates(ctx context.Context, c *tenor.Client, roles []VergeRol
 		if !ok || seen[ward.personIdentifier] {
 			return false
 		}
-		for _, v := range vergemaalOf(md.Kildedata, roles) {
+		for _, v := range vergemaalOf(ward.doc, roles) {
 			if seen[v.verge] || v.verge == ward.personIdentifier {
 				continue
 			}
