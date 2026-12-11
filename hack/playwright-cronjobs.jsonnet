@@ -2,16 +2,6 @@
 local image = std.extVar('image');
 
 local jobs = [
-  /*
-  {
-    name: 'playwright-at22',
-    schedule: '0 * * * *',
-    environment: 'at22',
-    reportUrl:
-      'https://jolly-plant-033965703-at22.westeurope.7.azurestaticapps.net',
-    slackAlertsDefault: 'none',
-  },
-  */
   {
     name: 'playwright-at23',
     schedule: '*/15 * * * *',
