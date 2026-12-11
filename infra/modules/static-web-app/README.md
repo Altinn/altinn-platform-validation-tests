@@ -1,0 +1,144 @@
+# Static Web App module
+
+A Static Web App with Entra sign-in, and an app in a container behind its
+`/api`, in production and in each preview environment. The container apps run
+in the Container Apps environment the apps of this repository share,
+[infra/container-apps](../../container-apps/README.md). The page of testudo,
+`infra/testudo-web`, and the Playwright reports, `infra/playwright`, are made
+with it.
+
+```text
+browser ──► Static Web App ──── /api/* ────► container app <api_name>
+            the page, Entra sign-in          in production
+            preview environment <env> ─────► container app <api_name>-<env>
+```
+
+It makes:
+
+- the Static Web App, on the Standard plan, with preview environments turned
+  on when there are any
+- the app registration people sign in with, its redirect URIs for every
+  environment, its password, renewed by an apply a year or more after the last
+  one, and the app settings `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` with
+  them
+- a container app for production and one for each preview environment, with
+  external ingress and scaling to zero, each linked to its environment, which
+  passes `/api/*` on to it with `/api` still on the path
+- one user-assigned identity for the container apps, named like the one in
+  production, that pulls the image from the registry (AcrPull) and reads their
+  Key Vault secrets (an access policy with Get)
+- the secrets of the container apps, as values or as Key Vault references,
+  given to the container as environment variables, as files, or both
+
+```hcl
+module "web" {
+  source = "../modules/static-web-app"
+
+  name                 = "my-app"
+  resource_group_name  = azurerm_resource_group.my_app.name
+  location             = azurerm_resource_group.my_app.location
+  preview_environments = ["at23"]
+
+  api_name                               = "my-app-api"
+  container_registry_resource_group_name = var.container_registry_resource_group_name
+  container_registry_subscription_id     = var.container_registry_subscription_id
+  api_image                              = "my-app-api"
+  api_args                               = ["serve", "--addr", ":8080"]
+
+  api_env        = { LOG_LEVEL = "info" }
+  api_secrets    = { "api-key" = random_password.api_key.result }
+  api_secret_env = { API_KEY = "api-key" }
+}
+```
+
+The root module must configure the `azurerm`, `azuread`, `azapi` and `time`
+providers. Outputs:
+
+| Output | What it is |
+| --- | --- |
+| `id`, `name` | The Static Web App. |
+| `url`, `default_host_name` | The address of production. |
+| `host_names` | The host name of each environment, `production` and the preview environments. |
+| `api` | For each environment, the name of its container app and the container app's own address, `fqdn`, which answers 401. |
+| `api_identity_principal_id` | The identity of the container apps, for giving them access to more. |
+| `client_id` | The app registration people sign in with. |
+
+## The page
+
+The module makes the Static Web App, not what is in it: the page is deployed
+with `swa deploy`, from a workflow or a job, with the deployment token of the
+Static Web App. Its `staticwebapp.config.json` turns on sign-in with Entra and
+names the app settings, as testudo web's,
+`infra/testudo-web/staticwebapp.config.json`, does:
+
+```json
+"auth": {
+  "identityProviders": {
+    "azureActiveDirectory": {
+      "registration": {
+        "openIdIssuer": "https://login.microsoftonline.com/<tenant>/v2.0",
+        "clientIdSettingName": "AZURE_CLIENT_ID",
+        "clientSecretSettingName": "AZURE_CLIENT_SECRET"
+      }
+    }
+  }
+}
+```
+
+A route that requires the role `authenticated` for `/*` keeps out everyone
+who has not signed in, `/api` included.
+
+## Things to know
+
+- **Preview environments.** A named preview environment is made by the first
+  `swa deploy --env <env>`, and must exist before it is added to
+  `preview_environments`, or linking its container app fails. Its address is
+  `<name>-<env>.<region>.<rest of the production host name>`, which the module
+  works out for the redirect URIs and `host_names`.
+- **The image.** Terraform starts the container apps on `<api_image>:latest`,
+  which must be in the registry before the first apply. After that, Terraform
+  leaves the image alone, and the app's deploy workflow moves every container
+  app to the image it built, pinned by digest, with
+  `az containerapp update --image`. The workflow Deploy the Playwright report
+  server, `.github/workflows/deploy-playwright-report-server.yml`, is one to
+  start from.
+- **The registry.** The registry `altinnplatformvalidationtests` is in another
+  subscription than the resources, which the `azurerm` provider can't read
+  from. So the module doesn't look it up: it builds the registry's ID from
+  `container_registry_subscription_id`,
+  `container_registry_resource_group_name` and `container_registry_name`, and
+  its address from the name, `<name>.azurecr.io`.
+- **Secrets.** A value in `api_secrets` is stored in the Terraform state, as
+  the app registration's password is. A secret that must stay out of it goes
+  in Key Vault, with `api_key_vault_id` and `api_key_vault_secrets`, as
+  testudo's configuration does. The app fetches a new version within 30
+  minutes. The module gives the identity an access policy on the vault, so the
+  vault must have no `access_policy` blocks of its own: give other access
+  policies as `azurerm_key_vault_access_policy` resources too. With
+  `api_secret_volume_path`, every secret is a file named after the secret. A
+  secret name can't have a dot, so the file has no extension.
+- **The link.** An environment links one container app, and a container app
+  can be linked to only one environment, so each environment has its own.
+  Linking also turns on sign-in for the container app, outside Terraform, so
+  it answers 401 at its own address and only takes requests that come through
+  the Static Web App. A request through the Static Web App times out after 45
+  seconds.
+- **Scale to zero.** With `api_min_replicas` 0, nothing runs or is paid while
+  nobody uses the app. The first request after that waits a few seconds for a
+  replica to start.
+- **The deployer.** The deploy workflows sign in as the service principal of
+  the GitHub environment `test`, which has Contributor on the subscription.
+  That lets it update the container apps, read the deployment token and join
+  the Container Apps environment, so the module gives it no role.
+- **Applying.** Applying needs Contributor on the subscription, Owner or User
+  Access Administrator on the registry for AcrPull, and the right to make app
+  registrations in Entra.
+
+## Add an app
+
+1. Add a Dockerfile in `infra/images/<app>` for the app behind `/api`, and a
+   workflow that builds it, deploys it to its container apps, and deploys the
+   page with `swa deploy`.
+2. Call the module in the app's own root, and apply it once the image has been
+   pushed as `latest`.
+3. Add the app to the table in [infra/container-apps](../../container-apps/README.md).

@@ -5,9 +5,9 @@ of this repository share, and the Log Analytics workspace
 `validation-tests-apps-logs` their logs go to, in the resource group
 `validation-tests-container-apps-rg`.
 
-Each app is behind a Static Web App, and made in its own root with the Static
-Web App module, `infra/modules/static-web-app`, which looks the environment up
-by name and says how to add an app:
+Each app is behind a Static Web App, and made in its own root with the
+[Static Web App module](../modules/static-web-app/README.md), which looks the
+environment up by name and says how to add an app:
 
 | App | Root |
 | --- | --- |

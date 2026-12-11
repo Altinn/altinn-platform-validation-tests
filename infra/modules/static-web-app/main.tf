@@ -1,0 +1,68 @@
+# A Static Web App with Entra sign-in, and a container app behind /api in
+# production and in each of its preview environments (api.tf). See README.md.
+
+locals {
+  # A preview environment is served at <subdomain>-<environment>.<region>.<rest
+  # of the default host name>, for example
+  # jolly-plant-033965703-at23.westeurope.7.azurestaticapps.net.
+  host_name_parts = split(".", azurerm_static_web_app.this.default_host_name)
+  host_names = merge(
+    { production = azurerm_static_web_app.this.default_host_name },
+    {
+      for env in var.preview_environments :
+      env => "${local.host_name_parts[0]}-${env}.${lower(replace(var.static_web_app_location, " ", ""))}.${join(".", slice(local.host_name_parts, 1, length(local.host_name_parts)))}"
+    },
+  )
+}
+
+# The Standard plan is needed both to link the container apps and to sign in
+# with an app registration of our own.
+resource "azurerm_static_web_app" "this" {
+  name                = var.name
+  resource_group_name = var.resource_group_name
+  location            = var.static_web_app_location
+  sku_tier            = "Standard"
+  sku_size            = "Standard"
+
+  preview_environments_enabled = length(var.preview_environments) > 0
+
+  # The names the app's staticwebapp.config.json gives as clientIdSettingName
+  # and clientSecretSettingName.
+  app_settings = {
+    AZURE_CLIENT_ID     = azuread_application_registration.this.client_id
+    AZURE_CLIENT_SECRET = azuread_application_password.this.value
+  }
+}
+
+# The app registration people sign in with. Anyone in the tenant may sign in,
+# and nobody outside it.
+resource "azuread_application_registration" "this" {
+  display_name                       = coalesce(var.app_registration_name, var.name)
+  sign_in_audience                   = "AzureADMyOrg"
+  implicit_id_token_issuance_enabled = true
+}
+
+# A resource of its own, so the addresses of the Static Web App can be used
+# without a cycle through its app settings.
+resource "azuread_application_redirect_uris" "this" {
+  application_id = azuread_application_registration.this.id
+  type           = "Web"
+  redirect_uris  = [for env in sort(keys(local.host_names)) : "https://${local.host_names[env]}/.auth/login/aad/callback"]
+}
+
+resource "azuread_service_principal" "this" {
+  client_id = azuread_application_registration.this.client_id
+}
+
+# A new password, and new app settings, when this is applied a year or more
+# after the last one.
+resource "time_rotating" "this" {
+  rotation_days = 365
+}
+
+resource "azuread_application_password" "this" {
+  application_id = azuread_application_registration.this.id
+  rotate_when_changed = {
+    rotation = time_rotating.this.id
+  }
+}
