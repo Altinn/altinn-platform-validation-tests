@@ -41,6 +41,7 @@ module "web" {
 
   api_name                               = "my-app-api"
   container_registry_resource_group_name = var.container_registry_resource_group_name
+  container_registry_subscription_id     = var.container_registry_subscription_id
   api_image                              = "my-app-api"
   api_args                               = ["serve", "--addr", ":8080"]
 
@@ -101,6 +102,12 @@ who has not signed in, `/api` included.
   `az containerapp update --image`. The workflow Deploy the Playwright report
   server, `.github/workflows/deploy-playwright-report-server.yml`, is one to
   start from.
+- **The registry.** The registry `altinnplatformvalidationtests` is in another
+  subscription than the resources, which the `azurerm` provider can't read
+  from. So the module doesn't look it up: it builds the registry's ID from
+  `container_registry_subscription_id`,
+  `container_registry_resource_group_name` and `container_registry_name`, and
+  its address from the name, `<name>.azurecr.io`.
 - **Secrets.** A value in `api_secrets` is stored in the Terraform state, as
   the app registration's password is. A secret that must stay out of it goes
   in Key Vault, with `api_key_vault_id` and `api_key_vault_secrets`, as

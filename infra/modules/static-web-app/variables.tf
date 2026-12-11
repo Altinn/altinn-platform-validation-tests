@@ -146,3 +146,13 @@ variable "container_registry_resource_group_name" {
   description = "Resource group of the registry"
   type        = string
 }
+
+variable "container_registry_subscription_id" {
+  description = "Subscription of the registry, which may be another than the one of the resources"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.container_registry_subscription_id))
+    error_message = "container_registry_subscription_id must be a subscription ID, a GUID."
+  }
+}

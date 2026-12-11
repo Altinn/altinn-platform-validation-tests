@@ -8,16 +8,16 @@ locals {
     { production = var.api_name },
     { for env in var.preview_environments : env => "${var.api_name}-${env}" },
   )
+
+  # The registry is in another subscription than the resources, which the
+  # azurerm provider can't read from, so it isn't looked up.
+  container_registry_id           = "/subscriptions/${var.container_registry_subscription_id}/resourceGroups/${var.container_registry_resource_group_name}/providers/Microsoft.ContainerRegistry/registries/${var.container_registry_name}"
+  container_registry_login_server = "${var.container_registry_name}.azurecr.io"
 }
 
 data "azurerm_container_app_environment" "this" {
   name                = var.container_app_environment_name
   resource_group_name = var.container_app_environment_resource_group_name
-}
-
-data "azurerm_container_registry" "this" {
-  name                = var.container_registry_name
-  resource_group_name = var.container_registry_resource_group_name
 }
 
 # The identity the container apps pull their image and read their Key Vault
@@ -29,7 +29,7 @@ resource "azurerm_user_assigned_identity" "api" {
 }
 
 resource "azurerm_role_assignment" "acr_pull" {
-  scope                = data.azurerm_container_registry.this.id
+  scope                = local.container_registry_id
   role_definition_name = "AcrPull"
   principal_id         = azurerm_user_assigned_identity.api.principal_id
   principal_type       = "ServicePrincipal"
@@ -58,7 +58,7 @@ resource "azurerm_container_app" "api" {
   }
 
   registry {
-    server   = data.azurerm_container_registry.this.login_server
+    server   = local.container_registry_login_server
     identity = azurerm_user_assigned_identity.api.id
   }
 
@@ -102,7 +102,7 @@ resource "azurerm_container_app" "api" {
       name = var.api_name
       # The deploy workflow sets the image, pinned by digest, on every deploy,
       # so Terraform only gives the first one.
-      image  = "${data.azurerm_container_registry.this.login_server}/${var.api_image}:latest"
+      image  = "${local.container_registry_login_server}/${var.api_image}:latest"
       args   = var.api_args
       cpu    = var.api_cpu
       memory = var.api_memory
