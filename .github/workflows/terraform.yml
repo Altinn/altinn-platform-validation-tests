@@ -35,6 +35,9 @@ name: "Terraform"
 # their service principal, AZURE_SUBSCRIPTION_ID for the resources, and
 # AZURE_STATE_SUBSCRIPTION_ID for the state. The root gets the subscription and
 # tenant as the variables subscription_id and tenant_id, if it declares them.
+# Each service principal needs a federated credential for its environment, and
+# a blob data role on the state storage account, such as Storage Blob Data
+# Contributor.
 
 on:
   workflow_call:
