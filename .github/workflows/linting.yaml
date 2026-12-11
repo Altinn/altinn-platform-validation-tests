@@ -7,10 +7,7 @@ on:
       - ".github/workflows/**"
       - "K6/**"
       - "conf"
-      - "hack/find_checks_with_dynamic_names.mjs"
       - "helpers/testudo-web/**"
-      - "jsconfig.json"
-      - "package.json"
       - "**/*.jsonnet"
       - "**/*.libsonnet"
 run-name: "linting"
@@ -23,7 +20,7 @@ jobs:
       - name: "Checkout code"
         uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 
-      - name: Install jsonnet
+      - name: "Install jsonnet"
         run: |
           sudo apt-get update
           sudo apt-get install -y jsonnet
@@ -35,15 +32,19 @@ jobs:
 
       - name: "Dependencies"
         run: "npm install"
+        working-directory: "K6"
 
       - name: "Lint Code"
         run: "npm run lint"
+        working-directory: "K6"
 
       - name: "Ensure k6 check names are static"
         run: "npm run lint:k6-checks"
+        working-directory: "K6"
 
       - name: "Typecheck Code"
         run: "npm run typecheck"
+        working-directory: "K6"
 
       - name: "Make sure Jsonnet files are formatted"
         run: "./hack/format_jsonnet_files.sh --test"
@@ -56,3 +57,23 @@ jobs:
       - name: "Ensure there are no trailing white spaces"
         run: "./hack/fix_whitespaces.sh"
         shell: "bash"
+
+  testudo-web:
+    runs-on: "ubuntu-latest"
+    defaults:
+      run:
+        working-directory: "helpers/testudo-web"
+    steps:
+      - name: "Checkout code"
+        uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+
+      - name: "Use Node.js"
+        uses: "actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f"
+        with:
+          node-version: "24.x"
+
+      - name: "Dependencies"
+        run: "npm install"
+
+      - name: "Lint Code"
+        run: "npm run lint"

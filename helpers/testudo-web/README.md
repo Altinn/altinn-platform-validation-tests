@@ -65,17 +65,23 @@ Start testudo serve, from the full build, and allow the page:
 testudo serve --cors-origin http://localhost:8081
 ```
 
-Serve this folder, from the root of the repository:
+Serve this folder, from this folder:
 
 ```bash
-npm run serve:testudo-web
+npm install
+npm run serve
 ```
+
+`npm run lint` checks the JavaScript.
 
 Open <http://localhost:8081>. Changes to the files show when you reload the page.
 
 ## Deploy
 
-Deploy the folder as it is, with no build. Before you deploy:
+Deploy the page files as they are, with no build: `index.html`, `style.css`,
+`config.json` and the `.js` files. Leave out `package.json`,
+`package-lock.json`, `eslint.config.mjs` and `node_modules`, which are only
+for linting and serving the page locally. Before you deploy:
 
 1. Write the address of testudo serve into `config.json`, for example
    `{"apiUrl": "https://testudo-api.example.net"}`.

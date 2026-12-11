@@ -7,7 +7,7 @@ import unusedImports from "eslint-plugin-unused-imports";
 
 export default defineConfig([
   {
-    ignores: ["K6/example_env/**"],
+    ignores: ["example_env/**", "eslint.config.mjs"],
   },
   {
     plugins: {

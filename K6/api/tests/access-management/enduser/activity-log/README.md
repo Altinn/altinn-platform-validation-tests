@@ -107,5 +107,5 @@ k6 run --stage 10m:50 K6/api/tests/access-management/enduser/activity-log/get-re
 ```
 
 `RANDOMIZE=false` walks the users in order instead of picking them at random. Until the yt01 csv is on
-`main`, run `npm run serve` and set `USE_LOCAL_TEST_DATA=true` to read it from your checkout. `TRACE_CALL=true` adds a
+`main`, run `npm run serve` in `K6/` and set `USE_LOCAL_TEST_DATA=true` to read it from your checkout. `TRACE_CALL=true` adds a
 `traceparent` header so a slow request can be found in the service's logs.
