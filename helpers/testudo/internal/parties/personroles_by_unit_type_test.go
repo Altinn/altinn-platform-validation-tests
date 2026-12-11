@@ -16,6 +16,7 @@ import (
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/maskinporten"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/brreg"
 )
 
 var (
@@ -145,7 +146,7 @@ func TestGeneratePersonRolesByUnitType(t *testing.T) {
 // brreg document, and have not resigned from.
 func personRoleCodesIn(md tenor.Metadata) map[string]bool {
 	var kildedata struct {
-		Rollegrupper []rollegruppe `json:"rollegrupper"`
+		Rollegrupper []brreg.Rollegruppe `json:"rollegrupper"`
 	}
 	codes := map[string]bool{}
 	if json.Unmarshal([]byte(md.Kildedata), &kildedata) != nil {

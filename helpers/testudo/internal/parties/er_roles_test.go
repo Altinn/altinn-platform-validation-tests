@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/errs"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
 )
@@ -43,11 +44,10 @@ func TestFindOrganizationRoles(t *testing.T) {
 	}
 
 	o := organizations[0]
-	if o.OrganizationIdentifier != tenortest.RolesOrganization || o.Name != "FIRMA EN DA" ||
-		o.UnitType != "DA" || o.UnitTypeDescription != "Ansvarlig selskap med delt ansvar" ||
-		o.PostalArea != "VINJEØRA" || o.Municipality != "HEIM" ||
-		o.IndustryCode != "95.310" || o.IndustryDescription != "Reparasjon og vedlikehold av motorvogner" ||
-		o.FoundedDate != "2003-06-16" || !slices.Equal(o.Statuses, []string{"konkurs"}) ||
+	// The organization is its document in Enhetsregisteret as Tenor has it,
+	// line break in the name included.
+	if o.Enhet == nil || o.Organisasjonsnummer != tenortest.RolesOrganization || o.Navn != "FIRMA\nEN  DA" ||
+		o.Organisasjonsform.Kode != "DA" || o.Konkurs != "J" || o.Stiftelsesdato != "2003-06-16" ||
 		o.Party == nil || o.Party.PartyUUID != "o-1" {
 		t.Errorf("organization = %+v", o)
 	}
@@ -55,53 +55,74 @@ func TestFindOrganizationRoles(t *testing.T) {
 		t.Errorf("RoleCount = %d, want 7", ErRoleCount(organizations))
 	}
 
-	type row struct{ group, role, personRole, holderType, identifier, name string }
-	// The DAGL groups are put together, before STYR. The name is from freg,
-	// and from Register for the person freg does not have.
+	type row struct{ group, role, registerRole, holder, identifier string }
+	// The groups come as Tenor has them, the second DAGL group too. Each role
+	// has the role in Register for its code, but a rule.
 	want := []row{
-		{"DAGL", "DAGL", "daglig-leder", "person", tenortest.RolesPerson, "ANNE MARIE HANSEN"},
-		{"DAGL", "DAGL", "daglig-leder", "person", tenortest.RolesPersonNotInFreg, "PERSON TO"},
-		{"STYR", "LEDE", "styreleder", "person", tenortest.RolesPerson, "ANNE MARIE HANSEN"},
-		{"STYR", "MEDL", "styremedlem", "person", tenortest.RolesPersonNotInFreg, "PERSON TO"},
-		{"DELT", "DTPR", "deltaker-delt-ansvar", "person", tenortest.RolesPerson, "ANNE MARIE HANSEN"},
-		{"REGN", "REGN", "", "organization", tenortest.RolesAccountant, "REGNSKAP AS"},
-		{"SIGN", "SIGN", "", "", "", ""},
+		{"DAGL", "DAGL", "daglig-leder", "person", tenortest.RolesPerson},
+		{"STYR", "LEDE", "styreleder", "person", tenortest.RolesPerson},
+		{"STYR", "MEDL", "styremedlem", "person", tenortest.RolesPersonNotInFreg},
+		{"DAGL", "DAGL", "daglig-leder", "person", tenortest.RolesPersonNotInFreg},
+		{"DELT", "DTPR", "deltaker-delt-ansvar", "person", tenortest.RolesPerson},
+		{"REGN", "REGN", "regnskapsforer", "organization", tenortest.RolesAccountant},
+		{"SIGN", "", "", "", ""},
 	}
 	var got []row
-	var roles []ErRole
-	for _, g := range o.Groups {
-		for _, r := range g.Roles {
-			got = append(got, row{g.Code, r.Code, r.PersonRole, r.Holder.PartyType, r.Holder.Identifier, r.Holder.Name})
+	var roles []Rolle
+	for _, g := range o.Rollegrupper {
+		for _, r := range g.Roller {
+			holder, registerRole := "", ""
+			switch {
+			case r.Person.Person != nil:
+				holder = "person"
+			case r.Virksomhet.Organization != nil:
+				holder = "organization"
+			}
+			if r.Role != nil {
+				if r.Role.Source != register.ExternalRoleSourceCCR || r.Role.URN != "urn:altinn:external-role:ccr:"+r.Role.Identifier {
+					t.Errorf("role = %+v", r.Role)
+				}
+				registerRole = r.Role.Identifier
+			}
+			got = append(got, row{g.Type.Kode, r.Type.Kode, registerRole, holder, r.Person.Foedselsnummer + r.Virksomhet.Organisasjonsnummer})
 			roles = append(roles, r)
 		}
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("roles =\n%+v\nwant\n%+v", got, want)
 	}
-	if len(o.Groups) != 5 || o.Groups[1].Code != "STYR" || o.Groups[1].Description != "Styre" {
-		t.Errorf("groups = %+v", o.Groups)
+	if len(o.Rollegrupper) != 6 || o.Rollegrupper[1].Type.Beskrivelse != "Styre" {
+		t.Errorf("rollegrupper = %+v", o.Rollegrupper)
 	}
 	if len(roles) != len(want) {
 		t.FailNow()
 	}
 
-	first, resigned, deltaker, accountant, rule := roles[0], roles[3], roles[4], roles[5], roles[6]
-	if first.Description != "Daglig leder" || first.Resigned || first.Text != "" ||
-		first.Holder.DateOfBirth != "1928-01-13" || first.Holder.PersonStatus != "bosatt" ||
-		first.Holder.Party == nil || first.Holder.Party.User == nil || first.Holder.Party.User.UserID != 30001 {
-		t.Errorf("first = %+v, holder = %+v", first, first.Holder)
+	first, resigned, notInFreg, deltaker, accountant, rule := roles[0], roles[2], roles[3], roles[4], roles[5], roles[6]
+	// A person in freg has the document and the party.
+	if p := first.Person.Person; first.Type.Beskrivelse != "Daglig leder" || first.Fratraadt != "N" ||
+		p.Folkeregisterperson == nil || len(p.Navn) != 2 || p.Navn[1].Etternavn != "HANSEN" ||
+		p.Party == nil || p.Party.User == nil || p.Party.User.UserID != 30001 {
+		t.Errorf("first = %+v, holder = %+v", first, p)
 	}
-	if !resigned.Resigned || resigned.Description != "Styremedlem" {
+	if resigned.Fratraadt != "J" || resigned.Type.Beskrivelse != "Styremedlem" {
 		t.Errorf("resigned = %+v", resigned)
 	}
-	if deltaker.LiabilityShare != "50 %" {
+	// A person freg does not have has only the party.
+	if p := notInFreg.Person.Person; p.Folkeregisterperson != nil || p.Party == nil || p.Party.DisplayName != "PERSON TO" {
+		t.Errorf("holder not in freg = %+v", p)
+	}
+	if deltaker.Ansvarsandel != "50 %" {
 		t.Errorf("deltaker = %+v", deltaker)
 	}
-	if accountant.Holder.UnitType != "AS" || !accountant.Holder.Deleted || accountant.Holder.Party != nil {
-		t.Errorf("accountant holder = %+v", accountant.Holder)
+	// An organization that is not in Register has only the document.
+	if h := accountant.Virksomhet.Organization; h.Enhet == nil || h.Organisasjonsform.Kode != "AS" ||
+		h.SlettetIEnhetsregisteret != "J" || h.Party != nil {
+		t.Errorf("accountant holder = %+v", h)
 	}
-	if rule.Description != "Signatur" || rule.Text != "Styret i fellesskap" || rule.Holder.Party != nil {
-		t.Errorf("rule = %+v", rule)
+	// A rule has no holder; its text is in the group.
+	if fritekst := o.Rollegrupper[5].Fritekst; rule.Person.Person != nil || rule.Virksomhet.Organization != nil || rule.Role != nil || len(fritekst) != 1 || fritekst[0].Plassering != "Styret i\nfellesskap" {
+		t.Errorf("rule = %+v, fritekst = %+v", rule, fritekst)
 	}
 	for _, want := range []string{"Not in Tenor: " + tenortest.RolesMissing, "Register (at23): 1 of the role holders do not exist"} {
 		if !strings.Contains(log.String(), want) {

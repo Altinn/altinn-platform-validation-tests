@@ -3,9 +3,15 @@
 testudo finds test persons and organizations for K6 tests. It searches
 [Tenor](https://testdata.skatteetaten.no) (Skatteetaten's synthetic test data),
 looks every hit up in Altinn Register for the environment you ask for, and
-prints the ones that exist there as text, JSON or CSV. All identifiers in the
-output (`partyUuid`, `partyId`, `userId` and so on) come from Register, so a row
-works in that environment as it is.
+prints the ones that exist there as text, JSON or CSV. A person is its
+document in Folkeregisteret and an organization its document in
+Enhetsregisteret, as Tenor has them, with Tenor's names, and the party in
+Register under `party`, with Register's names. How parties are related, such
+as the daglig leder of an organization or a verge, is a role assigned from one
+party to another, as Register has it, under `externalRoles`, see
+[Roles between parties](#roles-between-parties). testudo adds no names of its
+own. All identifiers under `party` (`partyUuid`, `partyId`, `user.userId`
+and so on) come from Register, so a row works in that environment as it is.
 
 Use it to make the CSV files that K6 tests read in `setup()` with
 `fetchTestData()`. [K6/testdata/README.md](../../K6/testdata/README.md) has the
@@ -190,55 +196,79 @@ Fetching 3 person(s) from Tenor with KQL: (personstatus:"bosatt") AND (foedselsd
 | --- | --- | --- |
 | `--count` | `1` | Number of persons, at most 1000. |
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
-| `--dead` | | Finds persons who are dead instead, of any age: personstatus `doed` in Tenor, and with a `dateOfDeath` in Register. Cannot be used with `--kql`. |
+| `--personstatus` | `bosatt` | The personstatus in Folkeregisteret: `bosatt`, or `doed` for persons who are dead instead, of any age, with a `dateOfDeath` in Register too. Cannot be used with `--kql`. |
 | `--kql` | bosatt, 18 or older | Your own Tenor KQL for Folkeregisteret, for example `personstatus:"bosatt" AND sivilstand:"gift"`. |
-| `--verge` | | Finds verges instead, see [Verges](#verges). Comma-separated roles, for example `nav-pensjon`. Cannot be used with `--kql` or `--dead`. |
+| `--verge` | | Finds verges instead, see [Verges](#verges). Comma-separated roles, for example `nav-pensjon`. Cannot be used with `--kql` or `--personstatus`. |
 | `--name` | | Prints the name next to the fødselsnummer in text output. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
 
 **CSV columns:**
 
+A column is the path to its value in the JSON (see [Output](#output)).
+
 | Column | Description |
 | --- | --- |
-| `personIdentifier` | Fødselsnummer. |
-| `userId` | Altinn user id. With this column, persons without a user are left out. |
-| `partyId` | Party id. |
-| `partyUuid` | Party uuid. |
-| `displayName`, `firstName`, `lastName` | Name, as Register has it. |
-| `dateOfDeath` | Date of death in Register. With this column, persons who are alive are left out. |
-| `wardPersonIdentifier`, `wardDisplayName`, `wardUserId`, `wardPartyId`, `wardPartyUuid` | With `--verge`, the ward, from Register. Empty without `--verge`. |
-| `vergemaalType` | With `--verge`, the kind of vergemål in Folkeregisteret, for example `voksen`, `mindreaarig` or `stadfestetFremtidsfullmakt`. |
-| `vergeRoles` | With `--verge`, the roles in `--verge`, for example `"skatteetaten-skatt,bank-representasjon-dagligbank"`, quoted since it has a comma. |
+| `party.personIdentifier` | Fødselsnummer. |
+| `party.user.userId` | Altinn user id. With this column, persons without a user are left out. |
+| `party.partyId` | Party id. |
+| `party.partyUuid` | Party uuid. |
+| `party.displayName`, `party.firstName`, `party.lastName` | Name, as Register has it. |
+| `party.dateOfDeath` | Date of death in Register. With this column, persons who are alive are left out. |
+| `externalRoles.role.identifier` | With `--verge`, the roles in `--verge`, for example `"skatteetaten-skatt,bank-representasjon-dagligbank"`, quoted since it has a comma. |
+| `externalRoles.from.party.personIdentifier`, `externalRoles.from.party.displayName`, `externalRoles.from.party.user.userId`, `externalRoles.from.party.partyId`, `externalRoles.from.party.partyUuid` | With `--verge`, the person the verge has the roles for, from Register. Empty without `--verge`. |
 
-The default is `personIdentifier,userId,partyId,partyUuid`.
+The default is `party.personIdentifier,party.user.userId,party.partyId,party.partyUuid`.
 
 ### Verges
 
-A verge has a vergemål or fremtidsfullmakt for another person, the ward. In
-Folkeregisteret, what the verge may do for the ward is a list of pairs of
+A verge has a vergemål or fremtidsfullmakt for another person. In
+Folkeregisteret, what the verge may do for that person is a list of pairs of
 tjenestevirksomhet and tjenesteoppgave, for example `nav` and `pensjon`. Access
-Management imports each pair as a role the verge has for the ward, from
-Sivilrettsforvaltningen, for example `urn:altinn:external-role:cra:nav-pensjon`.
-`--verge` takes those role names; `--help` lists all 45.
+Management imports each pair as a role from Sivilrettsforvaltningen (source
+`cra` in Register), assigned from the person to the verge, for example
+`urn:altinn:external-role:cra:nav-pensjon`. `--verge` takes those role
+identifiers; `--help` lists all 45.
 
 ```bash
 testudo find persons --verge nav-pensjon --count 3 --env tt02 --name
 ```
 ```
-Fetching 3 verge(s) with nav-pensjon from Tenor through the wards, with KQL: (vergeTjenestevirksomhet:"nav") AND (vergeTjenesteoppgave:"pensjon")
+Fetching 3 verge(s) with nav-pensjon from Tenor through the persons with a vergemål, with KQL: (vergeTjenestevirksomhet:"nav") AND (vergeTjenesteoppgave:"pensjon")
 06926197132	KONTANT TRE	21856199212	VARM KANIN
 12856599416	TALEFØR FLEKK	03886298365	VEIK HARPE
 03886499190	AKUSTISK NØKKEL	03876299673	AUTORISERT STOL
 ```
 
-Each line is the verge, then the ward. Tenor can search for wards by the pairs,
-but has no field for the verge, so testudo reads the verge from the ward's
-`kildedata`. It keeps a vergemål that is current (`erGjeldende`), where the
-verge has a fødselsnummer or D-nummer (some have only a name and date of birth)
-and all the roles in `--verge`. Each verge comes once, with one ward, and both
-must exist in Register. With `--json`, the ward is under `ward`, with its
-`kildedata` and party, and the verge's own `kildedata` is left out if the verge
-is not in Folkeregisteret in Tenor.
+Each line is the verge, then the person the verge has the roles for. Tenor can
+search for persons by the pairs, but has no field for the verge, so testudo
+reads the verge from the person's `vergemaalEllerFremtidsfullmakt`. It keeps a
+vergemål that is current (`erGjeldende`), where the verge has a fødselsnummer
+or D-nummer (some have only a name and date of birth) and all the roles in
+`--verge`. Each verge comes once, with one person, and both must exist in
+Register. With `--json`, the verge has a role in `externalRoles` for each role
+in `--verge`, from the person, which has its document in Folkeregisteret
+(with the kind of vergemål in `vergemaalEllerFremtidsfullmakt`) and its party.
+The verge has only its party if the verge is not in Folkeregisteret in Tenor.
+
+```json
+[
+  {
+    "identifikasjonsnummer": [{ "foedselsEllerDNummer": "06926197132", "…": "…" }],
+    "…": "…",
+    "party": { "personIdentifier": "06926197132", "partyUuid": "…", "…": "…" },
+    "externalRoles": [
+      {
+        "role": { "source": "cra", "identifier": "nav-pensjon", "urn": "urn:altinn:external-role:cra:nav-pensjon" },
+        "from": {
+          "vergemaalEllerFremtidsfullmakt": [{ "vergemaaltype": "voksen", "…": "…" }],
+          "…": "…",
+          "party": { "personIdentifier": "21856199212", "partyUuid": "…", "…": "…" }
+        }
+      }
+    ]
+  }
+]
+```
 
 testudo does not check that Access Management has imported the roles; it
 assumes Access Management follows Folkeregisteret.
@@ -250,7 +280,8 @@ person is the leader: the daglig leder, the innehaver of an `ENK`, the
 styreleder of a `BRL` or `ESEK` that has no daglig leder, the bostyrer of a
 `KBO` (konkursbo), or the bestyrende reder of a `PRE` (partsrederi). Some unit
 types have no leader, for example `VPFO` (verdipapirfond); use
-`--person-role kontaktperson` for them.
+`--role kontaktperson` for them. In JSON and CSV the person is in
+`externalRoles`: each role is assigned from the organization to the person.
 
 ```bash
 testudo find organizations --count 3 --env at23
@@ -267,31 +298,33 @@ Fetching 3 organizations with the leader from Tenor with KQL: organisasjonsform.
 | --- | --- | --- |
 | `--count` | `10` | Number of organizations, at most 1000. |
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
-| `--unit-type` | `AS`, or with `--person-role` every unit type that has the roles | Comma-separated organisasjonsformer, for example `AS`, `ENK`, `ESEK`, `BRL`, `NUF`, `KBO` or `PRE`. Any hovedenhet Access Management has roles from Enhetsregisteret for, and `ADOS`, whose units come with their hovedenhet, see [ADOS units](#ados-units). `--help` lists all 46. |
-| `--person-role` | the leader | The person has this role in Enhetsregisteret instead, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 25: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. Without `--unit-type`, organizations of every unit type that has the roles are searched, see [Person roles without a unit type](#person-roles-without-a-unit-type). |
-| `--exact-person-roles` | | The person has exactly the roles in `--person-role`, and no others in the organization. For example, `--person-role kontaktperson --exact-person-roles` gives a kontaktperson who is not also daglig leder or norsk representant. Every role the person holds in Tenor counts, also one that is not a person role in testudo; resigned roles do not. Needs `--person-role`. |
-| `--organization-role` | | Finds organizations that hold the role in another enhet instead, see [Organization roles](#organization-roles). The `roleIn…` columns describe an enhet the role is registered in. |
+| `--unit-type` | `AS`, or with `--role` every unit type that has the roles | Comma-separated organisasjonsformer, for example `AS`, `ENK`, `ESEK`, `BRL`, `NUF`, `KBO` or `PRE`. Any hovedenhet Access Management has roles from Enhetsregisteret for, and `ADOS`, whose units come with their hovedenhet, see [ADOS units](#ados-units). `--help` lists all 46. |
+| `--role` | the leader | The person has this role in Enhetsregisteret instead, with its identifier in Register, for example `styreleder`, `styremedlem`, `kontaktperson`, `prokurist` or `bestyrende-reder`. `--help` lists all 25: the roles Access Management has given persons that persons also have in Tenor. Comma-separate several roles, for example `daglig-leder,styreleder`, to get one person who has them all; organizations without such a person are left out. Without `--unit-type`, organizations of every unit type that has the roles are searched, see [Roles without a unit type](#roles-without-a-unit-type). |
+| `--exact-roles` | | The person has exactly the roles in `--role`, and no others in the organization. For example, `--role kontaktperson --exact-roles` gives a kontaktperson who is not also daglig leder or norsk representant. Every role the person holds in Tenor counts, also one that `--role` does not take; resigned roles do not. Needs `--role`. |
+| `--rolleinnehaver` | | Finds organizations that are rolleinnehaver of the role in another enhet instead, see [Rolleinnehaver](#rolleinnehaver). The role is assigned from that enhet, which the `externalRoles.from…` columns describe. |
 | `--subunits` | | Finds underenheter (`BEDR` and `AAFY`) instead, one per hovedenhet. The person is the hovedenhet's, since underenheter have no persons of their own. |
 | `--min-subunits` | | Only organizations with at least this many underenheter. With `--subunits`, it applies to the hovedenheter. |
-| `--orgno` | | Comma-separated organization numbers to fetch instead of searching. |
+| `--organisasjonsnummer` | | Comma-separated organization numbers to fetch instead of searching. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
 
-`--unit-type`, `--orgno` and `--organization-role` cannot be combined. `--subunits` and
-`--min-subunits` do not work with `--orgno` or `--organization-role`, and `--count` does not
-work with `--orgno`. `--subunits` does not work with `--unit-type ADOS`.
+`--unit-type`, `--organisasjonsnummer` and `--rolleinnehaver` cannot be
+combined. `--subunits` and `--min-subunits` do not work with
+`--organisasjonsnummer` or `--rolleinnehaver`, and `--count` does not work
+with `--organisasjonsnummer`. `--subunits` does not work with
+`--unit-type ADOS`.
 
-### Person roles without a unit type
+### Roles without a unit type
 
-Without `--unit-type`, `--person-role` searches organizations of every unit
-type that has the roles, not only `AS`:
+Without `--unit-type`, `--role` searches organizations of every unit type
+that has the roles, not only `AS`:
 
 ```bash
-testudo find organizations --count 5 --env at23 --person-role kontaktperson --format csv \
-  --columns organizationIdentifier,unitType,personRole,ssn
+testudo find organizations --count 5 --env at23 --role kontaktperson --format csv \
+  --columns organisasjonsnummer,organisasjonsform.kode,externalRoles[kontaktperson].to.party.personIdentifier
 ```
 
 Tenor cannot search by role, so testudo searches the unit types where its
-[table of person roles](#development) has all the roles, such as `KBO` for
+[table of roles](#development) has all the roles, such as `KBO` for
 `bostyrer`, or `AS`, `NUF`, `FLI`, `ESEK` and others for `kontaktperson`. `ADOS`
 is left out, since a person holds the roles in its hovedenhet, not in the
 `ADOS` unit. The table is a sample, so a role that is rare in a unit type can be
@@ -301,26 +334,28 @@ needed. Tenor picks organizations at random among all the unit types, so the
 large ones, such as `AS`, come up most often.
 
 The same goes for `--subunits` and `--min-subunits`: the hovedenheter have the
-unit types that have the roles. Without `--person-role`, it is `AS`.
+unit types that have the roles. Without `--role`, it is `AS`.
 
-### Organization roles
+### Rolleinnehaver
 
-`--organization-role` finds organizations that hold a role in Enhetsregisteret
-in another enhet: the organization is the rolleinnehaver, and the role is
-registered on the enhet, which the `roleIn…` columns describe. The names are
-the ones Access Management uses:
+`--rolleinnehaver` finds organizations that hold a role in Enhetsregisteret in
+another enhet: the organization is the rolleinnehaver, and the role is
+registered on the enhet. In Register the role is assigned from the enhet to
+the organization, so the `externalRoles.from…` columns describe the enhet,
+with its leader in `externalRoles.from.externalRoles`. The roles are the ones
+Access Management has:
 
 | Role | Code | Enheter searched |
 | --- | --- | --- |
 | `revisor`, `regnskapsforer`, `forretningsforer` | `REVI`, `REGN`, `FFØR` | Those with `revisorerOrgnr`, `regnskapsfoerereOrgnr` or `forretningsfoerereOrgnr`. |
-| `revisoradressat`, `regnskapsforeradressat` | `READ`, `RFAD` | `BRL` and others. The holder is an underenhet, an office of the revisor or regnskapsfører, so the person and the `hovedenhet…` columns are from its hovedenhet. |
-| `konkursdebitor`, `personlige-konkurs` | `KDEB`, `KENK` | `KBO`. The holder is the bankrupt organization: mostly an `AS` for `konkursdebitor`, and an `ENK` for `personlige-konkurs`. |
+| `revisoradressat`, `regnskapsforeradressat` | `READ`, `RFAD` | `BRL` and others. The rolleinnehaver is an underenhet, an office of the revisor or regnskapsfører, so the person is its hovedenhet's, in `externalRoles.to.externalRoles`. |
+| `konkursdebitor`, `personlige-konkurs` | `KDEB`, `KENK` | `KBO`. The rolleinnehaver is the bankrupt organization: mostly an `AS` for `konkursdebitor`, and an `ENK` for `personlige-konkurs`. |
 | `eierkommune` | `EIKM` | `KF`, `FKF`. |
 | `kirkelig-fellesraad` | `KIRK` | `KIRK`. |
 | `helseforetak` | `HLSE` | `SÆR`. |
 | `organisasjonsledd-offentlig-sektor` | `ORGL` | `ORGL`. |
 | `saerskilt-oppdelt-enhet` | `OPMV` | `OPMV`. |
-| `stifter` | `STFT` | `ASA`, `AS`. A stifter can also be a person; `--person-role stifter` finds organizations with one. |
+| `stifter` | `STFT` | `ASA`, `AS`. A stifter can also be a person; `--role stifter` finds organizations with one. |
 
 Tenor has no field on the rolleinnehaver that says which roles it holds, so
 testudo searches the enheter the role is registered in and reads the
@@ -330,15 +365,15 @@ the role. `hovedforetak` is left out: the holders are foreign companies (`UTLA`)
 that seldom have a person in Tenor.
 
 ```bash
-testudo find organizations --organization-role konkursdebitor --count 3 --env tt02 --format csv \
-  --columns organizationIdentifier,unitType,organizationRole,roleInOrganizationIdentifier,roleInUnitType
+testudo find organizations --rolleinnehaver konkursdebitor --count 3 --env tt02 --format csv \
+  --columns organisasjonsnummer,organisasjonsform.kode,externalRoles[konkursdebitor].from.organisasjonsnummer,externalRoles[konkursdebitor].from.organisasjonsform.kode
 ```
 ```
 Fetching 3 konkursdebitor organizations with the leader from Tenor via the enheter the role is in (organisasjonsform.kode:"KBO")
-organizationIdentifier,unitType,organizationRole,roleInOrganizationIdentifier,roleInUnitType
-312892677,AS,konkursdebitor,312741016,KBO
-314151755,AS,konkursdebitor,312571188,KBO
-314262158,AS,konkursdebitor,312403595,KBO
+organisasjonsnummer,organisasjonsform.kode,externalRoles[konkursdebitor].from.organisasjonsnummer,externalRoles[konkursdebitor].from.organisasjonsform.kode
+312892677,AS,312741016,KBO
+314151755,AS,312571188,KBO
+314262158,AS,312403595,KBO
 -> 3 organizations
 ```
 
@@ -350,43 +385,51 @@ organization it belongs to, often a `KOMM`. Register calls that role
 `administrativ-enhet-offentlig-sektor`, and Access Management makes the
 organization its parent, as for `BEDR` and `AAFY`, when the feature flag
 `AccessManagement.Subunit.AdosInheritance` is on. testudo therefore treats an
-`ADOS` unit as an underenhet: the person and the `hovedenhet…` columns are from
-the organization in the `ADOS` role. This also applies to `--orgno`.
+`ADOS` unit as an underenhet: it has the role
+`administrativ-enhet-offentlig-sektor` to the organization in the `ADOS` role,
+which has the person. This also applies to `--organisasjonsnummer`.
 
 **CSV columns:**
 
+A column is the path to its value in the JSON (see [Output](#output)). The
+organization's own columns are from its document in Enhetsregisteret, with
+Tenor's names, and `party` is the organization in Register. `externalRoles`
+are the roles testudo found the organization by, see
+[Roles between parties](#roles-between-parties). Pick one with its identifier
+in brackets, for example `externalRoles[daglig-leder].to.party.personIdentifier`.
+
 | Column | Description |
 | --- | --- |
-| `organizationIdentifier` | Organization number. |
-| `displayName` | Name. |
-| `partyId`, `partyUuid` | The organization's party id and party uuid. |
-| `unitType` | Organisasjonsform, for example `AS` or `BEDR`. |
-| `organizationRole` | The role from `--organization-role`, for example `regnskapsforer` or `konkursdebitor`. |
-| `personRole` | The person's role, for example `daglig-leder`, `innehaver`, `styreleder` or `bostyrer`. With several roles in `--person-role` it has them all, for example `"daglig-leder,styreleder"`, quoted since it has a comma. |
-| `ssn` | The person's fødselsnummer. |
-| `userId`, `userPartyId`, `userPartyUuid` | The person's user id, party id and party uuid. |
-| `lastName` | The person's last name. |
-| `hovedenhetOrganizationIdentifier`, `hovedenhetDisplayName`, `hovedenhetPartyId`, `hovedenhetPartyUuid`, `hovedenhetUnitType` | The hovedenhet of an underenhet. Empty for other organizations. |
-| `roleInOrganizationIdentifier`, `roleInDisplayName`, `roleInPartyId`, `roleInPartyUuid`, `roleInUnitType` | With `--organization-role`, an enhet the organization holds the role in. It exists in Register too. Empty without `--organization-role`. |
-| `roleInPersonRole`, `roleInSsn`, `roleInUserId`, `roleInUserPartyId`, `roleInUserPartyUuid` | With `--organization-role`, the leader of that enhet, as for `personRole`, `ssn` and the rest. testudo prefers an enhet with a leader, but a row that asks for these columns is left out when the enhet has none. |
+| `organisasjonsnummer` | Organization number. |
+| `navn` | Name. |
+| `organisasjonsform.kode` | Organisasjonsform, for example `AS` or `BEDR`. |
+| `party.partyId`, `party.partyUuid` | The organization's party id and party uuid. |
+| `externalRoles.role.identifier` | The roles, for example `daglig-leder`, `innehaver`, `styreleder` or `bostyrer` for the person, `hovedenhet` for an underenhet, and the role in `--rolleinnehaver`. Several are comma-separated, for example `"daglig-leder,styreleder"`, quoted since it has a comma. |
+| `externalRoles.to.party.personIdentifier` | The person's fødselsnummer. Empty for an underenhet, whose person is its hovedenhet's. |
+| `externalRoles.to.party.user.userId`, `externalRoles.to.party.partyId`, `externalRoles.to.party.partyUuid` | The person's user id, party id and party uuid, or for an underenhet the hovedenhet's party id and party uuid. |
+| `externalRoles.to.party.lastName` | The person's last name. |
+| `externalRoles.to.organisasjonsnummer`, `externalRoles.to.navn`, `externalRoles.to.organisasjonsform.kode` | The hovedenhet of an underenhet. Empty for other organizations. |
+| `externalRoles.to.externalRoles.role.identifier`, `externalRoles.to.externalRoles.to.party.personIdentifier`, `….user.userId`, `….partyId`, `….partyUuid`, `….lastName` | For an underenhet, the person's roles in the hovedenhet, and the person. Empty for other organizations. |
+| `externalRoles.from.organisasjonsnummer`, `externalRoles.from.navn`, `externalRoles.from.organisasjonsform.kode`, `externalRoles.from.party.partyId`, `externalRoles.from.party.partyUuid` | With `--rolleinnehaver`, an enhet the organization holds the role in. It exists in Register too. Empty without `--rolleinnehaver`. |
+| `externalRoles.from.externalRoles.role.identifier`, `externalRoles.from.externalRoles.to.party.personIdentifier`, `….user.userId`, `….partyId`, `….partyUuid` | With `--rolleinnehaver`, the leader of that enhet and the leader's role. testudo prefers an enhet with a leader, but a row that asks for these columns is left out when the enhet has none. |
 
-The default is `organizationIdentifier,displayName,partyId,partyUuid`.
+The default is `organisasjonsnummer,navn,party.partyId,party.partyUuid`.
 
 ## find roles
 
 Shows who has the roles in organizations in Enhetsregisteret: daglig leder,
 the board, regnskapsfører, revisor, prokura, signatur and so on, resigned roles
 included. The roles are read from Tenor, so no access to
-Brønnøysundregistrene is needed. Persons get their name, date of birth and
-status from Folkeregisteret, and organizations that hold a role get their name
-and unit type from Enhetsregisteret, both in Tenor.
+Brønnøysundregistrene is needed. A person who holds a role is its document in
+Folkeregisteret, and an organization its document in Enhetsregisteret, both
+in Tenor.
 
 Unlike the other find commands, it shows the roles whether or not the holders
-exist in Register. Those that do get their party for `--env`: `partyUuid`,
-`partyId` and `userId`.
+exist in Register. Those that do get their party for `--env` under `party`:
+`partyUuid`, `partyId` and `user.userId`.
 
 ```bash
-testudo find roles --orgno 310343013 --env tt02
+testudo find roles --organisasjonsnummer 310343013 --env tt02
 ```
 ```
 Fetching the roles in 310343013 from Tenor
@@ -402,108 +445,164 @@ Fetching the roles in 310343013 from Tenor
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--orgno` | | Required. Comma-separated organization numbers, at most 1000. Those Tenor does not have are named and left out. |
+| `--organisasjonsnummer` | | Required. Comma-separated organization numbers, at most 1000. Those Tenor does not have are named and left out. |
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
 | `--format`, `--columns`, `--out`, `--json` | | See [Output](#output). |
 
-The roles in a group come together, for example both daglig ledere, then the
-board. A signing or prokura rule, such as "Styret i fellesskap", is a role
-without a holder, with the rule in `text`. To see who leads an organization
+The roles come in Tenor's order, a group at a time. A signing or prokura
+rule, such as "Styret i fellesskap", is a role without a type or a holder, in
+a group with the rule in `fritekst`. To see who leads an organization
 that holds a role, such as the regnskapsfører, run the command again with its
 organization number. The [web page](#web-page) shows the roles as cards, with
 a button for that.
 
-**JSON** is not the kildedata, as for the other find commands, but a model of
-its own: each organization with what Enhetsregisteret says about it, and its
-roles in groups.
+**JSON** is each organization's document in Enhetsregisteret, as for
+`find organizations`, with `rollegrupper` as Tenor has them. A role's holder
+is in `person` or `virksomhet`, as in Enhetsregisteret, which testudo fills
+with the person's document in Folkeregisteret or the organization's in
+Enhetsregisteret, and its party in Register. Each role also gets `role`: the
+role in Register for its code, for example `styreleder` for `LEDE`.
 
 ```json
 [
   {
-    "organizationIdentifier": "310343013",
-    "name": "TRYGG STØYFRI HUND DA",
-    "unitType": "DA",
-    "unitTypeDescription": "Ansvarlig selskap med delt ansvar",
-    "postalArea": "VINJEØRA",
-    "municipality": "HEIM",
-    "industryCode": "95.310",
-    "industryDescription": "Reparasjon og vedlikehold av motorvogner",
-    "foundedDate": "2003-06-16",
-    "party": { "partyUuid": "e6e9b010-…", "partyId": 51555103, "…": "…" },
-    "groups": [
+    "organisasjonsnummer": "311189867",
+    "navn": "RIK USENSUELL TIGER AS",
+    "organisasjonsform": { "beskrivelse": "Aksjeselskap", "kode": "AS" },
+    "…": "…",
+    "rollegrupper": [
       {
-        "code": "DAGL",
-        "description": "Daglig leder",
-        "roles": [
+        "type": { "beskrivelse": "Daglig leder", "kode": "DAGL" },
+        "fritekst": [],
+        "roller": [
           {
-            "code": "DAGL",
-            "description": "Daglig leder",
-            "personRole": "daglig-leder",
-            "resigned": false,
-            "holder": {
-              "partyType": "person",
-              "identifier": "13812848970",
-              "name": "USIKKER KUNDE",
-              "dateOfBirth": "1928-01-13",
-              "personStatus": "bosatt",
+            "type": { "beskrivelse": "Daglig leder", "kode": "DAGL" },
+            "fratraadt": "N",
+            "…": "…",
+            "role": { "source": "ccr", "identifier": "daglig-leder", "urn": "urn:altinn:external-role:ccr:daglig-leder" },
+            "person": {
+              "foedselsnummer": "04837197991",
+              "navn": [{ "fornavn": "FASCINERENDE", "etternavn": "PÆRE", "erGjeldende": true, "…": "…" }],
+              "status": [{ "status": "bosatt", "erGjeldende": true, "…": "…" }],
+              "…": "…",
               "party": { "partyUuid": "2e257c3a-…", "user": { "userId": 1660656 }, "…": "…" }
-            }
+            },
+            "virksomhet": {}
           }
         ]
+      },
+      {
+        "type": { "beskrivelse": "Signatur", "kode": "SIGN" },
+        "fritekst": [{ "plassering": "Styrets leder alene" }],
+        "roller": [{ "type": {}, "person": {}, "virksomhet": {}, "…": "…" }]
       }
-    ]
+    ],
+    "party": { "partyUuid": "e827be28-…", "partyId": 51291580, "…": "…" }
   }
 ]
 ```
 
-An organization also has `statuses` when it is `slettet`, `konkurs`,
-`under avvikling` or `under tvangsavvikling`. A role can have
-`liabilityShare`, for example `50 %` for a deltaker with delt ansvar, and
-`text`. An organization that holds a role has `unitType`, and `deleted` when
-it is slettet, instead of `dateOfBirth` and `personStatus`. `party` is left out
-when the organization or holder does not exist in Register, and `holder` is
-empty for a rule.
+A role that an organization holds has `virksomhet.organisasjonsnummer`
+instead of `person.foedselsnummer`, and `virksomhet` has the organization's
+document in Enhetsregisteret. `party` is left out when the organization or
+holder does not exist in Register, `person` and `virksomhet` have only the
+number when Tenor does not have the holder either, and both are empty for a
+rule. `role` is left out for a rule, and for a code testudo does not know.
 
 **CSV columns:**
 
+One row per role, in `rollegrupper[].roller[]`. A column is the path to its
+value in the JSON.
+
 | Column | Description |
 | --- | --- |
-| `organizationIdentifier` | The organization the role is in. |
-| `organizationName`, `unitType` | Its name and organisasjonsform in Enhetsregisteret. |
-| `partyId`, `partyUuid` | Its party id and party uuid in Register. |
-| `roleGroup`, `roleGroupDescription` | The role group, for example `STYR` and `Styre`. |
-| `role`, `roleDescription` | The role, for example `LEDE` and `Styrets leder`. |
-| `personRole` | The role's name in `--person-role` of `find organizations`, for example `styreleder`, when a person holds it. |
-| `holderType` | `person` or `organization`. |
-| `holderIdentifier` | The holder's fødselsnummer or organization number. |
-| `holderName` | The person's name in Folkeregisteret, or the organization's name in Enhetsregisteret. When Tenor does not have it, the name in Register. |
-| `dateOfBirth`, `personStatus` | A person's date of birth and status in Folkeregisteret, for example `bosatt` or `doed`. |
-| `holderUnitType` | An organization's organisasjonsform. |
-| `holderPartyId`, `holderPartyUuid` | The holder's party id and party uuid in Register. |
-| `userId` | A person's user id in Register. |
-| `resigned` | `true` when the holder has resigned (fratrådt). |
-| `liabilityShare` | A deltaker's share of the liability, for example `50 %`, as Enhetsregisteret writes it. |
-| `text` | Free text about the role, for example `Styret i fellesskap` for a signing rule. |
+| `organisasjonsnummer` | The organization the role is in. |
+| `navn`, `organisasjonsform.kode` | Its name and organisasjonsform in Enhetsregisteret. |
+| `party.partyId`, `party.partyUuid` | Its party id and party uuid in Register. |
+| `rollegrupper.type.kode`, `rollegrupper.type.beskrivelse` | The role group, for example `STYR` and `Styre`. |
+| `rollegrupper.fritekst.plassering`, `rollegrupper.fritekst.tekst` | The group's free text, for example `Styrets leder alene` for a signing rule. Several entries are comma-separated. |
+| `rollegrupper.roller.type.kode`, `rollegrupper.roller.type.beskrivelse` | The role, for example `LEDE` and `Styrets leder`. Empty for a rule. |
+| `rollegrupper.roller.role.identifier` | The role in Register, for example `styreleder` for `LEDE`, as `--role` and `--rolleinnehaver` of `find organizations` take it. |
+| `rollegrupper.roller.fratraadt` | `J` when the holder has resigned (fratrådt), otherwise `N`. |
+| `rollegrupper.roller.ansvarsandel` | A deltaker's share of the liability, for example `50 %`, as Enhetsregisteret writes it. |
+| `rollegrupper.roller.person.foedselsnummer` | The fødselsnummer of a person who holds the role. |
+| `rollegrupper.roller.person.party.displayName`, `rollegrupper.roller.person.party.dateOfBirth` | The person's name and date of birth in Register. |
+| `rollegrupper.roller.person.party.user.userId`, `rollegrupper.roller.person.party.partyId`, `rollegrupper.roller.person.party.partyUuid` | The person's user id, party id and party uuid in Register. |
+| `rollegrupper.roller.virksomhet.organisasjonsnummer` | The organization number of an organization that holds the role. |
+| `rollegrupper.roller.virksomhet.navn`, `rollegrupper.roller.virksomhet.organisasjonsform.kode` | The organization's name and organisasjonsform in Enhetsregisteret. |
+| `rollegrupper.roller.virksomhet.party.displayName`, `rollegrupper.roller.virksomhet.party.partyId`, `rollegrupper.roller.virksomhet.party.partyUuid` | The organization's name, party id and party uuid in Register. |
 
 The default is
-`organizationIdentifier,role,roleDescription,holderIdentifier,holderName,resigned`.
-A rule has no `holderIdentifier`, so CSV with these columns leaves it out;
-text and JSON show it.
+`organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId`:
+the roles persons with a user hold. A rule, a role an organization holds and a
+person who is not in Register have no `person.party.user.userId`, so CSV with
+these columns leaves them out; text and JSON show them.
 
 ## Output
 
 | Flag | Description |
 | --- | --- |
-| `--format text` | Default. One line per party, tab-separated: the fødselsnummer (and name with `--name`) for persons, and organization number, name and the person's fødselsnummer for organizations. For roles, one line per role: organization number, role, role text, holder and name, then any free text and `resigned`. |
-| `--format csv` | A header row and one row per party. Choose and order the columns with `--columns`. |
-| `--format json`, `--json` | Everything: the party from Register, and the kildedata from Tenor. Useful for finding out what a party looks like, not for test data. For roles, a model of its own, see [find roles](#find-roles). |
+| `--format text` | Default. One line per party, tab-separated: the fødselsnummer (and name with `--name`) for persons, and organization number, name and the person's fødselsnummer for organizations. For roles, one line per role: organization number, role, role text, holder and name, then the group's free text for a rule and `resigned`. |
+| `--format csv` | A header row and one row per party. Choose and order the columns with `--columns`. A column is the path to its value in the JSON, for example `externalRoles.to.party.personIdentifier`, so the names are Tenor's and Register's. They are not the names in the K6 test data (`ssn`, `userPartyId` and so on, from [issue 323](https://github.com/Altinn/altinn-platform-validation-tests/issues/323)). |
+| `--format json`, `--json` | Everything: the document from Tenor, a person's in Folkeregisteret or an organization's in Enhetsregisteret, with Tenor's names, and the party in Register under `party`. Useful for finding out what a party looks like, not for test data. For roles, see [find roles](#find-roles). |
 | `--columns a,b,c` | The CSV columns, in that order. Only with `--format csv`. |
 | `--out <file>` | Writes to the file instead of stdout. The file is only written when everything went well. Missing folders are created. |
 
 A CSV row is left out when one of its columns has no value, for example a
-person without a user, or a `hovedenhet…` column for an organization that is
-not an underenhet. testudo says how many rows it skipped. Ask for a few more
+person without a user, or an `externalRoles.to.externalRoles…` column for an
+organization that is not an underenhet. testudo says how many rows it skipped. Ask for a few more
 rows than you need if the count matters.
+
+### Roles between parties
+
+A person or an organization has the roles testudo found it by in
+`externalRoles`, as Register has them (`ExternalRoleAssignment`): each has
+`role`, with the `source` (`ccr` for Enhetsregisteret, `cra` for
+Sivilrettsforvaltningen), the `identifier` and the `urn`, and the party at
+the other end, in `to` when the role is assigned from the party it is on and
+in `from` when it is assigned to it. That party is a person or an
+organization like the others, with its own document, `party` and
+`externalRoles`.
+
+| Found with | Role | Direction |
+| --- | --- | --- |
+| `find organizations` | The leader's role, or those in `--role`, for example `daglig-leder` | From the organization `to` the person. |
+| `find organizations --subunits`, `--unit-type ADOS` | `hovedenhet`, `ikke-naeringsdrivende-hovedenhet` or `administrativ-enhet-offentlig-sektor` | From the underenhet `to` the hovedenhet, which has the person's roles. |
+| `find organizations --rolleinnehaver` | The role, for example `revisor` | `from` the enhet the role is registered in, which has its leader's role. |
+| `find persons --verge` | The roles in `--verge`, for example `nav-pensjon` | `from` the person the verge has them for. |
+
+```json
+{
+  "organisasjonsnummer": "310495670",
+  "…": "…",
+  "party": { "partyUuid": "…", "…": "…" },
+  "externalRoles": [
+    {
+      "role": { "source": "ccr", "identifier": "daglig-leder", "urn": "urn:altinn:external-role:ccr:daglig-leder" },
+      "to": { "party": { "personIdentifier": "13886499404", "…": "…" } }
+    },
+    {
+      "role": { "source": "ccr", "identifier": "revisor", "urn": "urn:altinn:external-role:ccr:revisor" },
+      "from": {
+        "organisasjonsnummer": "313698599",
+        "…": "…",
+        "externalRoles": [{ "role": { "identifier": "daglig-leder", "…": "…" }, "to": { "party": { "…": "…" } } }]
+      }
+    }
+  ]
+}
+```
+
+A person in an organization's roles has only its party, not its document in
+Folkeregisteret.
+
+In a CSV column, `externalRoles` without brackets gives the values of all the
+roles, each once and comma-separated, so `externalRoles.role.identifier` is
+`daglig-leder,revisor` above and `externalRoles.to.party.personIdentifier` is
+the person's fødselsnummer. With brackets it picks one role, by its
+identifier or by its index: `externalRoles[revisor].from.organisasjonsnummer`
+or `externalRoles[0].role.identifier`. Other lists, such as
+`rollegrupper.fritekst`, work the same way without brackets.
 
 ## API
 
@@ -514,9 +613,9 @@ an endpoint, and its flags are query parameters with the same names:
 
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
-| `GET /find/persons` | `testudo find persons` | `count`, `kql`, `dead`, `verge`, `name`, `json`, `env`, `format`, `columns` |
-| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `orgno`, `organization-role`, `person-role`, `exact-person-roles`, `json`, `env`, `format`, `columns` |
-| `GET /find/roles` | `testudo find roles` | `orgno`, `json`, `env`, `format`, `columns` |
+| `GET /find/persons` | `testudo find persons` | `count`, `kql`, `personstatus`, `verge`, `name`, `json`, `env`, `format`, `columns` |
+| `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `organisasjonsnummer`, `rolleinnehaver`, `role`, `exact-roles`, `json`, `env`, `format`, `columns` |
+| `GET /find/roles` | `testudo find roles` | `organisasjonsnummer`, `json`, `env`, `format`, `columns` |
 
 ```bash
 testudo serve                  # listens on localhost:8080
@@ -525,11 +624,11 @@ testudo serve --addr :8080     # listens on all network interfaces
 
 ```bash
 curl "localhost:8080/find/persons?env=at23&count=3"
-curl "localhost:8080/find/persons?env=at23&count=20&columns=personIdentifier,userId,partyUuid"
-curl "localhost:8080/find/organizations?env=at23&count=10&unit-type=ENK&columns=organizationIdentifier,ssn,userId"
-curl "localhost:8080/find/organizations?env=at23&count=5&subunits&columns=organizationIdentifier,hovedenhetOrganizationIdentifier"
-curl "localhost:8080/find/organizations?env=at23&count=5&person-role=daglig-leder,styreleder&columns=organizationIdentifier,personRole,ssn"
-curl "localhost:8080/find/roles?env=tt02&orgno=310343013&columns=role,holderIdentifier,holderName,userId"
+curl "localhost:8080/find/persons?env=at23&count=20&columns=party.personIdentifier,party.user.userId,party.partyUuid"
+curl "localhost:8080/find/organizations?env=at23&count=10&unit-type=ENK&columns=organisasjonsnummer,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId"
+curl "localhost:8080/find/organizations?env=at23&count=5&subunits&columns=organisasjonsnummer,externalRoles.to.organisasjonsnummer"
+curl "localhost:8080/find/organizations?env=at23&count=5&role=daglig-leder,styreleder&columns=organisasjonsnummer,externalRoles.role.identifier,externalRoles.to.party.personIdentifier"
+curl "localhost:8080/find/roles?env=tt02&organisasjonsnummer=310343013&columns=rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.displayName,rollegrupper.roller.person.party.user.userId"
 ```
 
 The parameters work as the flags do, with these differences:
@@ -598,11 +697,12 @@ origins get no `Access-Control-Allow-Origin`, but `--cors-origin` does not
 stop anyone from calling the API; see the note below.
 
 The page builds its form from `GET /options`, which gives the environments,
-the columns of each command and the lists for `unit-type` (with the name of
-each unit type), `person-role`, `organization-role` and `verge`, as JSON. It also gives the person
-roles that organizations of each unit type, and the holders of each
-organization role, have in Tenor, so the page only offers those for the chosen
-unit types or organization role. The tables are in
+the columns of each command and the values each flag takes, under the flag's
+name: `unit-type` (with the name of each unit type), `role`, `rolleinnehaver`,
+`personstatus` and `verge`, as JSON. It also gives the roles persons have in
+organizations of each unit type, and in the organizations that hold each
+`rolleinnehaver` role, in Tenor, so the page only offers those for the chosen
+unit types or `rolleinnehaver` role. The tables are in
 `internal/parties/personroles_by_unit_type.go` and
 `personroles_by_organization_role.go`, made from samples in Tenor, see
 [Development](#development).
@@ -654,7 +754,7 @@ the fødselsnummer, user id and party uuid:
 
 ```bash
 testudo find persons --count 20 --env at23 --format csv \
-  --columns personIdentifier,userId,partyId,partyUuid \
+  --columns party.personIdentifier,party.user.userId,party.partyId,party.partyUuid \
   --out ../../K6/testdata/my-area/persons/at23.csv
 ```
 
@@ -663,10 +763,10 @@ behalf of an organization:
 
 ```bash
 testudo find organizations --count 20 --env at23 --format csv \
-  --columns organizationIdentifier,partyUuid,ssn,userId,userPartyUuid
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyUuid
 ```
 ```
-organizationIdentifier,partyUuid,ssn,userId,userPartyUuid
+organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyUuid
 312495333,aed79ea7-6c4c-4d78-96b4-99a9f467d684,02925098526,21057293,e7128b95-ef21-43bb-ac67-5db998d8ba3a
 310428558,fa9dace2-cf15-4cc3-86fe-e7acc9727607,15828299376,20139712,1a9958e8-0410-448b-a3dd-3b4f47d18e87
 ```
@@ -675,9 +775,9 @@ organizationIdentifier,partyUuid,ssn,userId,userPartyUuid
 
 ```bash
 testudo find organizations --count 10 --env at23 --unit-type ENK --format csv \
-  --columns organizationIdentifier,unitType,personRole,ssn,userId
+  --columns organisasjonsnummer,organisasjonsform.kode,externalRoles.role.identifier,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId
 testudo find organizations --count 10 --env at23 --unit-type AS,ENK,NUF --format csv \
-  --columns organizationIdentifier,unitType,ssn
+  --columns organisasjonsnummer,organisasjonsform.kode,externalRoles.to.party.personIdentifier
 ```
 
 **A konkursbo and its bostyrer.** For tests of what the bostyrer can do on
@@ -685,15 +785,15 @@ behalf of the konkursbo:
 
 ```bash
 testudo find organizations --count 10 --env at23 --unit-type KBO --format csv \
-  --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyId,userPartyUuid
+  --columns organisasjonsnummer,party.partyUuid,externalRoles[bostyrer].to.party.personIdentifier,externalRoles[bostyrer].to.party.user.userId,externalRoles[bostyrer].to.party.partyId,externalRoles[bostyrer].to.party.partyUuid
 ```
 
 **A partsrederi and its bestyrende reder.** For tests of what the bestyrende
 reder can do on behalf of the partsrederi:
 
 ```bash
-testudo find organizations --count 10 --env at23 --unit-type PRE --person-role bestyrende-reder --format csv \
-  --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyId,userPartyUuid
+testudo find organizations --count 10 --env at23 --unit-type PRE --role bestyrende-reder --format csv \
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyId,externalRoles.to.party.partyUuid
 ```
 
 **A person with a given ER role.** For example the styreleder, for tests of
@@ -701,8 +801,8 @@ roles other than daglig leder. Without `--unit-type` the organizations are of
 any unit type that has a styreleder; add `--unit-type AS` for only `AS`:
 
 ```bash
-testudo find organizations --count 10 --env at23 --person-role styreleder --format csv \
-  --columns organizationIdentifier,partyUuid,unitType,personRole,ssn,userId,userPartyUuid
+testudo find organizations --count 10 --env at23 --role styreleder --format csv \
+  --columns organisasjonsnummer,party.partyUuid,organisasjonsform.kode,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyUuid
 ```
 
 **One person with several ER roles.** For example a daglig leder who is also
@@ -710,35 +810,35 @@ styreleder, in any unit type that has both, for tests of what a person with
 both roles can do:
 
 ```bash
-testudo find organizations --count 10 --env at23 --person-role daglig-leder,styreleder --format csv \
-  --columns organizationIdentifier,partyUuid,personRole,ssn,userId,userPartyUuid
+testudo find organizations --count 10 --env at23 --role daglig-leder,styreleder --format csv \
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.role.identifier,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyUuid
 ```
 
 **A person with only the ER roles you choose.** For tests where other roles
-would give the person more access, add `--exact-person-roles`, for example a
+would give the person more access, add `--exact-roles`, for example a
 kontaktperson in an `NUF` who has no other role there:
 
 ```bash
-testudo find organizations --count 10 --env at23 --unit-type NUF --person-role kontaktperson --exact-person-roles \
-  --format csv --columns organizationIdentifier,displayName,partyId,partyUuid,ssn
+testudo find organizations --count 10 --env at23 --unit-type NUF --role kontaktperson --exact-roles \
+  --format csv --columns organisasjonsnummer,navn,party.partyId,party.partyUuid,externalRoles.to.party.personIdentifier
 ```
 
-**Organization roles.** Organizations that are regnskapsfører (or revisor, or
-forretningsfører, or hold another [organization role](#organization-roles)) in
-at least one enhet, with their daglig leder:
+**Rolleinnehaver.** Organizations that are regnskapsfører (or revisor, or
+forretningsfører, or another [rolleinnehaver](#rolleinnehaver)) in at least one
+enhet, with their daglig leder:
 
 ```bash
-testudo find organizations --count 10 --env at23 --organization-role regnskapsforer --format csv \
-  --columns organizationIdentifier,partyUuid,organizationRole,ssn,userId,userPartyUuid
+testudo find organizations --count 10 --env at23 --rolleinnehaver regnskapsforer --format csv \
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyUuid
 ```
 
-Add the enhet the role is in and its leader, for tests where the daglig leder
-of the regnskapsfører acts for that enhet, or where the enhet gives the
+Add the enhet the role is from and its leader, for tests where the daglig
+leder of the regnskapsfører acts for that enhet, or where the enhet gives the
 regnskapsfører access first:
 
 ```bash
-testudo find organizations --count 10 --env at23 --organization-role regnskapsforer --format csv \
-  --columns organizationIdentifier,partyUuid,ssn,userId,userPartyId,userPartyUuid,roleInOrganizationIdentifier,roleInPartyUuid,roleInSsn,roleInUserId,roleInUserPartyId,roleInUserPartyUuid
+testudo find organizations --count 10 --env at23 --rolleinnehaver regnskapsforer --format csv \
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyId,externalRoles.to.party.partyUuid,externalRoles.from.organisasjonsnummer,externalRoles.from.party.partyUuid,externalRoles.from.externalRoles.to.party.personIdentifier,externalRoles.from.externalRoles.to.party.user.userId,externalRoles.from.externalRoles.to.party.partyId,externalRoles.from.externalRoles.to.party.partyUuid
 ```
 
 **Underenheter with their hovedenhet.** For tests of access that is inherited
@@ -746,10 +846,10 @@ from the hovedenhet:
 
 ```bash
 testudo find organizations --count 10 --env at23 --subunits --format csv \
-  --columns organizationIdentifier,partyUuid,hovedenhetOrganizationIdentifier,hovedenhetPartyUuid,ssn,userId
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.organisasjonsnummer,externalRoles.to.party.partyUuid,externalRoles.to.externalRoles.to.party.personIdentifier,externalRoles.to.externalRoles.to.party.user.userId
 ```
 ```
-organizationIdentifier,partyUuid,hovedenhetOrganizationIdentifier,hovedenhetPartyUuid,ssn,userId
+organisasjonsnummer,party.partyUuid,externalRoles.to.organisasjonsnummer,externalRoles.to.party.partyUuid,externalRoles.to.externalRoles.to.party.personIdentifier,externalRoles.to.externalRoles.to.party.user.userId
 315643686,fd22c551-dd23-4981-92f3-932a2fa90512,313964647,23834704-1cda-466b-8225-8724512690dc,03834198176,20588323
 ```
 
@@ -757,37 +857,38 @@ organizationIdentifier,partyUuid,hovedenhetOrganizationIdentifier,hovedenhetPart
 inherits from the organization it belongs to:
 
 ```bash
-testudo find organizations --count 10 --env at22 --unit-type ADOS --format csv \n  --columns organizationIdentifier,partyUuid,hovedenhetOrganizationIdentifier,hovedenhetPartyUuid,hovedenhetUnitType,ssn,userId,userPartyId,userPartyUuid
+testudo find organizations --count 10 --env at22 --unit-type ADOS --format csv \
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.organisasjonsnummer,externalRoles.to.party.partyUuid,externalRoles.to.organisasjonsform.kode,externalRoles.to.externalRoles.to.party.personIdentifier,externalRoles.to.externalRoles.to.party.user.userId,externalRoles.to.externalRoles.to.party.partyId,externalRoles.to.externalRoles.to.party.partyUuid
 ```
 
 **Organizations with many underenheter.** For example to test lists or paging:
 
 ```bash
 testudo find organizations --count 10 --env at23 --min-subunits 3 --format csv \
-  --columns organizationIdentifier,partyUuid,ssn
+  --columns organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier
 ```
 
 **Known organizations.** When a test needs a given organization, or to check
 that the ones in a file still exist and have the same ids:
 
 ```bash
-testudo find organizations --orgno 313490114,312495333 --env at23 --format csv \
-  --columns organizationIdentifier,partyId,partyUuid,ssn
+testudo find organizations --organisasjonsnummer 313490114,312495333 --env at23 --format csv \
+  --columns organisasjonsnummer,party.partyId,party.partyUuid,externalRoles.to.party.personIdentifier
 ```
 
 **Dead persons.** For tests of what happens with a user who has died:
 
 ```bash
-testudo find persons --dead --count 5 --env at23 --format csv \
-  --columns personIdentifier,userId,partyUuid,dateOfDeath
+testudo find persons --personstatus doed --count 5 --env at23 --format csv \
+  --columns party.personIdentifier,party.user.userId,party.partyUuid,party.dateOfDeath
 ```
 
-**A verge and the ward.** For tests where a verge acts for the ward, with a
-role from Sivilrettsforvaltningen:
+**A verge and the person the verge acts for.** For tests where a verge acts
+for another person, with a role from Sivilrettsforvaltningen:
 
 ```bash
 testudo find persons --verge nav-pensjon --count 10 --env tt02 --format csv \
-  --columns personIdentifier,userId,partyUuid,wardPersonIdentifier,wardPartyUuid
+  --columns party.personIdentifier,party.user.userId,party.partyUuid,externalRoles.from.party.personIdentifier,externalRoles.from.party.partyUuid
 ```
 
 **Persons with something special.** Write your own KQL for Folkeregisteret.
@@ -795,7 +896,7 @@ The field names are the ones Tenor uses:
 
 ```bash
 testudo find persons --count 10 --env at23 --kql 'personstatus:"bosatt" AND sivilstand:"gift"' \
-  --format csv --columns personIdentifier,userId,partyUuid
+  --format csv --columns party.personIdentifier,party.user.userId,party.partyUuid
 ```
 
 **One file per environment:**
@@ -803,7 +904,7 @@ testudo find persons --count 10 --env at23 --kql 'personstatus:"bosatt" AND sivi
 ```bash
 for env in at22 at23 tt02 yt01; do
   testudo find organizations --count 20 --env $env --format csv \
-    --columns organizationIdentifier,partyUuid,ssn,userId,userPartyUuid \
+    --columns organisasjonsnummer,party.partyUuid,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId,externalRoles.to.party.partyUuid \
     --out ../../K6/testdata/my-area/organizations/$env.csv
 done
 ```
@@ -811,7 +912,9 @@ done
 ### Reading the file in K6
 
 Give new files testudo's column names, so they can be made again without
-renaming anything. Then read them in `setup()`:
+renaming anything. The names are paths with dots, and sometimes brackets, so
+read them with brackets in K6.
+Then read the file in `setup()`:
 
 ```js
 import { fetchTestData, getItemFromList } from "../../../helpers.js";
@@ -822,7 +925,8 @@ export function setup() {
 
 export default function (rows) {
     const row = getItemFromList(rows);
-    // row.organizationIdentifier, row.partyUuid, row.ssn, row.userId, row.userPartyUuid
+    // row.organisasjonsnummer, row["party.partyUuid"], row["externalRoles.to.party.personIdentifier"],
+    // row["externalRoles.to.party.user.userId"], row["externalRoles.to.party.partyUuid"]
 }
 ```
 
@@ -1009,7 +1113,14 @@ make fmt      # formats the code
 
 | Folder | Contents |
 | --- | --- |
-| `cmd/` | The commands, their flags and the output (text, JSON, CSV). `serve.go` has the API, and `serve_metrics.go` its metrics. `commands_full.go` and `commands_slim.go` say which commands each build has; the files for the automation commands, and their tests, have the build constraint `//go:build !slim`. |
+| `cmd/` | The root command and `version`. `commands_full.go` and `commands_slim.go` say which commands each build has, and are the only files with a build constraint. |
+| `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
+| `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
+| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `serve`, `notify` and `k6`, so the slim build leaves them out. |
+| `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
+| `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
+| `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
+| `internal/updatecheck/` | Finds out whether a newer build of the release is out, and the warning testudo prints then. |
 | `internal/parties/` | Finding persons and organizations: the Tenor queries and the Register lookup. |
 | `internal/tenor/` | Tenor client and KQL helpers. `tenortest/` has fakes for tests. |
 | `internal/register/` | Register client. `registertest/` has fakes for tests. |
@@ -1023,10 +1134,10 @@ make fmt      # formats the code
 `TestGenerate` in `internal/k6manifest/` runs k6, and fails when it is not on
 PATH. Install k6 before you run the tests.
 
-`internal/parties/personroles_by_unit_type.go`, the person roles of each unit
-type, is made from Tenor. `--person-role` without `--unit-type` searches the
+`internal/parties/personroles_by_unit_type.go`, the roles persons have in each
+unit type, is made from Tenor. `--role` without `--unit-type` searches the
 unit types it has the roles for, and the web page offers only those roles for
-the chosen unit types. Make it again when a unit type or a person role is
+the chosen unit types. Make it again when a unit type or a role in `--role` is
 added, which `TestPersonRolesByUnitType` notices. It reads up to
 500 organizations of each unit type, with the Maskinporten key in
 `~/.testudo.yaml`:
@@ -1035,12 +1146,13 @@ added, which `TestPersonRolesByUnitType` notices. It reads up to
 go test ./internal/parties -run TestGeneratePersonRolesByUnitType -generate -timeout 30m
 ```
 
-`internal/parties/personroles_by_organization_role.go`, the person roles of the
-holders of each organization role, is made the same way, so the web page offers
-only those roles for the chosen organization role. It finds up to 500 holders
-of each role through the enheter the role is in, as `--organization-role`
-does, and reads the hovedenhet of a holder that is an underenhet. Make it again
-when an organization role or a person role is added, which
+`internal/parties/personroles_by_organization_role.go`, the roles persons have
+in the rolleinnehavere of each role in `--rolleinnehaver`, is made the same
+way, so the web page offers only those roles for the chosen role. It finds up
+to 500 rolleinnehavere of each role through the enheter the role is in, as
+`--rolleinnehaver` does, and reads the hovedenhet of one that is an
+underenhet. Make it again when a role in `--rolleinnehaver` or `--role` is
+added, which
 `TestPersonRolesByOrganizationRole` notices:
 
 ```bash
@@ -1059,7 +1171,8 @@ also runs `make build-all` for each build and publishes the binaries as the
 The code is in English. Words from the domain that have no good English
 equivalent stay in Norwegian, for example hovedenhet, underenhet, daglig leder,
 rolleinnehaver and verge, as do field names from Tenor and Enhetsregisteret.
-The person a verge acts for is the ward.
+What testudo outputs has only Tenor's and Register's names; the Go code has a
+few of its own, such as person role for a role in `--role`.
 
 ## Sources
 
@@ -1089,7 +1202,7 @@ What testudo is built on, and where to look when something changes.
 - [API documentation](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/no/index.html):
   role groups and roles in `kildedata`.
 - [Role types](https://data.brreg.no/enhetsregisteret/api/roller/rolletyper):
-  the codes behind `--person-role` and the leader (`DAGL`, `INNH`, `LEDE`,
+  the codes behind `--role` and the leader (`DAGL`, `INNH`, `LEDE`,
   `BOBE` and so on).
 - [Organisasjonsformer](https://data.brreg.no/enhetsregisteret/api/organisasjonsformer):
   the codes behind `--unit-type`, and `BEDR`, `AAFY` and `ADOS` for underenheter.
@@ -1101,7 +1214,9 @@ What testudo is built on, and where to look when something changes.
   how Register imports Enhetsregisteret, for example
   [CcrImportJob.cs](https://github.com/Altinn/altinn-register/blob/main/src/apps/Altinn.Register/src/Altinn.Register/PartyImport/Ccr/CcrImportJob.cs).
   The link from an underenhet to its hovedenhet is the external role
-  `hovedenhet` (or `ikke-naeringsdrivende-hovedenhet`).
+  `hovedenhet` (or `ikke-naeringsdrivende-hovedenhet`). `ExternalRoleAssignment`
+  in Altinn.Register.Contracts is the shape of `externalRoles`: `role`, with
+  `source`, `identifier` and `urn`, and `from` and `to`.
 - [RoleSyncService.cs](https://github.com/Altinn/altinn-auth/blob/main/src/apps/Altinn.AccessManagement/src/Altinn.AccessMgmt.Core/HostedServices/Services/RoleSyncService.cs)
   in altinn-auth: how Access Management syncs the roles from Register, and
   turns the hovedenhet role into the parent of an underenhet.
@@ -1109,7 +1224,8 @@ What testudo is built on, and where to look when something changes.
   the platform access token for Register. K6 uses the same service, see
   [K6/token-generator.js](../../K6/token-generator.js).
 - [altinn-platform-validation-tests#323](https://github.com/Altinn/altinn-platform-validation-tests/issues/323):
-  the column names testudo uses in CSV.
+  the column names the K6 test data uses. testudo's CSV does not follow them,
+  see [Output](#output).
 - [beOmTilgang.ts](https://github.com/Altinn/altinn-access-management-frontend/blob/main/playwright/tenor/commands/beOmTilgang.ts)
   in altinn-access-management-frontend: how the Playwright tests used Tenor
   before testudo.
