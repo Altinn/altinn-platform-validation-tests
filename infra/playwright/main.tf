@@ -1,50 +1,42 @@
-resource "azuread_application" "playwrightreports" {
-  display_name = "playwrightreports-app"
-  web {
-    redirect_uris = [
-      "https://${var.default_host_name}/.auth/login/aad/callback",
-      "https://${var.at23_host_name}/.auth/login/aad/callback",
-      "https://${var.tt02_host_name}/.auth/login/aad/callback",
-    ]
+# The Playwright reports, as the Static Web App playwright-reports-webapp with
+# Entra sign-in. run-playwright-tests.sh deploys a report to production, or to
+# the preview environment of the environment it tests.
+#
+# Each environment has a report server behind /api, as a container app, which
+# serves the files of the reports from the blob container playwright-artifacts:
+# helpers/playwright-report-server. They scale to zero, so they cost nothing
+# while nobody opens a report.
+#
+# A preview environment is made by the first swa deploy --env to it from
+# run-playwright-tests.sh, so it must exist before it is added to
+# preview_environments.
+module "reports" {
+  source = "../modules/static-web-app"
 
-    implicit_grant {
-      access_token_issuance_enabled = false
-      id_token_issuance_enabled     = true
-    }
+  name                  = "playwright-reports-webapp"
+  resource_group_name   = azurerm_resource_group.playwright.name
+  location              = azurerm_resource_group.playwright.location
+  app_registration_name = "playwrightreports-app"
+  preview_environments  = var.preview_environments
+
+  api_name                               = "playwright-report-server"
+  container_registry_name                = var.container_registry_name
+  container_registry_resource_group_name = var.container_registry_resource_group_name
+  api_image                              = "playwright-report-server"
+
+  api_env = {
+    AZURE_STORAGE_ACCOUNT   = azurerm_storage_account.playwright_reports.name
+    AZURE_STORAGE_CONTAINER = azurerm_storage_container.playwright_artifacts.name
   }
-  sign_in_audience = "AzureADMyOrg"
+  api_secrets    = { "storage-key" = azurerm_storage_account.playwright_reports.primary_access_key }
+  api_secret_env = { AZURE_STORAGE_KEY = "storage-key" }
 }
 
-resource "azuread_service_principal" "playwrightreports" {
-  client_id = azuread_application.playwrightreports.client_id
-}
-
-resource "azuread_application_password" "playwrightreports" {
-  application_id = azuread_application.playwrightreports.id
-  rotate_when_changed = {
-    rotation = time_rotating.rotation.id
-  }
-}
-
-resource "time_rotating" "rotation" {
-  rotation_days = 365
-}
-
-resource "azurerm_static_web_app" "playwrightreports" {
-  name                = "playwright-reports-webapp"
-  resource_group_name = azurerm_resource_group.playwright.name
-  location            = azurerm_resource_group.playwright.location
-  sku_tier            = "Standard"
-  sku_size            = "Standard"
-
-  app_settings = {
-    "AZURE_CLIENT_ID"     = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.playwright.vault_uri}secrets/${azurerm_key_vault_secret.azureclientid.name}/)"
-    "AZURE_CLIENT_SECRET" = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.playwright.vault_uri}secrets/${azurerm_key_vault_secret.azureclientsecret.name}/)"
-  }
-
-  identity {
-    type = "SystemAssigned"
-  }
-
-  preview_environments_enabled = true
+# The Static Web App is kept, so its addresses, its deployment token in the
+# Secret swa-app-token and its preview environments stay. Its app registration
+# is replaced by the module's, and its app settings get the new client ID and
+# secret instead of Key Vault references.
+moved {
+  from = azurerm_static_web_app.playwrightreports
+  to   = module.reports.azurerm_static_web_app.this
 }

@@ -8,28 +8,10 @@ variable "subscription_id" {
   sensitive = true
 }
 
-variable "system_identity_object_id" {
-  type      = string
-  sensitive = true
-}
-
-variable "default_host_name" {
-  type      = string
-  sensitive = false
-}
-variable "at23_host_name" {
-  type      = string
-  sensitive = false
-}
-variable "tt02_host_name" {
-  type      = string
-  sensitive = false
-}
-
 variable "preview_environments" {
-  type      = set(string)
-  sensitive = false
-  default   = ["at23", "tt02"]
+  description = "Preview environments of the Static Web App, one for each environment the tests run in except prod"
+  type        = set(string)
+  default     = ["at23", "tt02"]
 }
 
 variable "container_registry_name" {

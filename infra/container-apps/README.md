@@ -5,14 +5,14 @@ of this repository share, and the Log Analytics workspace
 `validation-tests-apps-logs` their logs go to, in the resource group
 `validation-tests-container-apps-rg`.
 
-Each app is made in its own root with the
-[container app module](../modules/container-app/README.md), which looks the
+Each app is behind a Static Web App, and made in its own root with the
+[Static Web App module](../modules/static-web-app/README.md), which looks the
 environment up by name and says how to add an app:
 
 | App | Root |
 | --- | --- |
 | `testudo`, testudo serve behind the testudo web page | [infra/testudo-web](../testudo-web/README.md) |
-| `playwright-report-server` and `playwright-report-server-<environment>`, behind the Playwright reports | [infra/playwright](../../helpers/playwright-report-server/README.md) |
+| `playwright-report-server` and `playwright-report-server-<environment>`, behind the Playwright reports | [infra/playwright](../playwright/main.tf), see [the report server](../../helpers/playwright-report-server/README.md) |
 
 An app's address is its name followed by the environment's domain,
 `terraform output default_domain`, for example

@@ -19,8 +19,7 @@ this repository share, made in [infra/container-apps](../container-apps/README.m
 | File | What it makes |
 | --- | --- |
 | `base.tf` | The resource group `testudo-rg`, and the Key Vault with the configuration of testudo serve. |
-| `api.tf` | testudo serve as the container app `testudo` in the shared environment, linked to the Static Web App, made with the [container app module](../modules/container-app/README.md). |
-| `web.tf` | The Static Web App `testudo-web`, and the app registration `testudo-web` it signs people in with. |
+| `web.tf` | The Static Web App `testudo-web`, the app registration `testudo-web` it signs people in with, and testudo serve behind it as the container app `testudo`, made with the [Static Web App module](../modules/static-web-app/README.md). |
 | `staticwebapp.config.json` | Sign-in for the whole page, `/api` included. The workflow puts the tenant into it. |
 
 ## How it fits together

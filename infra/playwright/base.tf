@@ -3,40 +3,6 @@ resource "azurerm_resource_group" "playwright" {
   location = "West Europe"
 }
 
-resource "azurerm_key_vault" "playwright" {
-  name                       = "playwright-keyvault-6546"
-  location                   = azurerm_resource_group.playwright.location
-  resource_group_name        = azurerm_resource_group.playwright.name
-  tenant_id                  = var.tenant_id
-  sku_name                   = "premium"
-  soft_delete_retention_days = 7
-
-  rbac_authorization_enabled = false # By default, but I should double check
-
-  access_policy {
-    tenant_id          = var.tenant_id
-    object_id          = var.system_identity_object_id
-    secret_permissions = ["Get"]
-  }
-  access_policy {
-    tenant_id          = var.tenant_id
-    object_id          = data.azurerm_client_config.current.object_id
-    secret_permissions = ["Get", "Set", "List", "Delete", "Purge"]
-  }
-}
-
-resource "azurerm_key_vault_secret" "azureclientsecret" {
-  name         = "azure-client-secret"
-  value        = azuread_application_password.playwrightreports.value
-  key_vault_id = azurerm_key_vault.playwright.id
-}
-
-resource "azurerm_key_vault_secret" "azureclientid" {
-  name         = "azure-client-id"
-  value        = azuread_application.playwrightreports.client_id
-  key_vault_id = azurerm_key_vault.playwright.id
-}
-
 resource "azurerm_storage_management_policy" "playwright_reports" {
   storage_account_id = azurerm_storage_account.playwright_reports.id
 
@@ -73,7 +39,7 @@ resource "azurerm_storage_account" "playwright_reports" {
 
     cors_rule {
       allowed_origins = [
-        "https://${var.default_host_name}"
+        module.reports.url
       ]
 
       allowed_methods = [

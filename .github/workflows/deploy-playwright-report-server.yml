@@ -3,8 +3,8 @@ name: "Deploy the Playwright report server"
 # Builds the image of the Playwright report server,
 # helpers/playwright-report-server, from the commit it runs on, and moves the
 # report server of each environment of the Static Web App with the reports to
-# it, pinned to its digest. The container apps are made in
-# infra/playwright/report_server.tf. It runs when the report server changes on
+# it, pinned to its digest. The container apps are made with the Static Web
+# App, in infra/playwright/main.tf. It runs when the report server changes on
 # main, and can be run by hand.
 #
 # The image is also pushed as latest, which Terraform gives a report server it

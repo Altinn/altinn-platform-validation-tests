@@ -22,9 +22,9 @@ They run in the Container Apps environment the container apps of this
 repository share, [infra/container-apps](../../infra/container-apps/README.md), and
 scale to zero, so they cost nothing while nobody opens a report. Linking makes
 them answer only requests that come through the Static Web App; their own
-addresses answer 401. They are made in
-[`report_server.tf`](../../infra/playwright/report_server.tf), with the
-[container app module](../../infra/modules/container-app/README.md).
+addresses answer 401. They are made with the Static Web App, in
+[`infra/playwright/main.tf`](../../infra/playwright/main.tf), by the
+[Static Web App module](../../infra/modules/static-web-app/README.md).
 
 | Setting | Value |
 | --- | --- |
@@ -81,7 +81,11 @@ To move to the container apps, once:
    set as for [infra/testudo-web](../../infra/testudo-web/README.md#set-it-up), which
    also says which access you need. It deletes the function apps, their plans
    and their storage accounts, makes the three report servers and links each to
-   its environment, and removes the sign-in address of `at22` from the app
-   registration.
+   its environment. It keeps the Static Web App, with its addresses, deployment
+   token and preview environments, but replaces its app registration,
+   `playwrightreports-app`, with a new one of the same name, without the
+   sign-in address of `at22`. The app settings get the new client ID and secret
+   themselves, so the Key Vault `playwright-keyvault-6546`, which only held
+   them, is deleted. Everyone signs in again.
 5. Point the [sanity check](../../K6/api/tests/sanity-checks/function-apps-return-401.js)
    at the new addresses, from `terraform output report_server_fqdns`.

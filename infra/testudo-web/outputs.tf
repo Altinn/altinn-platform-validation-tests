@@ -1,7 +1,7 @@
 output "page_url" {
-  value = "https://${azurerm_static_web_app.testudo.default_host_name}"
+  value = module.web.url
 }
 
 output "container_app_fqdn" {
-  value = module.testudo.fqdn
+  value = module.web.api["production"].fqdn
 }

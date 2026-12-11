@@ -1,54 +1,24 @@
-# The page, helpers/testudo-web, as a Static Web App with Entra sign-in. The
-# Standard plan is needed both to link the container app (api.tf) and to sign
-# in with an app registration of our own.
+# The page, helpers/testudo-web, as the Static Web App testudo-web with Entra
+# sign-in, and testudo serve behind it at /api as the container app testudo,
+# which scales to zero when nobody uses it. The page is only deployed from
+# main, so it has no preview environments.
+module "web" {
+  source = "../modules/static-web-app"
 
-resource "azurerm_static_web_app" "testudo" {
-  name                = "testudo-web"
-  resource_group_name = azurerm_resource_group.testudo.name
-  location            = var.static_web_app_location
-  sku_tier            = "Standard"
-  sku_size            = "Standard"
+  name                    = "testudo-web"
+  resource_group_name     = azurerm_resource_group.testudo.name
+  location                = azurerm_resource_group.testudo.location
+  static_web_app_location = var.static_web_app_location
 
-  # A linked API does not work in preview environments, and the page is only
-  # deployed from main.
-  preview_environments_enabled = false
+  api_name                               = "testudo"
+  container_registry_name                = var.container_registry_name
+  container_registry_resource_group_name = var.container_registry_resource_group_name
+  api_image                              = "testudo"
+  api_args                               = ["serve", "--addr", ":8080", "--config", "/config/testudo-config", "--path-prefix", "/api"]
 
-  # Named in staticwebapp.config.json.
-  app_settings = {
-    AZURE_CLIENT_ID     = azuread_application_registration.testudo_web.client_id
-    AZURE_CLIENT_SECRET = azuread_application_password.testudo_web.value
-  }
-}
-
-# The app registration the page signs in with. Anyone in the tenant may sign
-# in, and nobody outside it.
-resource "azuread_application_registration" "testudo_web" {
-  display_name                       = "testudo-web"
-  sign_in_audience                   = "AzureADMyOrg"
-  implicit_id_token_issuance_enabled = true
-}
-
-# A resource of its own, so the address of the Static Web App can be used
-# without a cycle through its app settings.
-resource "azuread_application_redirect_uris" "testudo_web" {
-  application_id = azuread_application_registration.testudo_web.id
-  type           = "Web"
-  redirect_uris  = ["https://${azurerm_static_web_app.testudo.default_host_name}/.auth/login/aad/callback"]
-}
-
-resource "azuread_service_principal" "testudo_web" {
-  client_id = azuread_application_registration.testudo_web.client_id
-}
-
-# A new password, and new app settings, when this is applied a year or more
-# after the last one.
-resource "time_rotating" "testudo_web" {
-  rotation_days = 365
-}
-
-resource "azuread_application_password" "testudo_web" {
-  application_id = azuread_application_registration.testudo_web.id
-  rotate_when_changed = {
-    rotation = time_rotating.testudo_web.id
-  }
+  # Mounted as the file /config/testudo-config. A secret name cannot have a
+  # dot, so testudo reads the file without an extension as YAML.
+  api_key_vault_id       = azurerm_key_vault.testudo.id
+  api_key_vault_secrets  = { "testudo-config" = azurerm_key_vault_secret.testudo_config.versionless_id }
+  api_secret_volume_path = "/config"
 }
