@@ -1,0 +1,117 @@
+name: "Terraform container apps"
+
+# Plans infra/container-apps, the Container Apps environment the container apps
+# of this repository share, on pull requests that change it, and plans and
+# applies it when they are merged to main. It can also be run by hand.
+#
+# It uses the Terraform actions of altinn-platform, as its own workflows and
+# info.altinn.no do. They keep the state in the container tfstates of the
+# storage account terraformstate5511, in another subscription than the
+# resources, under github.com/<repository>/environments/test/<state name>, and
+# post the plan on the pull request. On main, the plan job stores its plan file
+# beside the state, and the apply job applies that file.
+#
+# The plan job signs in through the environment plan, which every branch may
+# use, and the apply job through the environment test, which only main may use.
+# Both pass oidc_value test, which only names the state, so they read and write
+# the same state.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "infra/container-apps/**"
+      - ".github/workflows/terraform-container-apps.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/container-apps/**"
+      - ".github/workflows/terraform-container-apps.yml"
+  workflow_dispatch:
+    inputs:
+      log_level:
+        description: "Terraform log level"
+        required: true
+        default: WARN
+        type: choice
+        options:
+          - INFO
+          - WARN
+          - ERROR
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+# One run at a time, and a run that has started is not cancelled, so an apply
+# is never stopped halfway.
+concurrency:
+  group: "terraform-container-apps"
+  cancel-in-progress: false
+
+env:
+  WORKING_DIRECTORY: ./infra/container-apps
+  TF_STATE_NAME: container-apps.tfstate
+  TF_STATE_RESOURCE_GROUP: altinn-platform-validation-tests
+  TF_STATE_STORAGE_ACCOUNT: terraformstate5511
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    environment: plan
+    env:
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Terraform plan
+        uses: Altinn/altinn-platform/actions/terraform/plan@20185158edd482f2280108f9d95232b233b8ad61 # main
+        with:
+          working_directory: ${{ env.WORKING_DIRECTORY }}
+          oidc_type: environment
+          oidc_value: test
+          arm_client_id: ${{ secrets.AZURE_CLIENT_ID }}
+          arm_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+          arm_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          tf_arm_subscription_id: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
+          tf_arm_resource_group_name: ${{ env.TF_STATE_RESOURCE_GROUP }}
+          tf_arm_storage_account_name: ${{ env.TF_STATE_STORAGE_ACCOUNT }}
+          tf_state_name: ${{ env.TF_STATE_NAME }}
+          tf_log_level: ${{ inputs.log_level || 'WARN' }}
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
+
+  apply:
+    name: Apply
+    needs: plan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: test
+    env:
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Terraform apply
+        uses: Altinn/altinn-platform/actions/terraform/apply@20185158edd482f2280108f9d95232b233b8ad61 # main
+        with:
+          working_directory: ${{ env.WORKING_DIRECTORY }}
+          oidc_type: environment
+          oidc_value: test
+          arm_client_id: ${{ secrets.AZURE_CLIENT_ID }}
+          arm_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+          arm_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          tf_arm_subscription_id: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
+          tf_arm_resource_group_name: ${{ env.TF_STATE_RESOURCE_GROUP }}
+          tf_arm_storage_account_name: ${{ env.TF_STATE_STORAGE_ACCOUNT }}
+          tf_state_name: ${{ env.TF_STATE_NAME }}
+          tf_log_level: ${{ inputs.log_level || 'WARN' }}

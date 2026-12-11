@@ -27,13 +27,40 @@ change the apps and join their environment, so no role is given here.
 
 ## Apply
 
-You need Contributor on the subscription.
+The [Terraform container apps](../../.github/workflows/terraform-container-apps.yml)
+workflow plans this on a pull request that changes it, and posts the plan on
+the pull request. When the pull request is merged, it plans again and applies
+that plan. It uses the Terraform actions of altinn-platform:
+
+| Job | GitHub environment | Does |
+| --- | --- | --- |
+| Plan | `plan`, which every branch may use | Plans. On main, it also stores the plan file beside the state. |
+| Apply | `test`, which only main may use | Applies the stored plan file, on main only. |
+
+The state is in the container `tfstates` of the storage account
+`terraformstate5511`, in another subscription than the resources, under
+`github.com/altinn/altinn-platform-validation-tests/environments/test/container-apps.tfstate`,
+as `providers.tf` says. Both environments need these secrets:
+
+| Secret | Value |
+| --- | --- |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` | The service principal of the environment. |
+| `AZURE_SUBSCRIPTION_ID` | The subscription of the resources. |
+| `AZURE_STATE_SUBSCRIPTION_ID` | The subscription of `terraformstate5511`. |
+
+Both service principals must be able to read and write blobs in the container
+`tfstates`, for example with Storage Blob Data Contributor: a plan locks the
+state, and on main the plan file is stored, fetched and deleted there. The one
+of `plan` must also be able to read everything the plan refreshes, and the one
+of `test` has Contributor on the subscription of the resources.
+
+Apply this before the roots of the apps, which need the environment to exist.
+
+By hand, with Contributor on the subscription, the same state is used:
 
 ```bash
 export TF_VAR_subscription_id=...
 cd infra/container-apps
 terraform init
-terraform apply
+terraform plan
 ```
-
-Apply this before the roots of the apps, which need the environment to exist.
