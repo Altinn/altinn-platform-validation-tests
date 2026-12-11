@@ -4,6 +4,14 @@
 #   docker build -f infra/images/testudo/Dockerfile -t testudo helpers/testudo
 #   docker run --rm -p 8080:8080 -e MASKINPORTEN_CLIENT_ID=... testudo
 #
+# The build argument TAGS gives Go build tags. TAGS=server makes the
+# testudo-server image, with the server build, which has serve and the find
+# commands but not the other commands used in automation, for the container
+# app behind the testudo web page:
+#
+#   docker build -f infra/images/testudo/Dockerfile --build-arg TAGS=server \
+#     -t testudo-server helpers/testudo
+#
 # By default it runs `testudo serve --addr :8080`. The configuration comes from
 # environment variables, or from a file given with --config, for example a
 # mounted secret: `serve --addr :8080 --config /config/testudo.yaml`. See
@@ -16,7 +24,9 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /testudo .
+# Empty for the full build.
+ARG TAGS=""
+RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags="-s -w" -o /testudo .
 
 # distroless has no shell to add a user with, so the testudo user is added to a
 # copy of its passwd and group files here.

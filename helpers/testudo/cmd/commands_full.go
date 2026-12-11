@@ -1,11 +1,13 @@
-//go:build !slim
+//go:build !slim && !server
 
 package cmd
 
 // The full build of testudo: the commands for finding test data, and the
 // commands used in automation. The slim build, made with -tags slim, leaves
-// the automation commands out (commands_slim.go). Each of them is a package
-// that only this file imports, so the slim binary does not contain them.
+// the automation commands out (commands_slim.go), and the server build, made
+// with -tags server, all of them but serve (commands_server.go). Each of them
+// is a package that only these files import, so a binary without a command
+// does not contain it.
 
 import (
 	"github.com/spf13/cobra"

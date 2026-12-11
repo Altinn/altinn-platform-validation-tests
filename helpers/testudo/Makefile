@@ -11,8 +11,9 @@ DIST_DIR := dist
 PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
 # Go build tags. TAGS=slim makes the slim build, with only the commands for
-# finding test data and version, e.g. make build TAGS=slim. Empty is the full
-# build.
+# finding test data and version, e.g. make build TAGS=slim. TAGS=server makes
+# the server build, with those and serve, for the testudo-server image. Empty
+# is the full build.
 TAGS ?=
 TAGS_FLAG = $(if $(TAGS),-tags $(TAGS))
 
@@ -64,12 +65,14 @@ fmt: ## Format the code with gofmt.
 	gofmt -w .
 
 .PHONY: check
-check: ## Check formatting, then run go vet and the tests for the full and the slim build.
+check: ## Check formatting, then run go vet and the tests for the full, the slim and the server build.
 	@files=$$(gofmt -l .); if [ -n "$$files" ]; then echo "Not formatted with gofmt:"; echo "$$files"; exit 1; fi
 	go vet ./...
 	go vet -tags slim ./...
+	go vet -tags server ./...
 	go test ./...
 	go test -tags slim ./...
+	go test -tags server ./...
 
 ##@ Release
 

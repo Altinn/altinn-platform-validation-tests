@@ -17,8 +17,8 @@ func newVersionCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "version",
 		Short: "Show which build of testudo this is",
-		Long: `Show the variant of testudo (full, or slim with only the commands for finding
-test data), the release it was built for (testudo-latest or
+		Long: `Show the variant of testudo (full, slim with only the commands for finding
+test data, or server with those and serve), the release it was built for (testudo-latest or
 testudo-slim-latest, for a binary from a release), the commit it was built
 from, when that commit was made, and the Go version and platform it was built
 for.
@@ -48,7 +48,8 @@ The config file is not read, so this works even when it is broken.`,
 // versionInfo is what testudo version prints. The variant comes from the build
 // tags, which only the command line knows about.
 type versionInfo struct {
-	// Variant is full, or slim for a build with -tags slim.
+	// Variant is full, slim for a build with -tags slim, or server for a build
+	// with -tags server.
 	Variant string `json:"variant"`
 	buildinfo.Info
 }

@@ -18,12 +18,14 @@ func execute(args ...string) (string, error) {
 	return out.String(), err
 }
 
-// The slim build has only the commands for finding test data and version, so
-// a command added to the full build does not end up in it by accident.
+// The slim build has only the commands for finding test data and version, and
+// the server build those and serve, so a command added to the full build does
+// not end up in them by accident.
 func TestCommands(t *testing.T) {
 	want := map[string][]string{
-		"full": {"find", "k6", "notify", "serve", "version"},
-		"slim": {"find", "version"},
+		"full":   {"find", "k6", "notify", "serve", "version"},
+		"slim":   {"find", "version"},
+		"server": {"find", "serve", "version"},
 	}[variant]
 	var got []string
 	for _, c := range newRootCmd().Commands() {
