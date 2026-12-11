@@ -35,7 +35,7 @@ repository, which any root can call:
 
 | Job | GitHub environment | Does |
 | --- | --- | --- |
-| Plan | `dev`, which every branch may use once a reviewer approves the run | Checks the formatting, validates, and plans without locking the state. The result is in the run's summary, the plan in the job's log. |
+| Plan | `dev`, which every branch may use once a reviewer approves the run | Checks the formatting, validates, and plans without locking the state. The plan is in the job's log. |
 | Apply | `test`, which only main may use | On main only: plans again, with the state locked, and applies that plan. |
 
 The state is where the backend block in `providers.tf` says, in the storage

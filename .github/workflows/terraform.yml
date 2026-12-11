@@ -125,18 +125,9 @@ jobs:
 
       - name: Plan
         run: |
-          set +e
-          terraform plan -no-color -lock=false -detailed-exitcode -out=tfplan 2>&1 | tee plan.log
-          code=${PIPESTATUS[0]}
-          set -e
-          {
-            echo "### Plan of \`$WORKING_DIRECTORY\`"
-            echo
-            grep -E '^(Plan: |No changes\.|Error: )' plan.log || echo "No result found. See the log of the job."
-          } >> "$GITHUB_STEP_SUMMARY"
-          rm -f tfplan plan.log
+          trap 'rm -f tfplan' EXIT
           # 0 is no changes, 2 is changes, and 1 is an error.
-          [ "$code" -ne 1 ]
+          terraform plan -no-color -lock=false -detailed-exitcode -out=tfplan || [ $? -eq 2 ]
 
   apply:
     name: Apply
@@ -191,16 +182,6 @@ jobs:
 
       - name: Plan and apply
         run: |
-          set +e
-          {
-            terraform plan -no-color -out=tfplan && terraform apply -no-color tfplan
-          } 2>&1 | tee apply.log
-          code=${PIPESTATUS[0]}
-          set -e
-          {
-            echo "### Apply of \`$WORKING_DIRECTORY\`"
-            echo
-            grep -E '^(Plan: |No changes\.|Apply complete!|Error: )' apply.log || echo "No result found. See the log of the job."
-          } >> "$GITHUB_STEP_SUMMARY"
-          rm -f tfplan apply.log
-          exit "$code"
+          trap 'rm -f tfplan' EXIT
+          terraform plan -no-color -out=tfplan
+          terraform apply -no-color tfplan
