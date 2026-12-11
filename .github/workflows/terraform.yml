@@ -8,8 +8,18 @@ name: "Terraform"
 #       uses: ./.github/workflows/terraform.yml
 #       with:
 #         working_directory: infra/container-apps
+#       secrets:
+#         AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+#         AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+#         AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+#         AZURE_STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
 #
-# The caller needs the permissions contents: read and id-token: write.
+# The caller needs the permissions contents: read and id-token: write, and must
+# pass the four secrets by name. They are environment secrets, and a reusable
+# workflow gets the value of an environment secret only if its caller passes
+# the secret, even though the caller has no environment and so passes an
+# empty value: the job that sets the environment then reads the environment's
+# value. A secret that is not passed is empty, without an error.
 #
 # The plan job runs on every call, in the GitHub environment plan, which every
 # branch may use. It checks the formatting, validates, and plans without
@@ -38,6 +48,21 @@ on:
         required: false
         type: string
         default: "1.17.3"
+    # Each job reads them from its own environment, plan or test. required
+    # only makes a caller that leaves one out fail; the jobs check the values.
+    secrets:
+      AZURE_CLIENT_ID:
+        description: "Client ID of the service principal of the environment"
+        required: true
+      AZURE_TENANT_ID:
+        description: "Tenant of the service principal"
+        required: true
+      AZURE_SUBSCRIPTION_ID:
+        description: "Subscription of the resources"
+        required: true
+      AZURE_STATE_SUBSCRIPTION_ID:
+        description: "Subscription of the storage account with the state"
+        required: true
 
 jobs:
   plan:
