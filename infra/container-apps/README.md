@@ -35,7 +35,7 @@ repository, which any root can call:
 
 | Job | GitHub environment | Does |
 | --- | --- | --- |
-| Plan | `plan`, which every branch may use | Checks the formatting, validates, and plans without locking the state. The result is in the run's summary, the plan in the job's log. |
+| Plan | `dev`, which every branch may use once a reviewer approves the run | Checks the formatting, validates, and plans without locking the state. The plan is in the job's log. |
 | Apply | `test`, which only main may use | On main only: plans again, with the state locked, and applies that plan. |
 
 The state is where the backend block in `providers.tf` says, in the storage
@@ -48,16 +48,21 @@ resources. Both environments need these secrets:
 | `AZURE_SUBSCRIPTION_ID` | The subscription of the resources. |
 | `AZURE_STATE_SUBSCRIPTION_ID` | The subscription of `terraformstate5511`. |
 
-Each service principal needs a federated credential for its environment, with
-the subject `repo:Altinn/altinn-platform-validation-tests:environment:<name>`.
-The one of `plan` must be able to read the state blobs, and everything the plan
-refreshes. The one of `test` has Contributor on the subscription of the
-resources, and must be able to read and write the state blobs, for example with
-Storage Blob Data Contributor.
+Each service principal needs:
+
+- A federated credential for its environment, with the subject
+  `repo:Altinn/altinn-platform-validation-tests:environment:<name>`.
+- Storage Blob Data Contributor on the storage account `terraformstate5511`.
+  With Entra ID auth the backend only calls the blob service, so no role on
+  the subscription of the state is needed. The plan job only reads the state,
+  so Storage Blob Data Reader is enough for `dev`.
+- Access to the resources: `dev` must be able to read everything the plan
+  refreshes, and `test` has Contributor on the subscription of the resources.
 
 Apply this before the roots of the apps, which need the environment to exist.
 
-By hand, with Contributor on the subscription, the same state is used:
+By hand, with Contributor on the subscription and Storage Blob Data Contributor
+on `terraformstate5511`, the same state is used:
 
 ```bash
 export TF_VAR_subscription_id=...

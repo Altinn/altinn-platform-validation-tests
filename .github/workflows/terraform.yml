@@ -8,12 +8,22 @@ name: "Terraform"
 #       uses: ./.github/workflows/terraform.yml
 #       with:
 #         working_directory: infra/container-apps
+#       secrets:
+#         AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+#         AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+#         AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+#         AZURE_STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
 #
-# The caller needs the permissions contents: read and id-token: write.
+# The caller needs the permissions contents: read and id-token: write, and must
+# pass the four secrets by name. They are environment secrets, and a reusable
+# workflow gets the value of an environment secret only if its caller passes
+# the secret, even though the caller has no environment and so passes an
+# empty value: the job that sets the environment then reads the environment's
+# value. A secret that is not passed is empty, without an error.
 #
-# The plan job runs on every call, in the GitHub environment plan, which every
-# branch may use. It checks the formatting, validates, and plans without
-# locking the state, so its service principal only needs to read. The apply job
+# The plan job runs on every call, in the GitHub environment dev, which every
+# branch may use once a reviewer approves the run. It checks the formatting,
+# validates, and plans without locking the state, so it only reads. The apply job
 # runs after it on main, except on pull requests, in the environment test,
 # which only main may use: it plans again, with the state locked, and applies
 # that plan. No plan file leaves the runner, since it holds the values of
@@ -25,6 +35,9 @@ name: "Terraform"
 # their service principal, AZURE_SUBSCRIPTION_ID for the resources, and
 # AZURE_STATE_SUBSCRIPTION_ID for the state. The root gets the subscription and
 # tenant as the variables subscription_id and tenant_id, if it declares them.
+# Each service principal needs a federated credential for its environment, and
+# a blob data role on the state storage account, such as Storage Blob Data
+# Contributor.
 
 on:
   workflow_call:
@@ -38,18 +51,33 @@ on:
         required: false
         type: string
         default: "1.17.3"
+    # Each job reads them from its own environment, dev or test. required
+    # only makes a caller that leaves one out fail; the jobs check the values.
+    secrets:
+      AZURE_CLIENT_ID:
+        description: "Client ID of the service principal of the environment"
+        required: true
+      AZURE_TENANT_ID:
+        description: "Tenant of the service principal"
+        required: true
+      AZURE_SUBSCRIPTION_ID:
+        description: "Subscription of the resources"
+        required: true
+      AZURE_STATE_SUBSCRIPTION_ID:
+        description: "Subscription of the storage account with the state"
+        required: true
 
 jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
-    environment: plan
+    environment: dev
     permissions:
       contents: read
       id-token: write
     env:
       WORKING_DIRECTORY: ${{ inputs.working_directory }}
-      ENVIRONMENT: plan
+      ENVIRONMENT: dev
       ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -97,18 +125,9 @@ jobs:
 
       - name: Plan
         run: |
-          set +e
-          terraform plan -no-color -lock=false -detailed-exitcode -out=tfplan 2>&1 | tee plan.log
-          code=${PIPESTATUS[0]}
-          set -e
-          {
-            echo "### Plan of \`$WORKING_DIRECTORY\`"
-            echo
-            grep -E '^(Plan: |No changes\.|Error: )' plan.log || echo "No result found. See the log of the job."
-          } >> "$GITHUB_STEP_SUMMARY"
-          rm -f tfplan plan.log
+          trap 'rm -f tfplan' EXIT
           # 0 is no changes, 2 is changes, and 1 is an error.
-          [ "$code" -ne 1 ]
+          terraform plan -no-color -lock=false -detailed-exitcode -out=tfplan || [ $? -eq 2 ]
 
   apply:
     name: Apply
@@ -163,16 +182,6 @@ jobs:
 
       - name: Plan and apply
         run: |
-          set +e
-          {
-            terraform plan -no-color -out=tfplan && terraform apply -no-color tfplan
-          } 2>&1 | tee apply.log
-          code=${PIPESTATUS[0]}
-          set -e
-          {
-            echo "### Apply of \`$WORKING_DIRECTORY\`"
-            echo
-            grep -E '^(Plan: |No changes\.|Apply complete!|Error: )' apply.log || echo "No result found. See the log of the job."
-          } >> "$GITHUB_STEP_SUMMARY"
-          rm -f tfplan apply.log
-          exit "$code"
+          trap 'rm -f tfplan' EXIT
+          terraform plan -no-color -out=tfplan
+          terraform apply -no-color tfplan
