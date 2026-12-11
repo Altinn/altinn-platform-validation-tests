@@ -18,10 +18,10 @@ func newVersionCmd() *cobra.Command {
 		Use:   "version",
 		Short: "Show which build of testudo this is",
 		Long: `Show the variant of testudo (full, slim with only the commands for finding
-test data, or server with those and serve), the release it was built for (testudo-latest or
-testudo-slim-latest, for a binary from a release), the commit it was built
-from, when that commit was made, and the Go version and platform it was built
-for.
+test data, or server with only serve), the release it was built for
+(testudo-latest or testudo-slim-latest, for a binary from a release), the
+commit it was built from, when that commit was made, and the Go version and
+platform it was built for.
 
 The commit is only known when testudo is built in a git checkout, for example
 with make build, make install or the testudo-latest release. go run does not

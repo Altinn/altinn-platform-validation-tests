@@ -21,8 +21,8 @@ testudo also makes the Kubernetes manifests that run the K6 tests in the k6
 cluster, see [k6 generate](#k6-generate). `k6 generate`, [serve](#api) and
 [notify playwright](#notify-playwright) are used in automation. The slim
 build, which is the one to use on your own machine, leaves them out, see
-[Download](#download). The server build, in the testudo-server image, keeps
-only `serve` of them, see [API](#api).
+[Download](#download). The server build, in the testudo-server image, has
+only `serve` and `version`, see [API](#api).
 
 - [Install](#install)
 - [Configuration](#configuration)
@@ -115,9 +115,9 @@ make build-all      # dist/ with binaries for Linux, macOS and Windows (amd64 an
 ```
 
 These make the full build. Add `TAGS=slim` for the slim build, for example
-`make install TAGS=slim`. `TAGS=server` makes the server build, the find
-commands, `serve` and `version`, which is only built into the testudo-server
-image and has no release.
+`make install TAGS=slim`. `TAGS=server` makes the server build, with only
+`serve` and `version`, which is only built into the testudo-server image and
+has no release.
 
 Or run it straight from the source:
 
@@ -666,8 +666,8 @@ it is answering.
 The [testudo image](../../infra/images/testudo/Dockerfile) runs
 `testudo serve --addr :8080`, with the configuration from environment variables
 or from a file given with `--config`. The testudo-server image is built from
-the same Dockerfile with the server build, which has no other automation
-commands, for the container app behind the testudo web page.
+the same Dockerfile with the server build, which has only `serve` and
+`version`, for the container app behind the testudo web page.
 
 ### Metrics
 
@@ -1122,7 +1122,7 @@ make fmt      # formats the code
 | `cmd/` | The root command and `version`. `commands_full.go`, `commands_slim.go` and `commands_server.go` say which commands each build has, and are the only files with a build constraint. |
 | `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
 | `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
-| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `notify` and `k6`, and only it and `commands_server.go` import `serve`, so the slim build leaves all three out and the server build all but `serve`. |
+| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
 | `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
 | `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
 | `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |

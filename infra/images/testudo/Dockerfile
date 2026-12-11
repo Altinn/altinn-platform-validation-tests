@@ -5,9 +5,8 @@
 #   docker run --rm -p 8080:8080 -e MASKINPORTEN_CLIENT_ID=... testudo
 #
 # The build argument TAGS gives Go build tags. TAGS=server makes the
-# testudo-server image, with the server build, which has serve and the find
-# commands but not the other commands used in automation, for the container
-# app behind the testudo web page:
+# testudo-server image, with the server build, which has only serve and
+# version, for the container app behind the testudo web page:
 #
 #   docker build -f infra/images/testudo/Dockerfile --build-arg TAGS=server \
 #     -t testudo-server helpers/testudo

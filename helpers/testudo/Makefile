@@ -12,8 +12,8 @@ PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 
 # Go build tags. TAGS=slim makes the slim build, with only the commands for
 # finding test data and version, e.g. make build TAGS=slim. TAGS=server makes
-# the server build, with those and serve, for the testudo-server image. Empty
-# is the full build.
+# the server build, with only serve and version, for the testudo-server image.
+# Empty is the full build.
 TAGS ?=
 TAGS_FLAG = $(if $(TAGS),-tags $(TAGS))
 

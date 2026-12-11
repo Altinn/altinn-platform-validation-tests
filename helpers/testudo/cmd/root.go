@@ -10,7 +10,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/cmd/find"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/updatecheck"
 )
@@ -31,12 +30,7 @@ func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "testudo",
 		Short: rootShort,
-		Long: `testudo finds test persons and organizations that exist both in Tenor and in
-Altinn Register, and prints them as text, JSON or CSV.
-
-` + rootAbout + `
-
-Flags are always written with two dashes, e.g. --count and --help.`,
+		Long:  rootLong,
 		// The config file is read before the command runs. Nothing is written
 		// to stdout here, since stdout is the result.
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
@@ -47,7 +41,7 @@ Flags are always written with two dashes, e.g. --count and --help.`,
 	// Declared here so cobra does not add its own help flag with the -h
 	// shorthand. testudo has no single-dash flags.
 	root.PersistentFlags().Bool("help", false, "Show help for the command")
-	root.AddCommand(find.NewCmd(), newVersionCmd())
-	root.AddCommand(automationCommands()...)
+	root.AddCommand(newVersionCmd())
+	root.AddCommand(buildCommands()...)
 	return root
 }
