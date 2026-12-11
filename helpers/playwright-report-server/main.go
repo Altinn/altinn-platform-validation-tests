@@ -4,7 +4,7 @@
 // passes /api/getreport/<file> on to it, with /api still on the path.
 //
 // It runs as a container app, one for each environment of the Static Web App;
-// see infra/playwright/report-server/README.md.
+// see helpers/playwright-report-server/README.md.
 package main
 
 import (

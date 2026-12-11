@@ -1,4 +1,4 @@
-module github.com/Altinn/altinn-platform-validation-tests/infra/playwright/report-server
+module github.com/Altinn/altinn-platform-validation-tests/helpers/playwright-report-server
 
 go 1.25.0
 

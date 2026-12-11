@@ -1,10 +1,11 @@
-# The report server, report-server/, serves the files of the reports from the
-# blob container playwright-artifacts. Each environment of the Static Web App,
-# production and the preview environments, passes /api/* on to a report server
-# of its own: an environment links one backend, and a container app can be
-# linked to only one place. They run in the Container Apps environment the
-# container apps of this repository share, made in infra/container-apps, and
-# scale to zero, so they cost nothing while nobody opens a report.
+# The report server, helpers/playwright-report-server, serves the files of the
+# reports from the blob container playwright-artifacts. Each environment of the
+# Static Web App, production and the preview environments, passes /api/* on to
+# a report server of its own: an environment links one backend, and a
+# container app can be linked to only one place. They run in the Container Apps
+# environment the container apps of this repository share, made in
+# infra/container-apps, and scale to zero, so they cost nothing while nobody
+# opens a report.
 #
 # A preview environment is made by the first swa deploy --env to it from
 # run-playwright-tests.sh, so it must exist before this is applied.

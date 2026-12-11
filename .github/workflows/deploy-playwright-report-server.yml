@@ -1,10 +1,11 @@
 name: "Deploy the Playwright report server"
 
-# Builds the image of the Playwright report server, infra/playwright/report-server,
-# from the commit it runs on, and moves the report server of each environment of
-# the Static Web App with the reports to it, pinned to its digest. The container
-# apps are made in infra/playwright/report_server.tf. It runs when the report
-# server changes on main, and can be run by hand.
+# Builds the image of the Playwright report server,
+# helpers/playwright-report-server, from the commit it runs on, and moves the
+# report server of each environment of the Static Web App with the reports to
+# it, pinned to its digest. The container apps are made in
+# infra/playwright/report_server.tf. It runs when the report server changes on
+# main, and can be run by hand.
 #
 # The image is also pushed as latest, which Terraform gives a report server it
 # makes, so the image must have been built once before the first apply.
@@ -14,7 +15,7 @@ on:
     branches:
       - main
     paths:
-      - "infra/playwright/report-server/**"
+      - "helpers/playwright-report-server/**"
       - "infra/images/playwright-report-server/**"
       - ".github/workflows/deploy-playwright-report-server.yml"
   workflow_dispatch:
@@ -50,7 +51,7 @@ jobs:
           image: playwright-report-server
           tags: "${{ github.sha }} latest"
           file: infra/images/playwright-report-server/Dockerfile
-          context: infra/playwright/report-server
+          context: helpers/playwright-report-server
 
       # The digest names exactly the image that was pushed, so the report
       # servers run it even when latest moves.

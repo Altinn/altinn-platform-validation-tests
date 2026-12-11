@@ -3,7 +3,7 @@
 An app in the Container Apps environment that the apps of this repository
 share, [infra/container-apps](../../container-apps/README.md), and optionally
 behind a Static Web App. testudo serve ([infra/testudo-web](../../testudo-web/README.md))
-and the Playwright report servers ([infra/playwright](../../playwright/report-server/README.md))
+and the Playwright report servers ([infra/playwright](../../../helpers/playwright-report-server/README.md))
 are made with it.
 
 For an app it makes:

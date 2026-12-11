@@ -2,10 +2,11 @@
 
 Serves the files of the Playwright reports, such as screenshots, videos and
 traces, from the blob container `playwright-artifacts` in the storage account
-`playwrightartifacts6546`, where `run-playwright-tests.sh` uploads them. The
-report itself, on the Static Web App `playwright-reports-webapp`, asks for
-`/api/getreport/<file>`, and the Static Web App passes that on to the report
-server, with `/api` still on the path.
+`playwrightartifacts6546`, where
+[`run-playwright-tests.sh`](../../infra/playwright/run-playwright-tests.sh)
+uploads them. The report itself, on the Static Web App
+`playwright-reports-webapp`, asks for `/api/getreport/<file>`, and the Static
+Web App passes that on to the report server, with `/api` still on the path.
 
 Each environment of the Static Web App, production and the preview
 environments `at23` and `tt02`, has a report server of its own, since an
@@ -18,12 +19,12 @@ place:
 | `at23`, `tt02` | `playwright-report-server-<environment>` |
 
 They run in the Container Apps environment the container apps of this
-repository share, [infra/container-apps](../../container-apps/README.md), and
+repository share, [infra/container-apps](../../infra/container-apps/README.md), and
 scale to zero, so they cost nothing while nobody opens a report. Linking makes
 them answer only requests that come through the Static Web App; their own
 addresses answer 401. They are made in
-[`report_server.tf`](../report_server.tf), with the
-[container app module](../../modules/container-app/README.md).
+[`report_server.tf`](../../infra/playwright/report_server.tf), with the
+[container app module](../../infra/modules/container-app/README.md).
 
 | Setting | Value |
 | --- | --- |
@@ -34,8 +35,8 @@ addresses answer 401. They are made in
 
 ## Deploy
 
-The [Deploy the Playwright report server](../../../.github/workflows/deploy-playwright-report-server.yml)
-workflow builds the image from [its Dockerfile](../../images/playwright-report-server/Dockerfile)
+The [Deploy the Playwright report server](../../.github/workflows/deploy-playwright-report-server.yml)
+workflow builds the image from [its Dockerfile](../../infra/images/playwright-report-server/Dockerfile)
 when the report server changes on main, and moves the report servers to
 it, pinned by digest. It also pushes the image as `latest`, which Terraform
 gives a report server it makes.
@@ -43,7 +44,7 @@ gives a report server it makes.
 Run it on your own machine:
 
 ```bash
-cd infra/playwright/report-server
+cd helpers/playwright-report-server
 go test ./...
 AZURE_STORAGE_ACCOUNT=playwrightartifacts6546 AZURE_STORAGE_KEY=... AZURE_STORAGE_CONTAINER=playwright-artifacts go run .
 curl -o screenshot.png localhost:8080/api/getreport/<file>.png
@@ -55,7 +56,7 @@ The report server used to run as Azure Functions, one function app for each
 environment, published by hand and linked to the preview environments by hand.
 To move to the container apps, once:
 
-1. Apply [infra/container-apps](../../container-apps/README.md).
+1. Apply [infra/container-apps](../../infra/container-apps/README.md).
 2. Run the Deploy the Playwright report server workflow, or merge, so the image
    `playwright-report-server:latest` exists. It warns that the report servers
    are not found, since they do not exist yet.
@@ -77,10 +78,10 @@ To move to the container apps, once:
    ```
 
 4. Apply `infra/playwright`, with `TF_VAR_container_registry_resource_group_name`
-   set as for [infra/testudo-web](../../testudo-web/README.md#set-it-up), which
+   set as for [infra/testudo-web](../../infra/testudo-web/README.md#set-it-up), which
    also says which access you need. It deletes the function apps, their plans
    and their storage accounts, makes the three report servers and links each to
    its environment, and removes the sign-in address of `at22` from the app
    registration.
-5. Point the [sanity check](../../../K6/api/tests/sanity-checks/function-apps-return-401.js)
+5. Point the [sanity check](../../K6/api/tests/sanity-checks/function-apps-return-401.js)
    at the new addresses, from `terraform output report_server_fqdns`.
