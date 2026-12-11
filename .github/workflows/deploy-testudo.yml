@@ -7,10 +7,9 @@ name: "Deploy testudo"
 #   Service of testudo serve, to the testudo namespace of the k6 cluster, with
 #   the testudo image, and waits for the new pod to be ready.
 # - azure moves the container app testudo to the testudo-server image, with the
-#   server build of testudo, which has serve and the find commands but not the
-#   other commands used in automation, and uploads the web page in
-#   helpers/testudo-web to the Static Web App testudo-web, which signs people
-#   in and passes /api on to the container app. Both are made in
+#   server build of testudo, which has only serve and version, and uploads the
+#   web page in helpers/testudo-web to the Static Web App testudo-web, which
+#   signs people in and passes /api on to the container app. Both are made in
 #   infra/testudo-web.
 #
 # The two do not wait for each other, so one failing does not stop the other.

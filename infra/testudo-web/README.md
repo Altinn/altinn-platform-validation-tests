@@ -10,11 +10,11 @@ browser ──► Static Web App testudo-web ──── /api/* ────►
 ```
 
 The container app runs the testudo-server image, with the server build of
-testudo, which has `serve` and the find commands but not the other commands
-used in automation. [testudo serve in the cluster](../k8s/testudo/README.md)
-runs the testudo image, with the full build, deployed by the same workflow. The
-K6 tests there call it directly, and members of
-`AltinnPlatform-K6-Cluster-Testudo-Users` can port-forward to it.
+testudo, which has only `serve` and `version`.
+[testudo serve in the cluster](../k8s/testudo/README.md) runs the testudo
+image, with the full build, deployed by the same workflow. The K6 tests there
+call it directly, and members of `AltinnPlatform-K6-Cluster-Testudo-Users` can
+port-forward to it.
 
 The container app runs in the Container Apps environment the container apps of
 this repository share, made in [infra/container-apps](../container-apps/README.md).
