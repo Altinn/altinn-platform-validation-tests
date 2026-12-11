@@ -41,38 +41,53 @@ this repository share, made in [infra/container-apps](../container-apps/README.m
 
 ## Set it up
 
-You need Contributor on the subscription, Owner or User Access Administrator
-on the registry, for the role assignment that lets testudo serve pull its
-image, and the right to make app registrations in Entra. Apply
-[infra/container-apps](../container-apps/README.md) first.
+The [Terraform testudo web](../../.github/workflows/terraform-testudo-web.yml)
+workflow plans this on a pull request that changes it or the
+[Static Web App module](../modules/static-web-app/README.md), and plans and
+applies it when the pull request is merged. It calls the
+[Terraform workflow](../../.github/workflows/terraform.yml), as
+[infra/container-apps](../container-apps/README.md#apply) does, with the same
+GitHub environments and secrets. The registry `altinnplatformvalidationtests`
+is in the subscription of the state, so the workflow gives
+`AZURE_STATE_SUBSCRIPTION_ID` as its subscription, and its resource group is
+the default of `container_registry_resource_group_name`.
 
-The Deploy testudo workflow signs in as the service principal of the GitHub
-environment `test`, which has Contributor on the subscription, so nothing here
-gives it a role.
+Before the first apply:
 
-1. Give the variables that have no value in the repository, for example as
-   environment variables:
+- Apply [infra/container-apps](../container-apps/README.md), which makes the
+  environment the container app runs in.
+- Give the service principal of the GitHub environment `test`, which
+  applies, what it needs besides Contributor on the subscription and access
+  to the state:
+  - The Microsoft Graph application permission
+    `Application.ReadWrite.OwnedBy`, which an admin must grant, to make the
+    app registration `testudo-web`, its service principal and its password.
+    It owns what it makes, so that is enough to read and change them later.
+  - Owner or User Access Administrator on the registry, for the AcrPull role
+    that lets testudo serve pull its image.
+- The service principal of `dev`, which plans, must be able to read all of
+  this. If it isn't the same as the one of `test`, it also needs
+  `Application.Read.All`, and an access policy with Get and List on the
+  secrets of `testudo-kv-6546`, given after the first apply.
 
-   | Variable | Value |
-   | --- | --- |
-   | `TF_VAR_tenant_id`, `TF_VAR_subscription_id` | The tenant and subscription, as for `infra/playwright`. |
-   | `TF_VAR_container_registry_resource_group_name`, `TF_VAR_container_registry_subscription_id` | The resource group and subscription of the registry `altinnplatformvalidationtests`, which is in another subscription than the resources. |
+The Deploy testudo workflow signs in as the service principal of `test`
+too, which has Contributor on the subscription, so nothing here gives it a
+role.
 
-2. Apply:
+After the first apply:
 
-   ```bash
-   cd infra/testudo-web
-   terraform init
-   terraform apply
-   ```
-
-3. Set the configuration. Terraform makes the Key Vault secret
+1. Set the configuration. Terraform makes the Key Vault secret
    `testudo-config` with a placeholder, and does not touch its value after
-   that, so the keys are never in the Terraform state. Use the same file as
+   that, so the keys are never in the Terraform state. The vault only lets
+   the workflow's service principal in, so give yourself an access policy
+   first, which Contributor on the subscription allows. Use the same file as
    for the Secret in the cluster, see
    [The Secret](../k8s/testudo/README.md#the-secret):
 
    ```bash
+   az keyvault set-policy --name testudo-kv-6546 \
+     --object-id "$(az ad signed-in-user show --query id --output tsv)" \
+     --secret-permissions get list set
    az keyvault secret set --vault-name testudo-kv-6546 --name testudo-config \
      --file path/to/.testudo.yaml
    ```
@@ -85,18 +100,28 @@ gives it a role.
      --revision "$(az containerapp show --name testudo --resource-group testudo-rg --query properties.latestRevisionName --output tsv)"
    ```
 
-4. Run the [Deploy testudo](../../.github/workflows/deploy-testudo.yml)
-   workflow, or merge a change it runs for. It moves the container app to the
-   image built from main and uploads the page. The page is at the address in
-   the output `page_url`:
+2. Run the [Deploy testudo](../../.github/workflows/deploy-testudo.yml)
+   workflow. It moves the container app to the image built from main and
+   uploads the page. The merge that added this ran it too, but its Azure job
+   fails if it runs before the apply has made the Static Web App and the
+   container app. The page is at the address in the output `page_url` of
+   the apply.
 
-   ```bash
-   terraform output page_url
-   ```
+Run the Terraform testudo web workflow by hand at least once a year: the app
+registration's password is renewed when Terraform is applied a year or more
+after the last time, and the Static Web App gets the new one in its app
+settings.
 
-Apply at least once a year: the app registration's password is renewed when
-Terraform is applied a year or more after the last time, and the Static Web
-App gets the new one in its app settings.
+By hand, with the rights above and your own access policy on the vault, the
+same state is used:
+
+```bash
+export TF_VAR_tenant_id=... TF_VAR_subscription_id=...
+export TF_VAR_container_registry_subscription_id=...  # the subscription of the state
+cd infra/testudo-web
+terraform init
+terraform plan
+```
 
 ## Limits
 

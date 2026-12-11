@@ -18,12 +18,20 @@ resource "azurerm_key_vault" "testudo" {
   # that makes testudo serve, so the vault has no access_policy blocks.
 }
 
-# Whoever applies this sets the configuration, see README.md.
+# Lets the Terraform workflow make and read the secret below. It is for whoever
+# applied first, the service principal of the workflow, and stays theirs: if
+# someone else applied, it would otherwise move to them, and the workflow could
+# no longer read the secret. People who set the configuration give themselves
+# their own access policy, see README.md.
 resource "azurerm_key_vault_access_policy" "applier" {
   key_vault_id       = azurerm_key_vault.testudo.id
   tenant_id          = var.tenant_id
   object_id          = data.azurerm_client_config.current.object_id
   secret_permissions = ["Get", "List", "Set", "Delete", "Recover", "Purge"]
+
+  lifecycle {
+    ignore_changes = [object_id]
+  }
 }
 
 # The configuration of testudo serve, the same as .testudo.yaml in the Secret

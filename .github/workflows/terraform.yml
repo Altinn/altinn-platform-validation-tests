@@ -35,6 +35,8 @@ name: "Terraform"
 # their service principal, AZURE_SUBSCRIPTION_ID for the resources, and
 # AZURE_STATE_SUBSCRIPTION_ID for the state. The root gets the subscription and
 # tenant as the variables subscription_id and tenant_id, if it declares them.
+# The registry altinnplatformvalidationtests is in the subscription of the
+# state, so the root also gets that as container_registry_subscription_id.
 # Each service principal needs a federated credential for its environment, and
 # a blob data role on the state storage account, such as Storage Blob Data
 # Contributor.
@@ -84,6 +86,7 @@ jobs:
       STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_VAR_container_registry_subscription_id: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
     defaults:
@@ -147,6 +150,7 @@ jobs:
       STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_VAR_container_registry_subscription_id: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
     defaults:

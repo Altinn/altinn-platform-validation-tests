@@ -1,0 +1,50 @@
+name: "Terraform testudo web"
+
+# Plans infra/testudo-web, the Static Web App of the testudo web page and
+# testudo serve behind it, on pull requests that change it or the Static Web
+# App module, and plans and applies it when they are merged to main, with the
+# Terraform workflow of this repository, terraform.yml. It can also be run by
+# hand. The Deploy testudo workflow deploys the image and the page.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "infra/testudo-web/**"
+      - "infra/modules/static-web-app/**"
+      - ".github/workflows/terraform-testudo-web.yml"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/testudo-web/**"
+      - "infra/modules/static-web-app/**"
+      - ".github/workflows/terraform-testudo-web.yml"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One run at a time for each branch. A new commit to a pull request cancels the
+# plan of the last one, but a run on main is never stopped halfway.
+concurrency:
+  group: "terraform-testudo-web-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  terraform:
+    name: Terraform
+    uses: ./.github/workflows/terraform.yml
+    with:
+      working_directory: infra/testudo-web
+    # Environment secrets, which reach terraform.yml only when passed by name.
+    # Each of its jobs gets the values of its own environment, dev or test.
+    secrets:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      AZURE_STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}

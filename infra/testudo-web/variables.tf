@@ -29,9 +29,10 @@ variable "container_registry_name" {
 variable "container_registry_resource_group_name" {
   description = "Resource group of the registry"
   type        = string
+  default     = "altinn-platform-validation-tests"
 }
 
 variable "container_registry_subscription_id" {
-  description = "Subscription of the registry, which is another than the one of the resources"
+  description = "Subscription of the registry, which is another than the one of the resources. The Terraform workflow gives the one of the state, where the registry is."
   type        = string
 }
