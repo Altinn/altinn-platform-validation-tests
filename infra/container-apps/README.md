@@ -35,7 +35,7 @@ repository, which any root can call:
 
 | Job | GitHub environment | Does |
 | --- | --- | --- |
-| Plan | `plan`, which every branch may use | Checks the formatting, validates, and plans without locking the state. The result is in the run's summary, the plan in the job's log. |
+| Plan | `dev`, which every branch may use once a reviewer approves the run | Checks the formatting, validates, and plans without locking the state. The result is in the run's summary, the plan in the job's log. |
 | Apply | `test`, which only main may use | On main only: plans again, with the state locked, and applies that plan. |
 
 The state is where the backend block in `providers.tf` says, in the storage
@@ -50,10 +50,10 @@ resources. Both environments need these secrets:
 
 Each service principal needs a federated credential for its environment, with
 the subject `repo:Altinn/altinn-platform-validation-tests:environment:<name>`.
-The one of `plan` must be able to read the state blobs, and everything the plan
-refreshes. The one of `test` has Contributor on the subscription of the
-resources, and must be able to read and write the state blobs, for example with
-Storage Blob Data Contributor.
+The one of `dev` must be able to read the state blobs, for example with Storage
+Blob Data Reader, and everything the plan refreshes. The one of `test` has
+Contributor on the subscription of the resources, and must be able to read and
+write the state blobs, for example with Storage Blob Data Contributor.
 
 Apply this before the roots of the apps, which need the environment to exist.
 

@@ -39,7 +39,7 @@ jobs:
     with:
       working_directory: infra/container-apps
     # Environment secrets, which reach terraform.yml only when passed by name.
-    # Each of its jobs gets the values of its own environment, plan or test.
+    # Each of its jobs gets the values of its own environment, dev or test.
     secrets:
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}

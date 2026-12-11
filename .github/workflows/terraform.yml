@@ -21,9 +21,9 @@ name: "Terraform"
 # empty value: the job that sets the environment then reads the environment's
 # value. A secret that is not passed is empty, without an error.
 #
-# The plan job runs on every call, in the GitHub environment plan, which every
-# branch may use. It checks the formatting, validates, and plans without
-# locking the state, so its service principal only needs to read. The apply job
+# The plan job runs on every call, in the GitHub environment dev, which every
+# branch may use once a reviewer approves the run. It checks the formatting,
+# validates, and plans without locking the state, so it only reads. The apply job
 # runs after it on main, except on pull requests, in the environment test,
 # which only main may use: it plans again, with the state locked, and applies
 # that plan. No plan file leaves the runner, since it holds the values of
@@ -48,7 +48,7 @@ on:
         required: false
         type: string
         default: "1.17.3"
-    # Each job reads them from its own environment, plan or test. required
+    # Each job reads them from its own environment, dev or test. required
     # only makes a caller that leaves one out fail; the jobs check the values.
     secrets:
       AZURE_CLIENT_ID:
@@ -68,13 +68,13 @@ jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
-    environment: plan
+    environment: dev
     permissions:
       contents: read
       id-token: write
     env:
       WORKING_DIRECTORY: ${{ inputs.working_directory }}
-      ENVIRONMENT: plan
+      ENVIRONMENT: dev
       ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
