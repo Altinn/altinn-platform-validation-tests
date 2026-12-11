@@ -19,9 +19,8 @@ this repository share, made in [infra/container-apps](../container-apps/README.m
 | File | What it makes |
 | --- | --- |
 | `base.tf` | The resource group `testudo-rg`, and the Key Vault with the configuration of testudo serve. |
-| `api.tf` | testudo serve as the container app `testudo`, in the shared environment, and the identity it pulls its image and reads its configuration with. |
-| `web.tf` | The Static Web App `testudo-web`, its link to the container app, and the app registration `testudo-web` it signs people in with. |
-| `deployer.tf` | Lets the Deploy testudo workflow update the container app and upload the page. |
+| `api.tf` | testudo serve as the container app `testudo` in the shared environment, linked to the Static Web App, made with the [container app module](../modules/container-app/README.md). |
+| `web.tf` | The Static Web App `testudo-web`, and the app registration `testudo-web` it signs people in with. |
 | `staticwebapp.config.json` | Sign-in for the whole page, `/api` included. The workflow puts the tenant into it. |
 
 ## How it fits together
@@ -43,9 +42,14 @@ this repository share, made in [infra/container-apps](../container-apps/README.m
 
 ## Set it up
 
-You need Owner, or User Access Administrator, on the subscription and on the
-registry, for the role assignments, and the right to make app registrations
-in Entra. Apply [infra/container-apps](../container-apps/README.md) first.
+You need Contributor on the subscription, Owner or User Access Administrator
+on the registry, for the role assignment that lets testudo serve pull its
+image, and the right to make app registrations in Entra. Apply
+[infra/container-apps](../container-apps/README.md) first.
+
+The Deploy testudo workflow signs in as the service principal of the GitHub
+environment `test`, which has Contributor on the subscription, so nothing here
+gives it a role.
 
 1. Give the variables that have no value in the repository, for example as
    environment variables:
@@ -54,7 +58,6 @@ in Entra. Apply [infra/container-apps](../container-apps/README.md) first.
    | --- | --- |
    | `TF_VAR_tenant_id`, `TF_VAR_subscription_id` | The tenant and subscription, as for `infra/playwright`. |
    | `TF_VAR_container_registry_resource_group_name` | The resource group of the registry `altinnplatformvalidationtests`. |
-   | `TF_VAR_deployer_object_id` | The object ID of the service principal of the GitHub environment `test`, whose client ID is `AZURE_CLIENT_ID` there. |
 
 2. Apply:
 

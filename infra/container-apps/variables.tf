@@ -8,8 +8,3 @@ variable "location" {
   type        = string
   default     = "norwayeast"
 }
-
-variable "deployer_object_id" {
-  description = "Object ID of the service principal the deploy workflows sign in as, AZURE_CLIENT_ID of the GitHub environment test"
-  type        = string
-}

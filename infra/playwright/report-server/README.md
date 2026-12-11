@@ -22,7 +22,8 @@ repository share, [infra/container-apps](../../container-apps/README.md), and
 scale to zero, so they cost nothing while nobody opens a report. Linking makes
 them answer only requests that come through the Static Web App; their own
 addresses answer 401. They are made in
-[`report_server.tf`](../report_server.tf).
+[`report_server.tf`](../report_server.tf), with the
+[container app module](../../modules/container-app/README.md).
 
 | Setting | Value |
 | --- | --- |
@@ -76,10 +77,10 @@ To move to the container apps, once:
    ```
 
 4. Apply `infra/playwright`, with `TF_VAR_container_registry_resource_group_name`
-   and `TF_VAR_deployer_object_id` set as for
-   [infra/testudo-web](../../testudo-web/README.md#set-it-up). It deletes the
-   function apps, their plans and their storage accounts, makes the three
-   report servers and links each to its environment, and removes the sign-in
-   address of `at22` from the app registration.
+   set as for [infra/testudo-web](../../testudo-web/README.md#set-it-up), which
+   also says which access you need. It deletes the function apps, their plans
+   and their storage accounts, makes the three report servers and links each to
+   its environment, and removes the sign-in address of `at22` from the app
+   registration.
 5. Point the [sanity check](../../../K6/api/tests/sanity-checks/function-apps-return-401.js)
    at the new addresses, from `terraform output report_server_fqdns`.

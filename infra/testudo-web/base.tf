@@ -14,19 +14,16 @@ resource "azurerm_key_vault" "testudo" {
   soft_delete_retention_days = 7
   rbac_authorization_enabled = false
 
-  # Whoever applies this sets the configuration, see README.md.
-  access_policy {
-    tenant_id          = var.tenant_id
-    object_id          = data.azurerm_client_config.current.object_id
-    secret_permissions = ["Get", "List", "Set", "Delete", "Recover", "Purge"]
-  }
+  # The access policies are resources of their own, here and in the module
+  # that makes testudo serve, so the vault has no access_policy blocks.
+}
 
-  # testudo serve reads its configuration.
-  access_policy {
-    tenant_id          = var.tenant_id
-    object_id          = azurerm_user_assigned_identity.testudo.principal_id
-    secret_permissions = ["Get"]
-  }
+# Whoever applies this sets the configuration, see README.md.
+resource "azurerm_key_vault_access_policy" "applier" {
+  key_vault_id       = azurerm_key_vault.testudo.id
+  tenant_id          = var.tenant_id
+  object_id          = data.azurerm_client_config.current.object_id
+  secret_permissions = ["Get", "List", "Set", "Delete", "Recover", "Purge"]
 }
 
 # The configuration of testudo serve, the same as .testudo.yaml in the Secret
@@ -41,4 +38,6 @@ resource "azurerm_key_vault_secret" "testudo_config" {
   lifecycle {
     ignore_changes = [value]
   }
+
+  depends_on = [azurerm_key_vault_access_policy.applier]
 }

@@ -30,8 +30,3 @@ variable "container_registry_resource_group_name" {
   description = "Resource group of the registry"
   type        = string
 }
-
-variable "deployer_object_id" {
-  description = "Object ID of the service principal the Deploy testudo workflow signs in as, AZURE_CLIENT_ID of the GitHub environment test"
-  type        = string
-}

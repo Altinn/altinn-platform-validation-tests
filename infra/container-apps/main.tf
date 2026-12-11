@@ -24,13 +24,3 @@ resource "azurerm_container_app_environment" "container_apps" {
   logs_destination           = "log-analytics"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.container_apps.id
 }
-
-# The deploy workflows move container apps to new images. Changing a container
-# app needs join on its environment, which Contributor has. Each app's root lets
-# the service principal change the app itself.
-resource "azurerm_role_assignment" "deployer" {
-  scope                = azurerm_container_app_environment.container_apps.id
-  role_definition_name = "Contributor"
-  principal_id         = var.deployer_object_id
-  principal_type       = "ServicePrincipal"
-}

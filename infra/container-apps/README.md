@@ -5,7 +5,9 @@ of this repository share, and the Log Analytics workspace
 `validation-tests-apps-logs` their logs go to, in the resource group
 `validation-tests-container-apps-rg`.
 
-Each app is made in its own root, which looks the environment up by name:
+Each app is made in its own root with the
+[container app module](../modules/container-app/README.md), which looks the
+environment up by name and says how to add an app:
 
 | App | Root |
 | --- | --- |
@@ -19,19 +21,16 @@ An app's address is its name followed by the environment's domain,
 Neither the environment nor the workspace costs anything by itself. The apps
 are paid for by the second while a replica runs, and the logs by the GB.
 
-The service principal of the GitHub environment `test`, which the deploy
-workflows sign in as, gets Contributor on the environment: changing a container
-app needs join on its environment. Each app's root lets it change the app
-itself.
+The deploy workflows sign in as the service principal of the GitHub
+environment `test`. It has Contributor on the subscription, which lets it
+change the apps and join their environment, so no role is given here.
 
 ## Apply
 
-You need Owner, or User Access Administrator, on the subscription, for the
-role assignment.
+You need Contributor on the subscription.
 
 ```bash
 export TF_VAR_subscription_id=...
-export TF_VAR_deployer_object_id=...   # the service principal of the GitHub environment test
 cd infra/container-apps
 terraform init
 terraform apply

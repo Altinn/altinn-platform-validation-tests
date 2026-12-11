@@ -1,6 +1,6 @@
 # The page, helpers/testudo-web, as a Static Web App with Entra sign-in. The
-# Standard plan is needed both to link the container app and to sign in with an
-# app registration of our own.
+# Standard plan is needed both to link the container app (api.tf) and to sign
+# in with an app registration of our own.
 
 resource "azurerm_static_web_app" "testudo" {
   name                = "testudo-web"
@@ -17,22 +17,6 @@ resource "azurerm_static_web_app" "testudo" {
   app_settings = {
     AZURE_CLIENT_ID     = azuread_application_registration.testudo_web.client_id
     AZURE_CLIENT_SECRET = azuread_application_password.testudo_web.value
-  }
-}
-
-# Requests for /api/* go to testudo serve, with /api still on the path. Linking
-# also sets up sign-in on the container app, outside Terraform, so it answers
-# only requests that come through the Static Web App.
-resource "azapi_resource" "testudo_web_api" {
-  type      = "Microsoft.Web/staticSites/linkedBackends@2024-04-01"
-  name      = "testudo"
-  parent_id = azurerm_static_web_app.testudo.id
-
-  body = {
-    properties = {
-      backendResourceId = azurerm_container_app.testudo.id
-      region            = data.azurerm_container_app_environment.shared.location
-    }
   }
 }
 
