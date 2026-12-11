@@ -69,20 +69,28 @@ Start testudo serve, from the full build, and allow the page:
 testudo serve --cors-origin http://localhost:8081
 ```
 
-Serve this folder, from the root of the repository:
+Serve this folder, from this folder:
 
 ```bash
-npm run serve:testudo-web
+npm install
+npm run serve
 ```
+
+`npm run lint` checks the JavaScript.
 
 Open <http://localhost:8081>. Changes to the files show when you reload the page.
 
 ## Deploy
 
+The page files are deployed as they are, with no build: `index.html`,
+`style.css`, `config.json` and the `.js` files. `package.json`,
+`package-lock.json`, `eslint.config.mjs` and `node_modules` are only for
+linting and serving the page locally, and are left out.
+
 The [Deploy testudo](../../.github/workflows/deploy-testudo.yml) workflow
-uploads the folder as it is, with no build, to an Azure Static Web App with
-Entra sign-in, and testudo serve behind it at `/api`. It runs when the page
-changes on main. How it is set up, and who may sign in, is in
+uploads the page files to an Azure Static Web App with Entra sign-in, and
+testudo serve behind it at `/api`. It runs when the page changes on main. How
+it is set up, and who may sign in, is in
 [infra/testudo-web](../../infra/testudo-web/README.md).
 
 To serve the page somewhere else, write the address of testudo serve into

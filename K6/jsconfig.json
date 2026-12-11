@@ -12,7 +12,7 @@
         "strict": true
     },
     "include": [
-        "K6/**/*.js",
-        "K6/types/*.d.ts"
+        "**/*.js",
+        "types/*.d.ts"
     ]
 }

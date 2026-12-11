@@ -7,7 +7,7 @@
 // written out in full where check() is called. Values that help diagnose a failure
 // belong in the failure log instead.
 //
-// Usage: node hack/find_checks_with_dynamic_names.mjs [directory]   (default: K6)
+// Usage, from K6: node hack/find_checks_with_dynamic_names.mjs [directory]   (default: K6)
 
 import fs from "node:fs";
 import path from "node:path";
@@ -15,8 +15,9 @@ import { fileURLToPath } from "node:url";
 
 import { parse } from "@babel/parser";
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ROOT = path.resolve(process.argv[2] ?? path.join(REPO_ROOT, "K6"));
+const K6_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = path.resolve(K6_ROOT, "..");
+const ROOT = path.resolve(process.argv[2] ?? K6_ROOT);
 
 const EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts"]);
 const IGNORE_DIRS = new Set(["node_modules", ".git"]);

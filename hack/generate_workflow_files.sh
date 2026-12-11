@@ -37,14 +37,3 @@ for team in "${TEAMS[@]}"; do
       hack/run-breakpoint-tests.jsonnet
   done
 done
-
-all_configs=$(find K6/ -type f \( \
-  -name functional.yaml \
-  -o -name smoke.yaml \
-  -o -name healthcheck.yaml \
-  -o -name breakpoint.yaml \
-\))
-
-generate "$WORKFLOWS_DIR/linting.yaml" \
-  --ext-str config_files="$all_configs" \
-  hack/linting.jsonnet

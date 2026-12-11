@@ -5,7 +5,7 @@ set -euo pipefail
 found_non_kebab_case=false
 
 # Loop through all .js files in the current directory and subdirectories
-for file in $(find ./K6 -type f -name "*.js"); do
+for file in $(find ./K6 -name node_modules -prune -o -type f -name "*.js" -print); do
   # Extract the filename from the full path
   filename=$(basename "$file")
 

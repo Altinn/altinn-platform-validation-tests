@@ -944,7 +944,7 @@ export default function (rows) {
 merged, serve `K6/testdata` locally:
 
 ```bash
-npm run serve                                    # from the repo root
+(cd K6 && npm install && npm run serve)         # in another terminal
 USE_LOCAL_TEST_DATA=true k6 run K6/api/tests/my-area/my-test.js
 ```
 

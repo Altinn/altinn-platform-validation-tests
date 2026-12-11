@@ -36,6 +36,11 @@ on:
       - "infra/testudo-web/staticwebapp.config.json"
       - "helpers/testudo/**"
       - "helpers/testudo-web/**"
+      # Only for linting and serving the page locally, not part of the page.
+      - "!helpers/testudo-web/package.json"
+      - "!helpers/testudo-web/package-lock.json"
+      - "!helpers/testudo-web/eslint.config.mjs"
+      - "!helpers/testudo-web/README.md"
       - ".github/workflows/deploy-testudo.yml"
   workflow_dispatch:
 
@@ -141,14 +146,16 @@ jobs:
           az containerapp update --name testudo --resource-group testudo-rg --image "$IMAGE" --output none
           echo "Deployed $IMAGE"
 
-      # The page calls testudo serve at /api on its own origin. The tenant goes
-      # into the sign-in configuration here, so it is not in the repository.
+      # Only the page files, not package.json, eslint.config.mjs and the like,
+      # which are for linting and serving the page locally. The page calls
+      # testudo serve at /api on its own origin. The tenant goes into the
+      # sign-in configuration here, so it is not in the repository.
       - name: Put the page together
         env:
           TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: |
           mkdir testudo-web-site
-          cp -r helpers/testudo-web/. testudo-web-site/
+          cp helpers/testudo-web/*.html helpers/testudo-web/*.css helpers/testudo-web/*.js testudo-web-site/
           echo '{"apiUrl": "/api"}' > testudo-web-site/config.json
           sed "s/__TENANT_ID__/$TENANT_ID/" infra/testudo-web/staticwebapp.config.json > testudo-web-site/staticwebapp.config.json
 
