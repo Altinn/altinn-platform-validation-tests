@@ -25,6 +25,11 @@ variable "container_registry_resource_group_name" {
   type        = string
 }
 
+variable "container_registry_subscription_id" {
+  description = "Subscription of the registry, which is another than the one of the resources"
+  type        = string
+}
+
 variable "report_retention_days" {
   description = "Number of days to retain Playwright reports"
   type        = number

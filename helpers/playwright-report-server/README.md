@@ -78,8 +78,9 @@ To move to the container apps, once:
    ```
 
 4. Apply `infra/playwright`, with `TF_VAR_container_registry_resource_group_name`
-   set to the resource group of the registry `altinnplatformvalidationtests`.
-   You need Contributor on the subscription, Owner or User Access
+   and `TF_VAR_container_registry_subscription_id` set to the resource group
+   and subscription of the registry `altinnplatformvalidationtests`, which is
+   in another subscription than the resources. You need Contributor on the subscription, Owner or User Access
    Administrator on the registry, for the role assignment that lets the report
    servers pull their image, and the right to make app registrations in Entra.
    It deletes the function apps, their plans and their storage accounts, makes

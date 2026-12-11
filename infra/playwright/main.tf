@@ -22,6 +22,7 @@ module "reports" {
   api_name                               = "playwright-report-server"
   container_registry_name                = var.container_registry_name
   container_registry_resource_group_name = var.container_registry_resource_group_name
+  container_registry_subscription_id     = var.container_registry_subscription_id
   api_image                              = "playwright-report-server"
 
   api_env = {
