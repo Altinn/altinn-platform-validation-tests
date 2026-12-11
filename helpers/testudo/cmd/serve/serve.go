@@ -41,6 +41,7 @@ func NewCmd() *cobra.Command {
 	var (
 		addr        string
 		corsOrigins []string
+		pathPrefix  string
 	)
 
 	cmd := &cobra.Command{
@@ -64,10 +65,15 @@ Errors are JSON with an "error" field: 400 for invalid parameters, 404 when
 nothing was found, and 502 when Tenor or Register fails.
 
 The web page in helpers/testudo-web is served from elsewhere. Give its origin
-with --cors-origin, so the browser lets it read the responses.`,
+with --cors-origin, so the browser lets it read the responses.
+
+Behind a proxy that passes on a path prefix of its own, such as /api from
+Azure Static Web Apps, give the prefix with --path-prefix: the endpoints are
+then /api/find/persons and so on, and paths without it are not found.`,
 		Example: `  testudo serve
   testudo serve --addr :8080
   testudo serve --cors-origin http://localhost:8081
+  testudo serve --addr :8080 --path-prefix /api
   curl "localhost:8080/find/persons?env=at23&count=3"
   curl "localhost:8080/find/organizations?env=at23&count=5&unit-type=ENK&columns=organisasjonsnummer,externalRoles.to.party.personIdentifier"
   curl "localhost:8080/find/roles?env=tt02&organisasjonsnummer=310343013"`,
@@ -76,6 +82,9 @@ with --cors-origin, so the browser lets it read the responses.`,
 				if err := validateOrigin(origin); err != nil {
 					return err
 				}
+			}
+			if err := validatePathPrefix(pathPrefix); err != nil {
+				return err
 			}
 			// Tenor is set up once, so a missing Maskinporten key stops the
 			// server at start rather than failing every request.
@@ -88,6 +97,7 @@ with --cors-origin, so the browser lets it read the responses.`,
 				registers:   map[string]*register.Client{},
 				log:         cmd.ErrOrStderr(),
 				corsOrigins: corsOrigins,
+				pathPrefix:  pathPrefix,
 				metrics:     newServeMetrics(),
 			}
 			return s.listen(cmd.Context(), addr)
@@ -102,6 +112,10 @@ with --cors-origin, so the browser lets it read the responses.`,
 		&corsOrigins, "cors-origin", nil,
 		"Origin of a web page that may read the responses, e.g. https://testudo.example.net (comma-separated or repeated for several)",
 	)
+	cmd.Flags().StringVar(
+		&pathPrefix, "path-prefix", "",
+		"Path the endpoints are served under, e.g. /api for /api/find/persons",
+	)
 
 	return cmd
 }
@@ -114,7 +128,9 @@ type server struct {
 	log   io.Writer
 	// corsOrigins are the origins of web pages that may read the responses.
 	corsOrigins []string
-	metrics     *serveMetrics
+	// pathPrefix, such as /api, is in front of every endpoint, or empty.
+	pathPrefix string
+	metrics    *serveMetrics
 
 	mu        sync.Mutex
 	registers map[string]*register.Client
@@ -128,7 +144,37 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET /find/roles", s.findRoles)
 	mux.HandleFunc("GET /options", s.options)
 	mux.Handle(metricsPattern, s.metrics.handler())
-	return s.metrics.count(s.allowOrigins(mux))
+	return s.stripPathPrefix(s.metrics.count(s.allowOrigins(mux)))
+}
+
+// stripPathPrefix takes s.pathPrefix off the path before next routes and
+// counts the request, so the endpoints and the handler label of the metric are
+// the same with and without a prefix. A path outside the prefix is not found.
+func (s *server) stripPathPrefix(next http.Handler) http.Handler {
+	if s.pathPrefix == "" {
+		return next
+	}
+	strip := http.StripPrefix(s.pathPrefix, next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// StripPrefix alone would also take /api off /apifoo.
+		if !strings.HasPrefix(r.URL.Path, s.pathPrefix+"/") {
+			http.NotFound(w, r)
+			return
+		}
+		strip.ServeHTTP(w, r)
+	})
+}
+
+// validatePathPrefix checks that prefix is empty or a path such as /api, which
+// starts with a slash and does not end with one.
+func validatePathPrefix(prefix string) error {
+	if prefix == "" {
+		return nil
+	}
+	if !strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, "/") || strings.ContainsAny(prefix, "?#") {
+		return fmt.Errorf("%w: --path-prefix %q must be a path such as /api, which starts with a slash and does not end with one", errs.Invalid, prefix)
+	}
+	return nil
 }
 
 // allowOrigins lets a web page from one of s.corsOrigins read the responses.
@@ -271,7 +317,7 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET /find/persons, GET /find/organizations, GET /find/roles, GET /options and GET /metrics\n", addr)
+	fmt.Fprintf(s.log, "Listening on %s: GET %[2]s/find/persons, GET %[2]s/find/organizations, GET %[2]s/find/roles, GET %[2]s/options and GET %[2]s/metrics\n", addr, s.pathPrefix)
 	if len(s.corsOrigins) > 0 {
 		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
 	}
