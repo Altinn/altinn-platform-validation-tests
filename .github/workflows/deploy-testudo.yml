@@ -1,19 +1,30 @@
 name: "Deploy testudo"
 
-# Builds the testudo image from the commit it runs on, and applies the manifests
-# in infra/k8s/testudo, the Deployment and Service of testudo serve, to the
-# testudo namespace of the k6 cluster, with the Deployment pinned to the digest
-# of that image. It then waits for the new pod to be ready. It runs when the
-# manifests or testudo change on main, and can be run by hand.
+# Builds the testudo image from the commit it runs on, and deploys testudo serve
+# from that image, pinned to its digest, to two places:
+#
+# - cluster applies the manifests in infra/k8s/testudo, the Deployment and
+#   Service of testudo serve, to the testudo namespace of the k6 cluster, and
+#   waits for the new pod to be ready.
+# - azure moves the container app testudo to the image, and uploads the web
+#   page in helpers/testudo-web to the Static Web App testudo-web, which signs
+#   people in and passes /api on to the container app. Both are made in
+#   infra/testudo-web.
+#
+# The two do not wait for each other, so one failing does not stop the other.
+# It runs when testudo, the page or the manifests change on main, and can be run
+# by hand.
 #
 # The image is pushed as testudo:deploy-<commit>. The "Build and push k6 and
 # testudo images" workflow also builds testudo, as testudo:<commit>, for the
 # k6-action image; the deploy- prefix keeps the two from pushing the same tag,
 # so neither moves a tag the other pushed.
 #
-# The service principal may only apply Deployments and Services in the testudo
-# namespace (the testudo-deploy role in altinn-platform), so the Secret
-# testudo-config is not made here; see infra/k8s/testudo/README.md.
+# The configuration with the keys is not made here: the Secret testudo-config
+# in the cluster (the service principal may only apply Deployments and Services
+# in the testudo namespace, the testudo-deploy role in altinn-platform), and the
+# Key Vault secret testudo-config in Azure. See infra/k8s/testudo/README.md and
+# infra/testudo-web/README.md.
 
 on:
   push:
@@ -22,7 +33,14 @@ on:
     paths:
       - "infra/k8s/testudo/*.yaml"
       - "infra/images/testudo/**"
+      - "infra/testudo-web/staticwebapp.config.json"
       - "helpers/testudo/**"
+      - "helpers/testudo-web/**"
+      # Only for linting and serving the page locally, not part of the page.
+      - "!helpers/testudo-web/package.json"
+      - "!helpers/testudo-web/package-lock.json"
+      - "!helpers/testudo-web/eslint.config.mjs"
+      - "!helpers/testudo-web/README.md"
       - ".github/workflows/deploy-testudo.yml"
   workflow_dispatch:
 
@@ -36,9 +54,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     environment: test
+    outputs:
+      image: ${{ steps.digest.outputs.image }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -59,13 +79,21 @@ jobs:
           file: infra/images/testudo/Dockerfile
           context: helpers/testudo
 
-      # The digest names exactly the image that was pushed, so the pod runs it
-      # even if the tag were pushed again.
+      # The digest names exactly the image that was pushed, so both places run
+      # it even if the tag were pushed again.
       - name: Read the digest of the image
         id: digest
         env:
           IMAGE: ${{ steps.build.outputs.image }}
         run: echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+
+  cluster:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup k8s client
         uses: ./.github/actions/setup-k8s
@@ -77,7 +105,7 @@ jobs:
       # --local changes only the file on the runner, not the cluster.
       - name: Pin the Deployment to the image
         env:
-          IMAGE: ${{ steps.digest.outputs.image }}
+          IMAGE: ${{ needs.build.outputs.image }}
         run: |
           kubectl set image --local -f infra/k8s/testudo/deployment.yaml "testudo=$IMAGE" -o yaml > deployment.yaml
           mv deployment.yaml infra/k8s/testudo/deployment.yaml
@@ -89,5 +117,61 @@ jobs:
       # A pod that never gets ready, for example because the Secret
       # testudo-config is missing or a key in it is wrong, fails the run here.
       - name: Wait for the rollout
-        id: rollout
         run: kubectl rollout status deployment/testudo -n testudo --timeout=5m
+
+  azure:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Log in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The container app scales to zero, so the new revision starts a replica
+      # only at the next request; a configuration that does not work shows up
+      # there and in the logs, not here.
+      - name: Move the container app to the image
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          # Installs the containerapp extension without asking, if this az needs it.
+          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+          az containerapp update --name testudo --resource-group testudo-rg --image "$IMAGE" --output none
+          echo "Deployed $IMAGE"
+
+      # Only the page files, not package.json, eslint.config.mjs and the like,
+      # which are for linting and serving the page locally. The page calls
+      # testudo serve at /api on its own origin. The tenant goes into the
+      # sign-in configuration here, so it is not in the repository.
+      - name: Put the page together
+        env:
+          TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          mkdir testudo-web-site
+          cp helpers/testudo-web/*.html helpers/testudo-web/*.css helpers/testudo-web/*.js testudo-web-site/
+          echo '{"apiUrl": "/api"}' > testudo-web-site/config.json
+          sed "s/__TENANT_ID__/$TENANT_ID/" infra/testudo-web/staticwebapp.config.json > testudo-web-site/staticwebapp.config.json
+
+      # The token is read when it is needed, so it is not kept in GitHub.
+      - name: Read the deployment token
+        id: token
+        run: |
+          token=$(az staticwebapp secrets list --name testudo-web --resource-group testudo-rg --query properties.apiKey --output tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the page
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.token.outputs.token }}
+          action: upload
+          app_location: testudo-web-site
+          skip_app_build: true
+          skip_api_build: true

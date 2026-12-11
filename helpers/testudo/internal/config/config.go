@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -32,9 +33,16 @@ const DefaultEnv = "at23"
 // Without a path it is fine for the file to be missing, since everything can
 // also be set as environment variables. A file that exists but cannot be read
 // is an error.
+//
+// The extension of path says the format. A file without one is read as YAML,
+// as is a secret that Azure Container Apps mounts as a file, named after the
+// secret, which cannot have a dot.
 func Load(path string) error {
 	if path != "" {
 		viper.SetConfigFile(path)
+		if filepath.Ext(path) == "" {
+			viper.SetConfigType("yaml")
+		}
 	} else {
 		home, err := os.UserHomeDir()
 		if err != nil {

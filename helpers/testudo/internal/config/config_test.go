@@ -58,6 +58,19 @@ func TestLoad(t *testing.T) {
 		t.Errorf("hint = %v", WithHint(os.ErrNotExist))
 	}
 
+	// A file without an extension is YAML.
+	viper.Reset()
+	path = filepath.Join(t.TempDir(), "testudo-config")
+	if err := os.WriteFile(path, []byte("at23:\n  API_BASE_URL: from-file-without-extension\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Load(path); err != nil {
+		t.Fatal(err)
+	}
+	if got := For("at23")("API_BASE_URL"); got != "from-file-without-extension" {
+		t.Errorf("API_BASE_URL = %q", got)
+	}
+
 	// A file that is given must exist.
 	viper.Reset()
 	if err := Load(filepath.Join(t.TempDir(), "does-not-exist.yaml")); err == nil {
