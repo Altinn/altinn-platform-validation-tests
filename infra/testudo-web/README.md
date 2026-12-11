@@ -9,9 +9,12 @@ browser ──► Static Web App testudo-web ──── /api/* ────►
             the page, Entra sign-in                      testudo serve --path-prefix /api
 ```
 
-[testudo serve in the cluster](../k8s/testudo/README.md) runs the same image,
-deployed by the same workflow. The K6 tests there call it directly, and members
-of `AltinnPlatform-K6-Cluster-Testudo-Users` can port-forward to it.
+The container app runs the testudo-server image, with the server build of
+testudo, which has `serve` and the find commands but not the other commands
+used in automation. [testudo serve in the cluster](../k8s/testudo/README.md)
+runs the testudo image, with the full build, deployed by the same workflow. The
+K6 tests there call it directly, and members of
+`AltinnPlatform-K6-Cluster-Testudo-Users` can port-forward to it.
 
 The container app runs in the Container Apps environment the container apps of
 this repository share, made in [infra/container-apps](../container-apps/README.md).
@@ -56,6 +59,9 @@ Before the first apply:
 
 - Apply [infra/container-apps](../container-apps/README.md), which makes the
   environment the container app runs in.
+- Have `testudo-server:latest` in the registry, which the container app
+  starts on. The "Build and push k6 and testudo images" workflow pushes it on
+  main.
 - Give the service principal of the GitHub environment `test`, which
   applies, what it needs besides Contributor on the subscription and access
   to the state:

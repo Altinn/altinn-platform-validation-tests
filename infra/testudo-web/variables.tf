@@ -21,7 +21,7 @@ variable "static_web_app_location" {
 }
 
 variable "container_registry_name" {
-  description = "Registry the Deploy testudo workflow pushes the testudo image to"
+  description = "Registry the Deploy testudo workflow pushes the testudo-server image to"
   type        = string
   default     = "altinnplatformvalidationtests"
 }

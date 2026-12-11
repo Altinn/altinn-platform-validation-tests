@@ -41,7 +41,8 @@ hand. It builds the testudo image from that commit, pushes it as
 `testudo:deploy-<commit>`, and applies the manifests with the Deployment pinned
 to the digest of that image, so there is no tag to change. It then waits for
 the new pod to be ready. The Secret must exist first: the workflow cannot make
-it, and without it the pod never starts. The same run deploys the image to
+it, and without it the pod never starts. The same run builds the
+testudo-server image, with the server build of testudo, and deploys it to
 [testudo web in Azure](../../testudo-web/README.md).
 
 By hand, with access to the cluster, which runs the `latest` image from the

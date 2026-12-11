@@ -1,24 +1,27 @@
 name: "Deploy testudo"
 
-# Builds the testudo image from the commit it runs on, and deploys testudo serve
-# from that image, pinned to its digest, to two places:
+# Builds the testudo and testudo-server images from the commit it runs on, and
+# deploys testudo serve from them, each pinned to its digest, to two places:
 #
 # - cluster applies the manifests in infra/k8s/testudo, the Deployment and
-#   Service of testudo serve, to the testudo namespace of the k6 cluster, and
-#   waits for the new pod to be ready.
-# - azure moves the container app testudo to the image, and uploads the web
-#   page in helpers/testudo-web to the Static Web App testudo-web, which signs
-#   people in and passes /api on to the container app. Both are made in
+#   Service of testudo serve, to the testudo namespace of the k6 cluster, with
+#   the testudo image, and waits for the new pod to be ready.
+# - azure moves the container app testudo to the testudo-server image, with the
+#   server build of testudo, which has serve and the find commands but not the
+#   other commands used in automation, and uploads the web page in
+#   helpers/testudo-web to the Static Web App testudo-web, which signs people
+#   in and passes /api on to the container app. Both are made in
 #   infra/testudo-web.
 #
 # The two do not wait for each other, so one failing does not stop the other.
 # It runs when testudo, the page or the manifests change on main, and can be run
 # by hand.
 #
-# The image is pushed as testudo:deploy-<commit>. The "Build and push k6 and
-# testudo images" workflow also builds testudo, as testudo:<commit>, for the
-# k6-action image; the deploy- prefix keeps the two from pushing the same tag,
-# so neither moves a tag the other pushed.
+# The images are pushed as testudo:deploy-<commit> and
+# testudo-server:deploy-<commit>. The "Build and push k6 and testudo images"
+# workflow also builds them, as testudo:<commit> and testudo-server:<commit>;
+# the deploy- prefix keeps the two from pushing the same tag, so neither moves
+# a tag the other pushed.
 #
 # The configuration with the keys is not made here: the Secret testudo-config
 # in the cluster (the service principal may only apply Deployments and Services
@@ -59,6 +62,7 @@ jobs:
     environment: test
     outputs:
       image: ${{ steps.digest.outputs.image }}
+      server-image: ${{ steps.digest.outputs.server-image }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -79,13 +83,26 @@ jobs:
           file: infra/images/testudo/Dockerfile
           context: helpers/testudo
 
-      # The digest names exactly the image that was pushed, so both places run
+      - name: Build and push testudo-server
+        id: build-server
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: testudo-server
+          tags: "deploy-${{ github.sha }}"
+          file: infra/images/testudo/Dockerfile
+          context: helpers/testudo
+          build-args: "TAGS=server"
+
+      # The digest names exactly the image that was pushed, so each place runs
       # it even if the tag were pushed again.
-      - name: Read the digest of the image
+      - name: Read the digests of the images
         id: digest
         env:
           IMAGE: ${{ steps.build.outputs.image }}
-        run: echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+          SERVER_IMAGE: ${{ steps.build-server.outputs.image }}
+        run: |
+          echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+          echo "server-image=$(docker inspect --format '{{index .RepoDigests 0}}' "$SERVER_IMAGE")" >> "$GITHUB_OUTPUT"
 
   cluster:
     needs: build
@@ -139,7 +156,7 @@ jobs:
       # there and in the logs, not here.
       - name: Move the container app to the image
         env:
-          IMAGE: ${{ needs.build.outputs.image }}
+          IMAGE: ${{ needs.build.outputs.server-image }}
         run: |
           # Installs the containerapp extension without asking, if this az needs it.
           az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
