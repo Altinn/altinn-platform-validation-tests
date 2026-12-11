@@ -1,0 +1,40 @@
+name: "Terraform container apps"
+
+# Plans infra/container-apps, the Container Apps environment the container apps
+# of this repository share, on pull requests that change it, and plans and
+# applies it when they are merged to main, with the Terraform workflow of this
+# repository, terraform.yml. It can also be run by hand.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "infra/container-apps/**"
+      - ".github/workflows/terraform-container-apps.yml"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/container-apps/**"
+      - ".github/workflows/terraform-container-apps.yml"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One run at a time for each branch. A new commit to a pull request cancels the
+# plan of the last one, but a run on main is never stopped halfway.
+concurrency:
+  group: "terraform-container-apps-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  terraform:
+    name: Terraform
+    uses: ./.github/workflows/terraform.yml
+    with:
+      working_directory: infra/container-apps
