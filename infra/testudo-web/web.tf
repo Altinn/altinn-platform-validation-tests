@@ -13,6 +13,7 @@ module "web" {
   api_name                               = "testudo"
   container_registry_name                = var.container_registry_name
   container_registry_resource_group_name = var.container_registry_resource_group_name
+  container_registry_subscription_id     = var.container_registry_subscription_id
   api_image                              = "testudo"
   api_args                               = ["serve", "--addr", ":8080", "--config", "/config/testudo-config", "--path-prefix", "/api"]
 

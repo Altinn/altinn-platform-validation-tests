@@ -56,7 +56,7 @@ gives it a role.
    | Variable | Value |
    | --- | --- |
    | `TF_VAR_tenant_id`, `TF_VAR_subscription_id` | The tenant and subscription, as for `infra/playwright`. |
-   | `TF_VAR_container_registry_resource_group_name` | The resource group of the registry `altinnplatformvalidationtests`. |
+   | `TF_VAR_container_registry_resource_group_name`, `TF_VAR_container_registry_subscription_id` | The resource group and subscription of the registry `altinnplatformvalidationtests`, which is in another subscription than the resources. |
 
 2. Apply:
 
