@@ -23,4 +23,12 @@ resource "azurerm_container_app_environment" "container_apps" {
   location                   = azurerm_resource_group.container_apps.location
   logs_destination           = "log-analytics"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.container_apps.id
+
+  # Azure gave the environment this profile when it was made, and keeps it,
+  # since an environment with workload profiles can't be left with none.
+  # Without it here, every plan tries to remove it.
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
