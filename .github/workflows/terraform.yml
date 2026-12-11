@@ -1,0 +1,178 @@
+name: "Terraform"
+
+# Plans, and on main applies, one Terraform root of this repository. A workflow
+# per root calls it with the root's directory, and decides when it runs:
+#
+#   jobs:
+#     terraform:
+#       uses: ./.github/workflows/terraform.yml
+#       with:
+#         working_directory: infra/container-apps
+#
+# The caller needs the permissions contents: read and id-token: write.
+#
+# The plan job runs on every call, in the GitHub environment plan, which every
+# branch may use. It checks the formatting, validates, and plans without
+# locking the state, so its service principal only needs to read. The apply job
+# runs after it on main, except on pull requests, in the environment test,
+# which only main may use: it plans again, with the state locked, and applies
+# that plan. No plan file leaves the runner, since it holds the values of
+# sensitive attributes.
+#
+# The root keeps its state where its backend block says, with Entra ID auth.
+# The state storage account is in another subscription than the resources.
+# Both environments need the secrets AZURE_CLIENT_ID and AZURE_TENANT_ID for
+# their service principal, AZURE_SUBSCRIPTION_ID for the resources, and
+# AZURE_STATE_SUBSCRIPTION_ID for the state. The root gets the subscription and
+# tenant as the variables subscription_id and tenant_id, if it declares them.
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        description: "The Terraform root, such as infra/container-apps"
+        required: true
+        type: string
+      terraform_version:
+        description: "Version of Terraform"
+        required: false
+        type: string
+        default: "1.17.3"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    environment: plan
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      WORKING_DIRECTORY: ${{ inputs.working_directory }}
+      ENVIRONMENT: plan
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Check the secrets
+        run: |
+          missing=""
+          [ -n "$ARM_CLIENT_ID" ] || missing="$missing AZURE_CLIENT_ID"
+          [ -n "$ARM_TENANT_ID" ] || missing="$missing AZURE_TENANT_ID"
+          [ -n "$TF_VAR_subscription_id" ] || missing="$missing AZURE_SUBSCRIPTION_ID"
+          [ -n "$STATE_SUBSCRIPTION_ID" ] || missing="$missing AZURE_STATE_SUBSCRIPTION_ID"
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing secrets::The GitHub environment $ENVIRONMENT has no secret:$missing"
+            exit 1
+          fi
+
+      - name: Check the formatting
+        run: terraform fmt -check -recursive -diff
+
+      - name: Init
+        run: terraform init -backend-config="subscription_id=$STATE_SUBSCRIPTION_ID"
+
+      - name: Validate
+        run: terraform validate -no-color
+
+      - name: Plan
+        run: |
+          set +e
+          terraform plan -no-color -lock=false -detailed-exitcode -out=tfplan 2>&1 | tee plan.log
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### Plan of \`$WORKING_DIRECTORY\`"
+            echo
+            grep -E '^(Plan: |No changes\.|Error: )' plan.log || echo "No result found. See the log of the job."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f tfplan plan.log
+          # 0 is no changes, 2 is changes, and 1 is an error.
+          [ "$code" -ne 1 ]
+
+  apply:
+    name: Apply
+    needs: plan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: test
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      WORKING_DIRECTORY: ${{ inputs.working_directory }}
+      ENVIRONMENT: test
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      STATE_SUBSCRIPTION_ID: ${{ secrets.AZURE_STATE_SUBSCRIPTION_ID }}
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Check the secrets
+        run: |
+          missing=""
+          [ -n "$ARM_CLIENT_ID" ] || missing="$missing AZURE_CLIENT_ID"
+          [ -n "$ARM_TENANT_ID" ] || missing="$missing AZURE_TENANT_ID"
+          [ -n "$TF_VAR_subscription_id" ] || missing="$missing AZURE_SUBSCRIPTION_ID"
+          [ -n "$STATE_SUBSCRIPTION_ID" ] || missing="$missing AZURE_STATE_SUBSCRIPTION_ID"
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing secrets::The GitHub environment $ENVIRONMENT has no secret:$missing"
+            exit 1
+          fi
+
+      - name: Init
+        run: terraform init -backend-config="subscription_id=$STATE_SUBSCRIPTION_ID"
+
+      - name: Plan and apply
+        run: |
+          set +e
+          {
+            terraform plan -no-color -out=tfplan && terraform apply -no-color tfplan
+          } 2>&1 | tee apply.log
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### Apply of \`$WORKING_DIRECTORY\`"
+            echo
+            grep -E '^(Plan: |No changes\.|Apply complete!|Error: )' apply.log || echo "No result found. See the log of the job."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f tfplan apply.log
+          exit "$code"
