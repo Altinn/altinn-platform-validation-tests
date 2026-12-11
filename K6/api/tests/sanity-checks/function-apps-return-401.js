@@ -3,7 +3,6 @@ import http from "k6/http";
 
 export default function () {
     const urls = [
-        "https://playwright-artifacts-function-app-at22.azurewebsites.net/api/getreport/0000ecd9bcc152401e6892e036ec2d6cf0d0260b.png",
         "https://playwright-artifacts-function-app-at23.azurewebsites.net/api/getreport/0000ecd9bcc152401e6892e036ec2d6cf0d0260b.png",
         "https://playwright-artifacts-function-app-tt02.azurewebsites.net/api/getreport/0000ecd9bcc152401e6892e036ec2d6cf0d0260b.png",
         "https://playwright-artifacts-function-app.azurewebsites.net/api/getreport/0000ecd9bcc152401e6892e036ec2d6cf0d0260b.png"
