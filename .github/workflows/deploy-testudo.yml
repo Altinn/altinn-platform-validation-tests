@@ -156,7 +156,9 @@ jobs:
       # encoded. It goes as it is to the Key Vault secret testudo-config, which
       # the container app gives testudo as the environment variable
       # TESTUDO_CONFIG_BASE64. Container Apps fetches a new version within 30
-      # minutes and then restarts the app by itself.
+      # minutes and then restarts the app by itself. Terraform does not manage
+      # the secret, so the keys stay out of its state: this step makes it if
+      # it is missing.
       - name: Write the configuration to the Key Vault
         env:
           TESTUDO_CONFIG_BASE64: ${{ secrets.TESTUDO_CONFIG_BASE64 }}

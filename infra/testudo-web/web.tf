@@ -20,8 +20,9 @@ module "web" {
   # The config file, base64 encoded, as the environment variable testudo reads
   # it from without --config. Container Apps restarts the app by itself when
   # the secret it uses in an environment variable gets a new version, which it
-  # would not for a secret mounted as a file.
+  # would not for a secret mounted as a file. The secret is not a resource
+  # here, see base.tf, so this is its versionless ID.
   api_key_vault_id      = azurerm_key_vault.testudo.id
-  api_key_vault_secrets = { "testudo-config" = azurerm_key_vault_secret.testudo_config.versionless_id }
+  api_key_vault_secrets = { "testudo-config" = "${azurerm_key_vault.testudo.vault_uri}secrets/testudo-config" }
   api_secret_env        = { TESTUDO_CONFIG_BASE64 = "testudo-config" }
 }

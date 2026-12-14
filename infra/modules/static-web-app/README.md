@@ -111,8 +111,11 @@ who has not signed in, `/api` included.
 - **Secrets.** A value in `api_secrets` is stored in the Terraform state, as
   the app registration's password is. A secret that must stay out of it goes
   in Key Vault, with `api_key_vault_id` and `api_key_vault_secrets`, as
-  testudo's configuration does. The app fetches a new version within 30
-  minutes. The module gives the identity an access policy on the vault, so the
+  testudo's configuration does. Write that secret outside Terraform, and give
+  its versionless ID as `<vault_uri>secrets/<name>`: an
+  `azurerm_key_vault_secret` puts the value of the latest version in the
+  state at every refresh, even with `ignore_changes = [value]`. The app
+  fetches a new version within 30 minutes. The module gives the identity an access policy on the vault, so the
   vault must have no `access_policy` blocks of its own: give other access
   policies as `azurerm_key_vault_access_policy` resources too. With
   `api_secret_volume_path`, every secret is a file named after the secret. A

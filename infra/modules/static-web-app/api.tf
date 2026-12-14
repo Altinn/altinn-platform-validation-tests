@@ -52,6 +52,11 @@ resource "azurerm_container_app" "api" {
   container_app_environment_id = data.azurerm_container_app_environment.this.id
   revision_mode                = "Single"
 
+  # The environment has workload profiles, so Azure puts every app on one, the
+  # Consumption profile it declares when none is given. Without it here, every
+  # plan tries to remove it.
+  workload_profile_name = "Consumption"
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.api.id]
