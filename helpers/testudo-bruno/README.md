@@ -2,9 +2,9 @@
 
 A [Bruno](https://www.usebruno.com/) collection for
 [testudo serve](../testudo/README.md#api), the API that finds test persons and
-organizations in Tenor and Register: every endpoint, and examples of what each
-find endpoint can do. It's in Bruno's YAML format (OpenCollection), which Bruno
-3 and newer read.
+organizations in Tenor and Register: its three find endpoints, with examples of
+what each can do. It's in Bruno's YAML format (OpenCollection), which Bruno 3
+and newer read.
 
 ## Use it
 
@@ -32,7 +32,6 @@ The collection's Docs tab, and each folder's and request's, say what they do.
 | `Persons` | `GET /find/persons`: every query parameter, then persons as JSON, with chosen columns, with names as text, by KQL, dead persons, and verges. |
 | `Organizations` | `GET /find/organizations`: every query parameter, then organizations as JSON, by number, enkeltpersonforetak, by the roles of one person, underenheter, organizations with underenheter, and revisorer with their clients. |
 | `Roles` | `GET /find/roles`: every query parameter, then the roles as JSON, and with who holds them. |
-| `Service` | `GET /options`, `GET /openapi.json` and `GET /metrics`. |
 | `environments` | `AT22`, `AT23`, `TT02` and `YT01`. |
 
 In each find folder, the first request has every query parameter, with the

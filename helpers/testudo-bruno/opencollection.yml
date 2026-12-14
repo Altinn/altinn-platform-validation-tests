@@ -40,7 +40,6 @@ docs:
     ## Folders
 
     - **Persons**, **Organizations** and **Roles**: the three find endpoints, as on the testudo web page. The first request in each has every query parameter, with the optional ones turned off: turn them on in the Params tab. The other requests are examples.
-    - **Service**: the choices of the web page, the OpenAPI document, and the metrics.
 
     ## Responses
 
