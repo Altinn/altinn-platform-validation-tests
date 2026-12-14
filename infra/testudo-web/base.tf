@@ -18,11 +18,11 @@ resource "azurerm_key_vault" "testudo" {
   # that makes testudo serve, so the vault has no access_policy blocks.
 }
 
-# Lets the Terraform workflow make and read the secret below. It is for whoever
-# applied first, the service principal of the workflow, and stays theirs: if
-# someone else applied, it would otherwise move to them, and the workflow could
-# no longer read the secret. People who set the configuration give themselves
-# their own access policy, see README.md.
+# Lets the Terraform workflow make and read the secret below, and the Deploy
+# testudo workflow, which signs in as the same service principal, write the
+# configuration to it. It is for whoever applied first, the service principal
+# of the workflows, and stays theirs: if someone else applied, it would
+# otherwise move to them, and the workflows could no longer reach the secret.
 resource "azurerm_key_vault_access_policy" "applier" {
   key_vault_id       = azurerm_key_vault.testudo.id
   tenant_id          = var.tenant_id
@@ -34,13 +34,14 @@ resource "azurerm_key_vault_access_policy" "applier" {
   }
 }
 
-# The configuration of testudo serve, the same as .testudo.yaml in the Secret
-# testudo-config in the k6 cluster. Terraform makes the secret with a
-# placeholder and leaves the value alone after that, so the keys are never in
-# the Terraform state. Set the value by hand, see README.md.
+# The configuration of testudo serve: the same file as .testudo.yaml in the
+# Secret testudo-config in the k6 cluster, base64 encoded. Terraform makes the
+# secret with a placeholder and leaves the value alone after that, so the keys
+# are never in the Terraform state. The Deploy testudo workflow writes the
+# value from the GitHub secret TESTUDO_CONFIG_BASE64, see README.md.
 resource "azurerm_key_vault_secret" "testudo_config" {
   name         = "testudo-config"
-  value        = "# Set by hand, see infra/testudo-web/README.md\n"
+  value        = "# Written by the Deploy testudo workflow, see infra/testudo-web/README.md\n"
   key_vault_id = azurerm_key_vault.testudo.id
 
   lifecycle {

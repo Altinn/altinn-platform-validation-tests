@@ -22,11 +22,12 @@ name: "Deploy testudo"
 # the deploy- prefix keeps the two from pushing the same tag, so neither moves
 # a tag the other pushed.
 #
-# The configuration with the keys is not made here: the Secret testudo-config
-# in the cluster (the service principal may only apply Deployments and Services
-# in the testudo namespace, the testudo-deploy role in altinn-platform), and the
-# Key Vault secret testudo-config in Azure. See infra/k8s/testudo/README.md and
-# infra/testudo-web/README.md.
+# The configuration with the keys comes from two places. azure writes the
+# GitHub secret TESTUDO_CONFIG_BASE64 to the Key Vault secret testudo-config in
+# Azure, see infra/testudo-web/README.md. The Secret testudo-config in the
+# cluster is not made here, since the service principal may only apply
+# Deployments and Services in the testudo namespace (the testudo-deploy role in
+# altinn-platform), see infra/k8s/testudo/README.md.
 
 on:
   push:
@@ -149,6 +150,17 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The configuration of testudo serve, with the keys, is the GitHub secret
+      # TESTUDO_CONFIG_BASE64 of this environment: the config file, base64
+      # encoded. It goes as it is to the Key Vault secret testudo-config, which
+      # the container app gives testudo as the environment variable
+      # TESTUDO_CONFIG_BASE64. Container Apps fetches a new version within 30
+      # minutes and then restarts the app by itself.
+      - name: Write the configuration to the Key Vault
+        env:
+          TESTUDO_CONFIG_BASE64: ${{ secrets.TESTUDO_CONFIG_BASE64 }}
+        run: az keyvault secret set --vault-name testudo-kv-6546 --name testudo-config --value "$TESTUDO_CONFIG_BASE64" --output none
 
       # The container app scales to zero, so the new revision starts a replica
       # only at the next request; a configuration that does not work shows up
