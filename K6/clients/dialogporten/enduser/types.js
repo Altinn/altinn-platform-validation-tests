@@ -109,17 +109,6 @@
  */
 
 /**
- * @typedef {object} V1CommonIdentifierLookup_EndUserIdentifierLookup
- * @property {string} dialogId
- * @property {string} instanceRef
- * @property {string} party
- * @property {V1CommonIdentifierLookup_IdentifierLookupServiceResource} serviceResource
- * @property {V1CommonIdentifierLookup_IdentifierLookupServiceOwner} serviceOwner
- * @property {Array<V1CommonLocalizations_Localization>|null} [title]
- * @property {V1CommonIdentifierLookup_IdentifierLookupAuthorizationEvidence} authorizationEvidence
- */
-
-/**
  * @typedef {object} V1CommonIdentifierLookup_IdentifierLookupAuthorizationEvidence
  * @property {number} currentAuthenticationLevel
  * @property {boolean} viaRole
@@ -145,14 +134,6 @@
  * @typedef {object} V1CommonIdentifierLookup_IdentifierLookupServiceOwner
  * @property {string} orgNumber
  * @property {string} code
- * @property {Array<V1CommonLocalizations_Localization>|null} [name]
- */
-
-/**
- * @typedef {object} V1CommonIdentifierLookup_IdentifierLookupServiceResource
- * @property {string} id
- * @property {boolean} isDelegable
- * @property {number} minimumAuthenticationLevel
  * @property {Array<V1CommonLocalizations_Localization>|null} [name]
  */
 
@@ -218,6 +199,25 @@
 /**
  * @typedef {object} V1EndUserCommon_AcceptedLanguages
  * @property {Array<V1EndUserCommon_AcceptedLanguage>|null} [acceptedLanguage]
+ */
+
+/**
+ * @typedef {object} V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookup
+ * @property {string} dialogId
+ * @property {string} instanceRef
+ * @property {string} party
+ * @property {V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookupServiceResource} serviceResource
+ * @property {V1CommonIdentifierLookup_IdentifierLookupServiceOwner} serviceOwner
+ * @property {Array<V1CommonLocalizations_Localization>|null} [title]
+ * @property {V1CommonIdentifierLookup_IdentifierLookupAuthorizationEvidence} authorizationEvidence
+ */
+
+/**
+ * @typedef {object} V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookupServiceResource
+ * @property {string} id
+ * @property {boolean} isDelegable
+ * @property {number} minimumAuthenticationLevel
+ * @property {Array<V1CommonLocalizations_Localization>|null} [name]
  */
 
 /**
@@ -701,12 +701,10 @@ export const ProblemDetails_Error = undefined;
 export const V1AccessManagementQueriesGetParties_AuthorizedParty = undefined;
 export const V1AccessManagementQueriesGetParties_Parties = undefined;
 export const V1CommonContent_ContentValue = undefined;
-export const V1CommonIdentifierLookup_EndUserIdentifierLookup = undefined;
 export const V1CommonIdentifierLookup_IdentifierLookupAuthorizationEvidence = undefined;
 export const V1CommonIdentifierLookup_IdentifierLookupAuthorizationEvidenceItem = undefined;
 export const V1CommonIdentifierLookup_IdentifierLookupGrantType = undefined;
 export const V1CommonIdentifierLookup_IdentifierLookupServiceOwner = undefined;
-export const V1CommonIdentifierLookup_IdentifierLookupServiceResource = undefined;
 export const V1CommonLocalizations_Localization = undefined;
 export const V1CommonServiceResourceMetadata_ServiceResourceMetadataAccessPackage = undefined;
 export const V1CommonServiceResourceMetadata_ServiceResourceMetadataItem = undefined;
@@ -716,6 +714,8 @@ export const V1CommonServiceResourceMetadata_ServiceResourceMetadataServiceResou
 export const V1EndUserCommonActors_Actor = undefined;
 export const V1EndUserCommon_AcceptedLanguage = undefined;
 export const V1EndUserCommon_AcceptedLanguages = undefined;
+export const V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookup = undefined;
+export const V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookupServiceResource = undefined;
 export const V1EndUserDialogsQueriesGetActivity_Activity = undefined;
 export const V1EndUserDialogsQueriesGetSeenLog_SeenLog = undefined;
 export const V1EndUserDialogsQueriesGetTransmission_Attachment = undefined;
