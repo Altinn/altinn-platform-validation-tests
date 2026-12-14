@@ -218,6 +218,18 @@ type formOptions struct {
 type commandOptions struct {
 	Columns        []string `json:"columns"`
 	DefaultColumns []string `json:"defaultColumns"`
+	// ColumnSources are where each column's value comes from, Tenor or
+	// Register, so the page can group them.
+	ColumnSources map[string]string `json:"columnSources"`
+}
+
+// newCommandOptions are the options of a command with these columns.
+func newCommandOptions(columns, defaultColumns []string) commandOptions {
+	return commandOptions{
+		Columns:        columns,
+		DefaultColumns: defaultColumns,
+		ColumnSources:  finder.ColumnSources(columns),
+	}
 }
 
 // personOptions are the choices for testudo find persons, under the flags'
@@ -269,18 +281,12 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 		Environments: config.Environments,
 		DefaultEnv:   config.DefaultEnv,
 		Persons: personOptions{
-			commandOptions: commandOptions{
-				Columns:        finder.PersonColumns,
-				DefaultColumns: finder.DefaultPersonColumns,
-			},
-			Personstatus: []string{tenor.PersonstatusBosatt, tenor.PersonstatusDoed},
-			Verge:        vergeRoles,
+			commandOptions: newCommandOptions(finder.PersonColumns, finder.DefaultPersonColumns),
+			Personstatus:   []string{tenor.PersonstatusBosatt, tenor.PersonstatusDoed},
+			Verge:          vergeRoles,
 		},
 		Organizations: organizationOptions{
-			commandOptions: commandOptions{
-				Columns:        finder.OrganizationColumns,
-				DefaultColumns: finder.DefaultOrganizationColumns,
-			},
+			commandOptions:       newCommandOptions(finder.OrganizationColumns, finder.DefaultOrganizationColumns),
 			UnitTypes:            parties.UnitTypes,
 			UnitTypeNames:        parties.UnitTypeNames,
 			DefaultUnitType:      parties.DefaultUnitType,
@@ -289,10 +295,7 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 			Rolleinnehaver:       organizationRoles,
 			RoleByRolleinnehaver: parties.PersonRolesByOrganizationRole,
 		},
-		Roles: commandOptions{
-			Columns:        finder.RoleColumns,
-			DefaultColumns: finder.DefaultRoleColumns,
-		},
+		Roles: newCommandOptions(finder.RoleColumns, finder.DefaultRoleColumns),
 	})
 }
 
