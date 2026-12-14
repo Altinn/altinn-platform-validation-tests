@@ -165,6 +165,20 @@ from the section for `--env`, then from the top of the file. The same file can
 therefore be used in CI, where the values come from secrets as environment
 variables.
 
+The whole file can also be given base64 encoded in the environment variable
+`TESTUDO_CONFIG_BASE64`, for example where testudo runs in a container and gets
+its configuration from a secret. It is read instead of `~/.testudo.yaml` when
+`--config` is not given; a file given with `--config` wins. Line breaks in the
+value are left out, so the wrapped output of `base64` works too:
+
+```bash
+export TESTUDO_CONFIG_BASE64="$(base64 -w 0 ~/.testudo.yaml)"
+```
+
+```powershell
+$env:TESTUDO_CONFIG_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.testudo.yaml"))
+```
+
 ## How it picks parties
 
 1. testudo searches Tenor with a KQL query built from your flags. Tenor returns
