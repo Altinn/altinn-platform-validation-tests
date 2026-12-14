@@ -195,18 +195,21 @@ class CorrespondenceClient {
      * Attachment UUID.
      * @param {{[key:string]: string}|null} [labels]
      * Optional k6 request tags.
-     * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
+     * @returns {http.RefinedResponse<"binary">} Exposes the attachment bytes.
      */
     DownloadAttachment(correspondenceId, attachmentId, labels = null) {
         return http.get(
             `${this.FULL_PATH}/${correspondenceId}/attachment/${attachmentId}/download`,
-            requestParams({
-                endpoint: `${this.FULL_PATH}/{correspondenceId}/attachment/{attachmentId}/download`,
-                action: TAGS.DownloadAttachment.action,
-                labels,
-                token: this.tokenGenerator.getToken(),
-                accept: null,
-            }),
+            {
+                ...requestParams({
+                    endpoint: `${this.FULL_PATH}/{correspondenceId}/attachment/{attachmentId}/download`,
+                    action: TAGS.DownloadAttachment.action,
+                    labels,
+                    token: this.tokenGenerator.getToken(),
+                    accept: null,
+                }),
+                responseType: "binary",
+            },
         );
     }
 
