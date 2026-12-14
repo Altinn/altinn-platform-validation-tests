@@ -15,15 +15,8 @@ says how to check it for changes. The models are shared between the clients and 
 The three `Home` endpoints that serve the frontend itself are not covered, as
 they return HTML and not JSON.
 
-The swagger document leaves the response schema out for a fair number of
-endpoints. Where that happens the building block still parses the body, but the
-return type is `object` and the doc comment says the API publishes no schema.
-Actions with an unspecified response, such as approving or rejecting a request,
-return a boolean instead.
-
-The swagger document gives 200 as the success status for every endpoint,
-because the controllers do not declare their status codes with
-`[ProducesResponseType]`. Endpoints that answer 204 No Content are checked
-for 204, the status the controller returns: `DeleteAccessPackageDelegation`,
-`DeleteAgent`, `DeleteAgentAccessPackages`, `DeleteInstanceDelegation`,
-`DeleteReporteeConnection` and `RevokeSingleRights`.
+A few actions, such as changing the reportee or the selected language, answer
+200 with an empty body, and most endpoints that remove something answer 204 No
+Content. Their building blocks return a boolean that says whether the call
+succeeded. The searches and a few lists answer 204 when they find nothing; their
+building blocks then return an empty result.

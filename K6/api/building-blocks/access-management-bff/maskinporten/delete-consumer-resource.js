@@ -27,8 +27,8 @@ export function DeleteConsumerResource(
     let revoked = false;
 
     const succeed = check(res, {
-        "DeleteConsumerResource - status code is 200": (r) =>
-            r.status === 200,
+        "DeleteConsumerResource - status code is 204": (r) =>
+            r.status === 204,
     });
 
     if (!succeed) {

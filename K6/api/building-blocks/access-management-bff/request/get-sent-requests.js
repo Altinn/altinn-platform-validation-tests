@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { GetSentRequestsQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,8 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetSentRequestsQuery|null} [queryParams] Optional query parameters.
  * Use {@link GetSentRequestsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The sent requests. The API does not publish a schema
- * for this response.
+ * @returns {Array<RequestFE>|null} The sent requests.
  */
 export function GetSentRequests(
     requestClient,
@@ -25,7 +25,7 @@ export function GetSentRequests(
         "GetSentRequests",
     );
 
-    /** @type {any} */
+    /** @type {Array<RequestFE>|null} */
     let requests = null;
 
     const succeed = check(res, {

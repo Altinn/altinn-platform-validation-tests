@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { EnrichedResourceRequest } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { GetReceivedResourceRequestsQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,8 +13,8 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetReceivedResourceRequestsQuery|null} [queryParams] Optional query
  * parameters. Use {@link GetReceivedResourceRequestsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The received resource requests. The API does not
- * publish a schema for this response.
+ * @returns {Array<EnrichedResourceRequest>|null} The received resource
+ * requests.
  */
 export function GetReceivedResourceRequests(
     requestClient,
@@ -25,7 +26,7 @@ export function GetReceivedResourceRequests(
         "GetReceivedResourceRequests",
     );
 
-    /** @type {any} */
+    /** @type {Array<EnrichedResourceRequest>|null} */
     let requests = null;
 
     const succeed = check(res, {

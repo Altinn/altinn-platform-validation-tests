@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { IdPortenAuthorizationFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { IdPortenAuthorizationClient } from "../../../../clients/access-management-bff/idporten-authorization/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -9,8 +10,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {IdPortenAuthorizationClient} idPortenAuthorizationClient Client for
  * the ID-porten authorization endpoints.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The authorizations. The API does not publish a schema
- * for this response.
+ * @returns {Array<IdPortenAuthorizationFE>|null} The authorizations.
  */
 export function GetIdPortenAuthorizations(
     idPortenAuthorizationClient,
@@ -21,7 +21,7 @@ export function GetIdPortenAuthorizations(
         "GetIdPortenAuthorizations",
     );
 
-    /** @type {any} */
+    /** @type {Array<IdPortenAuthorizationFE>|null} */
     let authorizations = null;
 
     const succeed = check(res, {

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserAgentDelegationFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserAgentDelegationClient } from "../../../../clients/access-management-bff/system-user-agent-delegation/index.js";
 import { GetAgentSystemUserDelegationsQuery } from "../../../../clients/access-management-bff/system-user-agent-delegation/system-user-agent-delegation.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -14,8 +15,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetAgentSystemUserDelegationsQuery|null} [queryParams] Optional
  * query parameters. Use {@link GetAgentSystemUserDelegationsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The delegations. The API does not publish a schema
- * for this response.
+ * @returns {Array<SystemUserAgentDelegationFE>|null} The delegations.
  */
 export function GetAgentSystemUserDelegations(
     systemUserAgentDelegationClient,
@@ -34,7 +34,7 @@ export function GetAgentSystemUserDelegations(
         "GetAgentSystemUserDelegations",
     );
 
-    /** @type {any} */
+    /** @type {Array<SystemUserAgentDelegationFE>|null} */
     let delegations = null;
 
     const succeed = check(res, {

@@ -14,6 +14,10 @@
  * @property {Array<string>} [To] Party UUIDs the access was given to.
  * @property {Array<string>} [Via] Party UUIDs the access was given via.
  * @property {Array<string>} [By] Party UUIDs of the actors that performed the activity.
+ * @property {Array<string>} [Role] Role UUIDs to filter by.
+ * @property {Array<string>} [Package] Access package UUIDs to filter by.
+ * @property {Array<string>} [Resource] Resource UUIDs to filter by; for Maskinporten, the scope UUIDs.
+ * @property {Array<string>} [Source] UUIDs of the systems the change came through.
  * @property {Array<string>} [TypeId] Activity type UUIDs to filter by.
  * @property {string} [After] Only include activity after this date-time (ISO 8601).
  * @property {string} [Before] Only include activity before this date-time (ISO 8601).
@@ -35,6 +39,10 @@
  * @property {Array<string>} [To] Party UUIDs the access was given to.
  * @property {Array<string>} [Via] Party UUIDs the access was given via.
  * @property {Array<string>} [By] Party UUIDs of the actors that performed the activity.
+ * @property {Array<string>} [Role] Role UUIDs to filter by.
+ * @property {Array<string>} [Package] Access package UUIDs to filter by.
+ * @property {Array<string>} [Resource] Resource UUIDs to filter by; for Maskinporten, the scope UUIDs.
+ * @property {Array<string>} [Source] UUIDs of the systems the change came through.
  * @property {Array<string>} [TypeId] Activity type UUIDs to filter by.
  * @property {string} [After] Only include activity after this date-time (ISO 8601).
  * @property {string} [Before] Only include activity before this date-time (ISO 8601).

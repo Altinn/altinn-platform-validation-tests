@@ -1,6 +1,6 @@
 import { check } from "k6";
 
-import { Altinn2ForgotPasswordRequest } from "../../../../clients/access-management-bff/common/common.types.js";
+import { Altinn2ForgotPasswordRequest, Altinn2ForgotPasswordResponse } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SelfIdentifiedUserClient } from "../../../../clients/access-management-bff/self-identified-user/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -12,7 +12,8 @@ import { withRetries } from "../../common/retry.js";
  * @param {Altinn2ForgotPasswordRequest|null} [body] The account to recover the
  * password for. Use {@link Altinn2ForgotPasswordRequestBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {boolean} True if the password recovery was started.
+ * @returns {Altinn2ForgotPasswordResponse|null} Where the password recovery was
+ * sent.
  */
 export function SendForgotPassword(
     selfIdentifiedUserClient,
@@ -24,7 +25,8 @@ export function SendForgotPassword(
         "SendForgotPassword",
     );
 
-    let sent = false;
+    /** @type {Altinn2ForgotPasswordResponse|null} */
+    let response = null;
 
     const succeed = check(res, {
         "SendForgotPassword - status code is 200": (r) =>
@@ -34,10 +36,23 @@ export function SendForgotPassword(
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
-        return sent;
+        return response;
     }
 
-    sent = true;
+    check(res, {
+        "SendForgotPassword - body is valid": (r) => {
+            try {
+                response = JSON.parse(r.body);
 
-    return sent;
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return response;
 }

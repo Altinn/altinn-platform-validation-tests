@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { ReceivedRequestCountSubunitFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { GetReceivedRequestsCountForSubunitsQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,8 +13,8 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetReceivedRequestsCountForSubunitsQuery|null} [queryParams] Optional query
  * parameters. Use {@link GetReceivedRequestsCountForSubunitsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The received request counts. The API does not publish
- * a schema for this response.
+ * @returns {Array<ReceivedRequestCountSubunitFE>|null} The received request
+ * counts.
  */
 export function GetReceivedRequestsCountForSubunits(
     requestClient,
@@ -25,7 +26,7 @@ export function GetReceivedRequestsCountForSubunits(
         "GetReceivedRequestsCountForSubunits",
     );
 
-    /** @type {any} */
+    /** @type {Array<ReceivedRequestCountSubunitFE>|null} */
     let count = null;
 
     const succeed = check(res, {

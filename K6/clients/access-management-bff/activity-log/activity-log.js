@@ -10,6 +10,9 @@ const TAGS = {
     GetActivityLogFilterValues: {
         action: "get-activity-log-filter-values",
     },
+    GetActivityLogFilterFields: {
+        action: "get-activity-log-filter-fields",
+    },
 };
 
 /**
@@ -79,6 +82,25 @@ class ActivityLogClient {
             requestParams({
                 endpoint: `${this.FULL_PATH}/{area}/filter/{field}`,
                 action: TAGS.GetActivityLogFilterValues.action,
+                labels,
+                token: this.tokenGenerator.getToken(),
+            }),
+        );
+    }
+
+    /**
+     * Gets the fields the activity log of an area can be filtered on.
+     *
+     * @param {string} area The area to get the filter fields for.
+     * @param {{[key: string]: string}|null} [labels] Optional k6 request tags.
+     * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
+     */
+    GetActivityLogFilterFields(area, labels = null) {
+        return http.get(
+            `${this.FULL_PATH}/${area}/filter/fields`,
+            requestParams({
+                endpoint: `${this.FULL_PATH}/{area}/filter/fields`,
+                action: TAGS.GetActivityLogFilterFields.action,
                 labels,
                 token: this.tokenGenerator.getToken(),
             }),

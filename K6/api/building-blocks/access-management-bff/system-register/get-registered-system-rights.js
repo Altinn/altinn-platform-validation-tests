@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RegisteredSystemRightsFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemRegisterClient } from "../../../../clients/access-management-bff/system-register/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * register endpoints.
  * @param {string} systemId System identifier.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The rights of the system. The API does not publish a
- * schema for this response.
+ * @returns {RegisteredSystemRightsFE|null} The rights of the system.
  */
 export function GetRegisteredSystemRights(
     systemRegisterClient,
@@ -26,7 +26,7 @@ export function GetRegisteredSystemRights(
         "GetRegisteredSystemRights",
     );
 
-    /** @type {any} */
+    /** @type {RegisteredSystemRightsFE|null} */
     let rights = null;
 
     const succeed = check(res, {

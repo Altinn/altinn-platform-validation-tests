@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { GetReceivedRequestsQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,8 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetReceivedRequestsQuery|null} [queryParams] Optional query
  * parameters. Use {@link GetReceivedRequestsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The received requests. The API does not publish a
- * schema for this response.
+ * @returns {Array<RequestFE>|null} The received requests.
  */
 export function GetReceivedRequests(
     requestClient,
@@ -25,7 +25,7 @@ export function GetReceivedRequests(
         "GetReceivedRequests",
     );
 
-    /** @type {any} */
+    /** @type {Array<RequestFE>|null} */
     let requests = null;
 
     const succeed = check(res, {

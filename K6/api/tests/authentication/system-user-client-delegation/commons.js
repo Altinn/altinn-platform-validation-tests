@@ -321,7 +321,7 @@ export function arrangeAgentSystemUser(systemNamePrefix, orgType = null, orgNo =
         // The system id is nested under system, not on the system user itself.
         const systemUsers = GetAgentSystemUsers(apiClients.facilitator.bffSystemUserClient, Number(facilitator.partyId)) ?? [];
         const systemUser = systemUsers.find(
-            (/** @type {{id?: string, system?: {systemId?: string}}} */ candidate) =>
+            (candidate) =>
                 candidate.system?.systemId === registration.systemId,
         );
 

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { ConsentFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { ConsentClient } from "../../../../clients/access-management-bff/consent/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -9,8 +10,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {ConsentClient} consentClient Client for the consent endpoints.
  * @param {string} consentId Consent UUID.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The consent. The API does not publish a schema for
- * this response.
+ * @returns {ConsentFE|null} The consent.
  */
 export function GetConsent(consentClient, consentId, labels = null) {
     const res = withRetries(
@@ -18,7 +18,7 @@ export function GetConsent(consentClient, consentId, labels = null) {
         "GetConsent",
     );
 
-    /** @type {any} */
+    /** @type {ConsentFE|null} */
     let consent = null;
 
     const succeed = check(res, {

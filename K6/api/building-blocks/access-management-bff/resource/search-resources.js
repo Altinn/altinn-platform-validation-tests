@@ -13,7 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * Use {@link SearchResourcesQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
  * @returns {PaginatedListOfServiceResourceFE|null} Paginated list of matching
- * resources.
+ * resources. An empty page if nothing matched (204).
  */
 export function SearchResources(
     resourceClient,
@@ -29,14 +29,18 @@ export function SearchResources(
     let resources = null;
 
     const succeed = check(res, {
-        "SearchResources - status code is 200": (r) =>
-            r.status === 200,
+        "SearchResources - status code is 200 or 204": (r) =>
+            r.status === 200 || r.status === 204,
     });
 
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
         return resources;
+    }
+
+    if (res.status === 204) {
+        return { page: queryParams?.Page ?? 0, numEntriesTotal: 0, pageList: [] };
     }
 
     check(res, {

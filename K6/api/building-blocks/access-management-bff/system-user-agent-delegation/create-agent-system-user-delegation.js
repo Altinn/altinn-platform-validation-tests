@@ -1,6 +1,6 @@
 import { check } from "k6";
 
-import { AgentDelegationRequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
+import { AgentDelegationRequestFE, SystemUserAgentDelegationFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserAgentDelegationClient } from "../../../../clients/access-management-bff/system-user-agent-delegation/index.js";
 import { CreateAgentSystemUserDelegationQuery } from "../../../../clients/access-management-bff/system-user-agent-delegation/system-user-agent-delegation.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -17,8 +17,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {AgentDelegationRequestFE|null} [body] The customer and access to
  * delegate. Use {@link AgentDelegationRequestFEBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The created delegation. The API does not publish a
- * schema for this response.
+ * @returns {SystemUserAgentDelegationFE|null} The created delegation.
  */
 export function CreateAgentSystemUserDelegation(
     systemUserAgentDelegationClient,
@@ -39,7 +38,7 @@ export function CreateAgentSystemUserDelegation(
         "CreateAgentSystemUserDelegation",
     );
 
-    /** @type {any} */
+    /** @type {SystemUserAgentDelegationFE|null} */
     let delegation = null;
 
     const succeed = check(res, {
