@@ -6,6 +6,7 @@ export { GetDialogSeenLog, GetDialogSeenLogs } from "./get-dialog-seen-logs.js";
 export { GetDialogTransmission, GetDialogTransmissions } from "./get-dialog-transmissions.js";
 export { GetDialog, GetDialogs, GetEndUserContext } from "./get-dialogs.js";
 export { GetDialogsQueriesNotificationCondition } from "./get-dialogs-queries-notification-condition.js";
+export { GetEndUserContextLabelLog } from "./get-end-user-context-label-log.js";
 export { GetServiceOwnerLabels } from "./get-service-owner-labels.js";
 export { AddServiceOwnerLabels, RemoveServiceOwnerLabel } from "./service-owner-labels.js";
 export { BulkSetEndUserContextSystemLabels, SetEndUserContextSystemLabels } from "./set-system-labels.js";

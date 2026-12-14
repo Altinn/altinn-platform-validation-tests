@@ -105,25 +105,6 @@
  */
 
 /**
- * @typedef {object} V1CommonIdentifierLookup_IdentifierLookupServiceResource
- * @property {string} id
- * @property {boolean} isDelegable
- * @property {number} minimumAuthenticationLevel
- * @property {Array<V1CommonLocalizations_Localization>|null} [name]
- */
-
-/**
- * @typedef {object} V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup
- * @property {string} dialogId
- * @property {string} instanceRef
- * @property {string} party
- * @property {V1CommonIdentifierLookup_IdentifierLookupServiceResource} serviceResource
- * @property {V1CommonIdentifierLookup_IdentifierLookupServiceOwner} serviceOwner
- * @property {Array<V1CommonLocalizations_Localization>|null} [title]
- * @property {Array<V1CommonLocalizations_Localization>|null} [nonSensitiveTitle]
- */
-
-/**
  * @typedef {object} V1CommonLocalizations_Localization
  * @property {string} value The localized text (or URL if a front-channel embed).
  * @property {string} languageCode The language code of the localization in ISO 639-1 format.
@@ -153,6 +134,26 @@
 
 /**
  * @typedef {"New"|"InProgress"|"Draft"|"Sent"|"RequiresAttention"|"Completed"|"NotApplicable"|"Awaiting"} V1ServiceOwnerCommonDialogStatuses_DialogStatusInput
+ */
+
+/**
+ * @typedef {object} V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup
+ * @property {string} dialogId
+ * @property {string} instanceRef
+ * @property {string} party
+ * @property {V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookupServiceResource} serviceResource
+ * @property {V1CommonIdentifierLookup_IdentifierLookupServiceOwner} serviceOwner
+ * @property {Array<V1CommonLocalizations_Localization>|null} [title]
+ * @property {Array<V1CommonLocalizations_Localization>|null} [nonSensitiveTitle]
+ */
+
+/**
+ * @typedef {object} V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookupServiceResource
+ * @property {string} id
+ * @property {boolean} isDelegable
+ * @property {number} minimumAuthenticationLevel
+ * @property {number|null} [minimumSystemUserAuthenticationLevel] The minimum authentication level a system user needs for this service resource. It equals the general minimum level unless the resource policy sets a lower level for system users.
+ * @property {Array<V1CommonLocalizations_Localization>|null} [name]
  */
 
 /**
@@ -1060,6 +1061,14 @@
  */
 
 /**
+ * @typedef {object} V1ServiceOwnerEndUserContextQueriesSearchLabelAssignmentLog_LabelAssignmentLog
+ * @property {string} createdAt The date and time when the label was set or removed.
+ * @property {string} name The name of the label.
+ * @property {string} action The action performed on the label, either "set" or "remove".
+ * @property {V1ServiceOwnerCommonActors_Actor} performedBy The actor that performed the label change.
+ */
+
+/**
  * @typedef {object} V1ServiceOwnerServiceOwnerContextCommandsCreateServiceOwnerLabel_Label
  * @property {string} value
  */
@@ -1186,14 +1195,14 @@ export const ProblemDetailsConflict = undefined;
 export const ProblemDetails_Error = undefined;
 export const V1CommonContent_ContentValue = undefined;
 export const V1CommonIdentifierLookup_IdentifierLookupServiceOwner = undefined;
-export const V1CommonIdentifierLookup_IdentifierLookupServiceResource = undefined;
-export const V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup = undefined;
 export const V1CommonLocalizations_Localization = undefined;
 export const V1Common_DeletedFilter = undefined;
 export const V1EndUserCommon_AcceptedLanguage = undefined;
 export const V1EndUserCommon_AcceptedLanguages = undefined;
 export const V1ServiceOwnerCommonActors_Actor = undefined;
 export const V1ServiceOwnerCommonDialogStatuses_DialogStatusInput = undefined;
+export const V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup = undefined;
+export const V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookupServiceResource = undefined;
 export const V1ServiceOwnerDialogsCommandsCreateActivity_ActivityRequest = undefined;
 export const V1ServiceOwnerDialogsCommandsCreateTransmission_TransmissionAttachment = undefined;
 export const V1ServiceOwnerDialogsCommandsCreateTransmission_TransmissionAttachmentUrl = undefined;
@@ -1280,6 +1289,7 @@ export const V1ServiceOwnerDialogsQueriesSearch_ServiceOwnerLabel = undefined;
 export const V1ServiceOwnerEndUserContextCommandsBulkSetSystemLabels_BulkSetSystemLabel = undefined;
 export const V1ServiceOwnerEndUserContextCommandsBulkSetSystemLabels_DialogRevision = undefined;
 export const V1ServiceOwnerEndUserContextCommandsSetSystemLabel_SetDialogSystemLabelRequest = undefined;
+export const V1ServiceOwnerEndUserContextQueriesSearchLabelAssignmentLog_LabelAssignmentLog = undefined;
 export const V1ServiceOwnerServiceOwnerContextCommandsCreateServiceOwnerLabel_Label = undefined;
 export const V1ServiceOwnerServiceOwnerContextQueriesGetServiceOwnerLabels_ServiceOwnerLabel = undefined;
 export const V1CommonAuthorizationContexts_AuthorizationContext = undefined;
