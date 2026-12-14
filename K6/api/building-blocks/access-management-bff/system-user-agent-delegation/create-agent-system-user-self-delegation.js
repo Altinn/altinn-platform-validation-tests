@@ -15,8 +15,8 @@ import { withRetries } from "../../common/retry.js";
  * Optional query parameters. Use
  * {@link CreateAgentSystemUserSelfDelegationQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The created delegation. The API does not publish a
- * schema for this response.
+ * @returns {boolean|null} True if the organisation was added to the agent
+ * system user.
  */
 export function CreateAgentSystemUserSelfDelegation(
     systemUserAgentDelegationClient,
@@ -35,7 +35,7 @@ export function CreateAgentSystemUserSelfDelegation(
         "CreateAgentSystemUserSelfDelegation",
     );
 
-    /** @type {any} */
+    /** @type {boolean|null} */
     let delegation = null;
 
     const succeed = check(res, {

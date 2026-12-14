@@ -49,6 +49,17 @@
  */
 
 /**
+ * @typedef {object} ActiveConsentItemFE
+ * @property {string} id UUID.
+ * @property {boolean} isPendingConsent
+ * @property {boolean} isPoa
+ * @property {PartyFE} toParty
+ * @property {PartyFE} fromParty
+ * @property {string} createdDate ISO date-time.
+ * @property {string|null} consentedDate ISO date-time.
+ */
+
+/**
  * @typedef {object} ActivityLogDto
  * @property {string} id UUID.
  * @property {string|null} type
@@ -120,6 +131,11 @@
  * @typedef {object} Altinn2ForgotPasswordRequest
  * @property {string} userName User name of the account.
  * @property {string|null} language Language of the recovery message, e.g. nb.
+ */
+
+/**
+ * @typedef {object} Altinn2ForgotPasswordResponse
+ * @property {string|null} maskedEmail
  */
 
 /**
@@ -242,10 +258,72 @@
  */
 
 /**
+ * @typedef {object} ConsentFE
+ * @property {string} id UUID.
+ * @property {Array<ConsentRightFE>|null} rights
+ * @property {boolean} isPoa
+ * @property {{[key: string]: string}|null} titleAccepted
+ * @property {{[key: string]: string}|null} serviceIntroAccepted
+ * @property {{[key: string]: string}|null} consentMessage
+ * @property {{[key: string]: string}|null} handledBy
+ * @property {{[key: string]: string}|null} expiration
+ * @property {string} validTo ISO date-time.
+ * @property {Array<ConsentRequestEventDto>|null} consentRequestEvents
+ * @property {PartyFE} fromParty
+ * @property {PartyFE} toParty
+ * @property {PartyFE} handledByParty
+ */
+
+/**
+ * @typedef {object} ConsentLogItemFE
+ * @property {string} id UUID.
+ * @property {boolean} isPoa
+ * @property {PartyFE} toParty
+ * @property {PartyFE} fromParty
+ * @property {PartyFE} handledByParty
+ * @property {Array<ConsentRequestEventDto>|null} consentRequestEvents
+ * @property {string} validTo ISO date-time.
+ */
+
+/**
+ * @typedef {object} ConsentRequestEventDto
+ * @property {string} consentEventID UUID.
+ * @property {string} created ISO date-time.
+ * @property {string|null} performedBy
+ * @property {string|null} eventType
+ * @property {string} consentRequestID UUID.
+ */
+
+/**
+ * @typedef {object} ConsentRequestFE
+ * @property {string} id UUID.
+ * @property {Array<ConsentRightFE>|null} rights
+ * @property {boolean} isPoa
+ * @property {{[key: string]: string}|null} title
+ * @property {{[key: string]: string}|null} heading
+ * @property {{[key: string]: string}|null} serviceIntro
+ * @property {{[key: string]: string}|null} consentMessage
+ * @property {{[key: string]: string}|null} handledBy
+ * @property {{[key: string]: string}|null} expiration
+ * @property {PartyFE} fromParty
+ * @property {PartyFE} toParty
+ * @property {PartyFE} handledByParty
+ * @property {string} validTo ISO date-time.
+ * @property {Array<ConsentRequestEventDto>|null} consentRequestEvents
+ */
+
+/**
  * Allowed values: "Created", "Accepted", "Rejected", "Revoked", "Deleted",
  * "Expired".
  *
  * @typedef {string} ConsentRequestStatusType
+ */
+
+/**
+ * @typedef {object} ConsentRightFE
+ * @property {string|null} identifier
+ * @property {{[key: string]: string}|null} title
+ * @property {{[key: string]: string}|null} consentTextHtml
  */
 
 /**
@@ -254,6 +332,16 @@
  * @property {string|null} email
  * @property {string|null} telephone
  * @property {string|null} contactPage
+ */
+
+/**
+ * @typedef {object} CustomerPartyFE
+ * @property {string} id UUID.
+ * @property {string|null} name
+ * @property {string|null} orgNo
+ * @property {string|null} unitType
+ * @property {boolean} isDeleted
+ * @property {Array<ClientRoleAccessPackages>|null} access
  */
 
 /**
@@ -324,9 +412,50 @@
  */
 
 /**
+ * @typedef {object} EnrichedPackageRequest
+ * @property {string} id UUID.
+ * @property {string|null} type
+ * @property {RequestStatus} status
+ * @property {PartyFE} from
+ * @property {PartyFE} to
+ * @property {string|null} resourceId
+ * @property {string|null} packageId
+ * @property {string} lastUpdated ISO date-time.
+ * @property {string|null} lastUpdatedByName
+ * @property {AccessPackageFE} package
+ */
+
+/**
+ * @typedef {object} EnrichedResourceRequest
+ * @property {string} id UUID.
+ * @property {string|null} type
+ * @property {RequestStatus} status
+ * @property {PartyFE} from
+ * @property {PartyFE} to
+ * @property {string|null} resourceId
+ * @property {string|null} packageId
+ * @property {string} lastUpdated ISO date-time.
+ * @property {string|null} lastUpdatedByName
+ * @property {ServiceResourceFE} resource
+ */
+
+/**
  * @typedef {object} IdNamePairOfGuid
  * @property {string} id UUID.
  * @property {string|null} name
+ */
+
+/**
+ * @typedef {object} IdPortenAuthorizationFE
+ * @property {string|null} authorizationId
+ * @property {string|null} clientId
+ * @property {string|null} clientName
+ * @property {number} authorizedAt
+ * @property {number} expires
+ * @property {Array<ScopeFE>|null} scopes
+ * @property {string|null} userAgent
+ * @property {string|null} consumerName
+ * @property {string|null} consumerPartyUuid
  */
 
 /**
@@ -444,6 +573,8 @@
  * @property {CompactRole} role
  * @property {CompactRole} viaRole
  * @property {Reason} reason
+ * @property {string|null} lastModified ISO date-time.
+ * @property {PartyFE} lastModifiedBy
  */
 
 /**
@@ -486,6 +617,12 @@
  */
 
 /**
+ * @typedef {object} ReceivedRequestCountSubunitFE
+ * @property {PartyFE} party
+ * @property {number} count
+ */
+
+/**
  * Allowed values: 0, 1, 2, 3, 4.
  *
  * @typedef {number} ReferenceSource
@@ -495,6 +632,33 @@
  * Allowed values: 0, 1, 2, 3, 4, 5, 6, 7.
  *
  * @typedef {number} ReferenceType
+ */
+
+/**
+ * @typedef {object} RegisteredSystemFE
+ * @property {string|null} systemId
+ * @property {string|null} systemVendorOrgNumber
+ * @property {string|null} systemVendorOrgName
+ * @property {string|null} name
+ */
+
+/**
+ * @typedef {object} RegisteredSystemRightsFE
+ * @property {Array<ServiceResourceFE>|null} resources
+ * @property {Array<AccessPackageFE>|null} accessPackages
+ */
+
+/**
+ * @typedef {object} RequestFE
+ * @property {string} id UUID.
+ * @property {string|null} type
+ * @property {RequestStatus} status
+ * @property {PartyFE} from
+ * @property {PartyFE} to
+ * @property {string|null} resourceId
+ * @property {string|null} packageId
+ * @property {string} lastUpdated ISO date-time.
+ * @property {string|null} lastUpdatedByName
  */
 
 /**
@@ -622,6 +786,13 @@
  */
 
 /**
+ * @typedef {object} ScopeFE
+ * @property {string|null} name
+ * @property {string|null} description
+ * @property {string|null} longDescription
+ */
+
+/**
  * @typedef {object} ServiceResourceFE
  * @property {string|null} identifier
  * @property {string|null} title
@@ -651,6 +822,73 @@
  * @typedef {object} SimplifiedConnectionFE
  * @property {PartyFE} party
  * @property {Array<SimplifiedConnectionFE>|null} connections
+ */
+
+/**
+ * @typedef {object} SystemUserAgentDelegationFE
+ * @property {string} agentSystemUserId UUID.
+ * @property {string} delegationId UUID.
+ * @property {string} customerId UUID.
+ */
+
+/**
+ * @typedef {object} SystemUserAgentRequestFE
+ * @property {string} id UUID.
+ * @property {number} partyId
+ * @property {string} partyUuid UUID.
+ * @property {string} status
+ * @property {string|null} redirectUrl
+ * @property {RegisteredSystemFE} system
+ * @property {Array<AccessPackageFE>|null} accessPackages
+ * @property {string} created ISO date-time.
+ * @property {boolean} escalated
+ * @property {boolean} userMayEscalateButNotApprove
+ */
+
+/**
+ * @typedef {object} SystemUserChangeRequestFE
+ * @property {string} id UUID.
+ * @property {number} partyId
+ * @property {string} partyUuid UUID.
+ * @property {string} status
+ * @property {string|null} redirectUrl
+ * @property {RegisteredSystemFE} system
+ * @property {Array<ServiceResourceFE>|null} requiredRights
+ * @property {Array<ServiceResourceFE>|null} unwantedRights
+ * @property {Array<AccessPackageFE>|null} requiredAccessPackages
+ * @property {Array<AccessPackageFE>|null} unwantedAccessPackages
+ */
+
+/**
+ * @typedef {object} SystemUserCreateResponseFE
+ * @property {string|null} id
+ */
+
+/**
+ * @typedef {object} SystemUserFE
+ * @property {string|null} id
+ * @property {string|null} integrationTitle
+ * @property {string|null} partyId
+ * @property {string} created ISO date-time.
+ * @property {RegisteredSystemFE} system
+ * @property {string|null} userType
+ * @property {Array<ServiceResourceFE>|null} resources
+ * @property {Array<AccessPackageFE>|null} accessPackages
+ */
+
+/**
+ * @typedef {object} SystemUserRequestFE
+ * @property {string} id UUID.
+ * @property {number} partyId
+ * @property {string} partyUuid UUID.
+ * @property {string} status
+ * @property {string|null} redirectUrl
+ * @property {RegisteredSystemFE} system
+ * @property {Array<ServiceResourceFE>|null} resources
+ * @property {Array<AccessPackageFE>|null} accessPackages
+ * @property {string} created ISO date-time.
+ * @property {boolean} escalated
+ * @property {boolean} userMayEscalateButNotApprove
  */
 
 /**
@@ -690,11 +928,13 @@
 
 export const AccessAreaFE = undefined;
 export const AccessPackageFE = undefined;
+export const ActiveConsentItemFE = undefined;
 export const AgentDelegationFE = undefined;
 export const AgentDelegationRequestFE = undefined;
 export const Altinn2AccountFromTokenRequest = undefined;
 export const Altinn2AccountRequest = undefined;
 export const Altinn2ForgotPasswordRequest = undefined;
+export const Altinn2ForgotPasswordResponse = undefined;
 export const ApproveConsentContext = undefined;
 export const AssignmentDto = undefined;
 export const AuthorizedParty = undefined;
@@ -703,10 +943,17 @@ export const BankruptcyEstateAdministratorFE = undefined;
 export const ClientDelegationFE = undefined;
 export const ClientRoleAccessPackages = undefined;
 export const ConnectionFE = undefined;
+export const ConsentFE = undefined;
+export const ConsentLogItemFE = undefined;
+export const ConsentRequestFE = undefined;
 export const ConsentRequestStatusType = undefined;
+export const CustomerPartyFE = undefined;
 export const DelegationBatchInputDto = undefined;
 export const DelegationCheck = undefined;
 export const DelegationDto = undefined;
+export const EnrichedPackageRequest = undefined;
+export const EnrichedResourceRequest = undefined;
+export const IdPortenAuthorizationFE = undefined;
 export const InstanceDelegation = undefined;
 export const InstanceRightsDelegationDto = undefined;
 export const InstanceRightsFE = undefined;
@@ -714,12 +961,17 @@ export const MaskinportenConnectionFE = undefined;
 export const MyClientDelegationFE = undefined;
 export const NewSystemUserRequest = undefined;
 export const NotificationAddressModel = undefined;
+export const PackagePermissionFE = undefined;
 export const PaginatedListOfServiceResourceFE = undefined;
 export const PaginatedResultOfActivityLogDto = undefined;
 export const PaginatedResultOfActivityLogFilterValueDto = undefined;
 export const PartyFE = undefined;
 export const PartyTypeFE = undefined;
 export const PersonInput = undefined;
+export const ReceivedRequestCountSubunitFE = undefined;
+export const RegisteredSystemFE = undefined;
+export const RegisteredSystemRightsFE = undefined;
+export const RequestFE = undefined;
 export const RequestStatus = undefined;
 export const ResourceCheckDto = undefined;
 export const ResourceDelegation = undefined;
@@ -735,5 +987,11 @@ export const RolePermissionFE = undefined;
 export const ServiceResourceFE = undefined;
 export const SettingsControllerUpdateSelectedLanguageRequest = undefined;
 export const SimplifiedConnectionFE = undefined;
+export const SystemUserAgentDelegationFE = undefined;
+export const SystemUserAgentRequestFE = undefined;
+export const SystemUserChangeRequestFE = undefined;
+export const SystemUserCreateResponseFE = undefined;
+export const SystemUserFE = undefined;
+export const SystemUserRequestFE = undefined;
 export const UserProfileFE = undefined;
 export const ValidatePersonInput = undefined;

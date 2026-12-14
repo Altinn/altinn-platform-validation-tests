@@ -142,8 +142,8 @@ function CheckClientNotDelegated(clients, clientId) {
  * say about the delegation endpoints without one, so a caller that gets false back
  * should fail().
  *
- * @param {string|undefined} systemUserId - The agent system user the arrange should have produced.
- * @returns {boolean} True if there is an agent system user to act on, false otherwise.
+ * @param {string|null|undefined} systemUserId - The agent system user the arrange should have produced.
+ * @returns {systemUserId is string} True if there is an agent system user to act on, false otherwise.
  */
 function CheckAgentSystemUserArranged(systemUserId) {
     const success = check(systemUserId, {

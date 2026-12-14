@@ -2,6 +2,7 @@ import { check } from "k6";
 
 import { GetAccessPackageDelegationsQuery } from "../../../../clients/access-management-bff/access-package/access-package.types.js";
 import { AccessPackageClient } from "../../../../clients/access-management-bff/access-package/index.js";
+import { PackagePermissionFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { withRetries } from "../../common/retry.js";
 
 /**
@@ -12,8 +13,8 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetAccessPackageDelegationsQuery|null} [queryParams] Optional query
  * parameters. Use {@link GetAccessPackageDelegationsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} Access package delegations grouped by area. The API
- * does not publish a schema for this response.
+ * @returns {{[key: string]: Array<PackagePermissionFE>}|null} Access package
+ * delegations grouped by area. An empty object if there are none (204).
  */
 export function GetAccessPackageDelegations(
     accessPackageClient,
@@ -28,18 +29,22 @@ export function GetAccessPackageDelegations(
         "GetAccessPackageDelegations",
     );
 
-    /** @type {any} */
+    /** @type {{[key: string]: Array<PackagePermissionFE>}|null} */
     let delegations = null;
 
     const succeed = check(res, {
-        "GetAccessPackageDelegations - status code is 200": (r) =>
-            r.status === 200,
+        "GetAccessPackageDelegations - status code is 200 or 204": (r) =>
+            r.status === 200 || r.status === 204,
     });
 
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
         return delegations;
+    }
+
+    if (res.status === 204) {
+        return {};
     }
 
     check(res, {

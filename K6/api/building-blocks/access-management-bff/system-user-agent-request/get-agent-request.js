@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserAgentRequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserAgentRequestClient } from "../../../../clients/access-management-bff/system-user-agent-request/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * for the agent system user request endpoints.
  * @param {string} agentRequestId Agent request UUID.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The agent request. The API does not publish a schema
- * for this response.
+ * @returns {SystemUserAgentRequestFE|null} The agent request.
  */
 export function GetAgentRequest(
     systemUserAgentRequestClient,
@@ -26,7 +26,7 @@ export function GetAgentRequest(
         "GetAgentRequest",
     );
 
-    /** @type {any} */
+    /** @type {SystemUserAgentRequestFE|null} */
     let agentRequest = null;
 
     const succeed = check(res, {

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserClient } from "../../../../clients/access-management-bff/system-user/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * endpoints.
  * @param {number} partyId Party id of the organisation.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The agent system users. The API does not publish a
- * schema for this response.
+ * @returns {Array<SystemUserFE>|null} The agent system users.
  */
 export function GetAgentSystemUsers(systemUserClient, partyId, labels = null) {
     const res = withRetries(
@@ -19,7 +19,7 @@ export function GetAgentSystemUsers(systemUserClient, partyId, labels = null) {
         "GetAgentSystemUsers",
     );
 
-    /** @type {any} */
+    /** @type {Array<SystemUserFE>|null} */
     let systemUsers = null;
 
     const succeed = check(res, {

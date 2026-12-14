@@ -30,8 +30,8 @@ export function DeleteMyClientProviders(
     let removed = false;
 
     const succeed = check(res, {
-        "DeleteMyClientProviders - status code is 200": (r) =>
-            r.status === 200,
+        "DeleteMyClientProviders - status code is 204": (r) =>
+            r.status === 204,
     });
 
     if (!succeed) {

@@ -12,8 +12,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetConsentCountQuery|null} [queryParams] Optional query parameters.
  * Use {@link GetConsentCountQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The consent request count. The API does not publish a
- * schema for this response.
+ * @returns {number|null} The consent request count.
  */
 export function GetConsentCount(
     consentClient,
@@ -26,7 +25,7 @@ export function GetConsentCount(
         "GetConsentCount",
     );
 
-    /** @type {any} */
+    /** @type {number|null} */
     let count = null;
 
     const succeed = check(res, {

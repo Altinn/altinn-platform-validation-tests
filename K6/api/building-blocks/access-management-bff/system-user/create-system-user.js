@@ -1,6 +1,6 @@
 import { check } from "k6";
 
-import { NewSystemUserRequest } from "../../../../clients/access-management-bff/common/common.types.js";
+import { NewSystemUserRequest, SystemUserCreateResponseFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserClient } from "../../../../clients/access-management-bff/system-user/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -13,8 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {NewSystemUserRequest|null} [body] The system user to create. Use
  * {@link NewSystemUserRequestBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The created system user. The API does not publish a
- * schema for this response.
+ * @returns {SystemUserCreateResponseFE|null} The created system user.
  */
 export function CreateSystemUser(
     systemUserClient,
@@ -27,7 +26,7 @@ export function CreateSystemUser(
         "CreateSystemUser",
     );
 
-    /** @type {any} */
+    /** @type {SystemUserCreateResponseFE|null} */
     let systemUser = null;
 
     const succeed = check(res, {

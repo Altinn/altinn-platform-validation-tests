@@ -35,8 +35,8 @@ export function DeleteMyClients(
     let revoked = false;
 
     const succeed = check(res, {
-        "DeleteMyClients - status code is 200": (r) =>
-            r.status === 200,
+        "DeleteMyClients - status code is 204": (r) =>
+            r.status === 204,
     });
 
     if (!succeed) {

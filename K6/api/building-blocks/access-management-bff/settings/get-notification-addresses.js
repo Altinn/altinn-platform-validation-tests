@@ -11,7 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {string} orgNumber Organisation number.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
  * @returns {Array<NotificationAddressResponse>|null} The notification
- * addresses.
+ * addresses. An empty array if there are none (204).
  */
 export function GetNotificationAddresses(
     settingsClient,
@@ -27,14 +27,18 @@ export function GetNotificationAddresses(
     let notificationAddresses = null;
 
     const succeed = check(res, {
-        "GetNotificationAddresses - status code is 200": (r) =>
-            r.status === 200,
+        "GetNotificationAddresses - status code is 200 or 204": (r) =>
+            r.status === 200 || r.status === 204,
     });
 
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
         return notificationAddresses;
+    }
+
+    if (res.status === 204) {
+        return [];
     }
 
     check(res, {
