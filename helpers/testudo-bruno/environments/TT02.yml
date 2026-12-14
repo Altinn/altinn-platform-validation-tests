@@ -1,0 +1,8 @@
+name: TT02
+variables:
+  - name: altinnEnv
+    value: tt02
+    description: The env query parameter, the Altinn environment testudo finds the test data in.
+  - name: organisasjonsnummer
+    value: "310765724"
+    description: "An organization in tt02 for the requests that take one: LEVENDE FINTFØLENDE TIGER AS, an AS with a daglig leder and a styreleder."

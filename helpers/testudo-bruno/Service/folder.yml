@@ -1,0 +1,11 @@
+info:
+  name: Service
+  type: folder
+  seq: 4
+
+docs:
+  content: |-
+    # Service
+
+    The endpoints of testudo serve besides the find endpoints.
+  type: text/markdown

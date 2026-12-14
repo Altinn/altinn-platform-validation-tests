@@ -1,0 +1,38 @@
+info:
+  name: With at least 3 underenheter
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/organizations?count=5&min-subunits=3&env={{altinnEnv}}"
+  params:
+    - name: count
+      value: "5"
+      type: query
+      description: Number of organizations to find.
+    - name: min-subunits
+      value: "3"
+      type: query
+      description: Only organizations, or hovedenheter with subunits, with at least this many underenheter.
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Five AS with at least three underenheter. With `subunits`, it finds underenheter whose hovedenhet has that many.

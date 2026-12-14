@@ -1,0 +1,15 @@
+info:
+  name: Persons
+  type: folder
+  seq: 1
+
+docs:
+  content: |-
+    # Persons
+
+    `GET /find/persons`, the same as `testudo find persons`: persons in Folkeregisteret in Tenor who exist in Register in the environment. Without other parameters, they are bosatt and 18 or older.
+
+    With `verge`, the persons are verges with those roles from the same person, who is in `externalRoles.from`.
+
+    The default CSV columns are `party.personIdentifier`, `party.user.userId`, `party.partyId` and `party.partyUuid`.
+  type: text/markdown

@@ -1,0 +1,42 @@
+info:
+  name: Enkeltpersonforetak with their innehaver
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/organizations?count=10&unit-type=ENK&env={{altinnEnv}}&columns=organisasjonsnummer,navn,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId"
+  params:
+    - name: count
+      value: "10"
+      type: query
+      description: Number of organizations to find.
+    - name: unit-type
+      value: ENK
+      type: query
+      description: "Unit types (default: AS, or with role every unit type that has the roles). Comma-separated, repeated, or both."
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: columns
+      value: organisasjonsnummer,navn,externalRoles.to.party.personIdentifier,externalRoles.to.party.user.userId
+      type: query
+      description: "Comma-separated columns with format=csv (default: organisasjonsnummer,navn,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.externalRoles.to.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[daglig-leder].to.party.personIdentifier."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Ten enkeltpersonforetak, with the fødselsnummer and user ID of the innehaver.

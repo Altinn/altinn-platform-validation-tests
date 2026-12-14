@@ -1,0 +1,84 @@
+info:
+  name: Find organizations
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/organizations?count=5&env={{altinnEnv}}"
+  params:
+    - name: count
+      value: "5"
+      type: query
+      description: Number of organizations to find.
+    - name: unit-type
+      value: AS
+      type: query
+      description: "Unit types (default: AS, or with role every unit type that has the roles). Comma-separated, repeated, or both."
+      disabled: true
+    - name: min-subunits
+      value: "2"
+      type: query
+      description: Only organizations, or hovedenheter with subunits, with at least this many underenheter.
+      disabled: true
+    - name: subunits
+      value: "true"
+      type: query
+      description: "Find underenheter (BEDR and AAFY) of organizations with the unit types in unit-type. Without a value, as in ?subunits, it is true."
+      disabled: true
+    - name: organisasjonsnummer
+      value: "{{organisasjonsnummer}}"
+      type: query
+      description: Organization numbers to find. Comma-separated, repeated, or both.
+      disabled: true
+    - name: rolleinnehaver
+      value: revisor
+      type: query
+      description: Find organizations that hold this role in another enhet, with the enhet in externalRoles.from.
+      disabled: true
+    - name: role
+      value: daglig-leder,styreleder
+      type: query
+      description: "Roles one person has in the organization (default: the leader), with the person in externalRoles.to. Comma-separated, repeated, or both."
+      disabled: true
+    - name: exact-roles
+      value: "true"
+      type: query
+      description: "The person has exactly the roles in role, and no others in the organization. Without a value, as in ?exact-roles, it is true."
+      disabled: true
+    - name: json
+      value: "true"
+      type: query
+      description: "Answer with JSON, the same as format=json: each organization's document in Enhetsregisteret from Tenor, with the party in Register under party. Without a value, as in ?json, it is true."
+      disabled: true
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: format
+      value: json
+      type: query
+      description: "The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."
+      disabled: true
+    - name: columns
+      value: organisasjonsnummer,navn,externalRoles.to.party.personIdentifier
+      type: query
+      description: "Comma-separated columns with format=csv (default: organisasjonsnummer,navn,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.externalRoles.to.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[daglig-leder].to.party.personIdentifier."
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Every query parameter of `GET /find/organizations`. `count` and `env` are on; turn the others on in the Params tab.

@@ -1,0 +1,60 @@
+opencollection: 1.0.0
+
+info:
+  name: testudo
+
+request:
+  variables:
+    - name: baseUrl
+      value: http://localhost:8080
+      description: testudo serve, port-forwarded from the k6 cluster or run on your own machine.
+
+docs:
+  content: |-
+    # testudo serve
+
+    Test persons and organizations that exist both in Tenor and in Altinn Register: the find commands of [testudo](https://github.com/Altinn/altinn-platform-validation-tests/blob/main/helpers/testudo/README.md) over HTTP. Each query parameter is a flag of the find command, with the same name and values.
+
+    ## Before you start
+
+    The requests go to testudo serve at `{{baseUrl}}`, http://localhost:8080. Start one of these:
+
+    - **testudo in the k6 cluster**, the one the K6 tests use. Members of `AltinnPlatform-K6-Cluster-Testudo-Users` can port-forward to it:
+
+      ```bash
+      kubectl port-forward -n testudo service/testudo 8080:80
+      ```
+
+    - **testudo on your own machine**, with the Maskinporten key and the Register keys in `~/.testudo.yaml` (see [Configuration](https://github.com/Altinn/altinn-platform-validation-tests/blob/main/helpers/testudo/README.md#configuration)):
+
+      ```bash
+      testudo serve
+      ```
+
+    The container app behind the testudo web page needs an Entra sign-in, so this collection doesn't call it.
+
+    ## Environments
+
+    The Bruno environment is the Altinn environment testudo finds the test data in: it sets the `env` query parameter. AT23 is the default, as in testudo. Each environment also has an `organisasjonsnummer` for the requests that take one.
+
+    ## Folders
+
+    - **Persons**, **Organizations** and **Roles**: the three find endpoints, as on the testudo web page. The first request in each has every query parameter, with the optional ones turned off: turn them on in the Params tab. The other requests are examples.
+    - **Service**: the choices of the web page, the OpenAPI document, and the metrics.
+
+    ## Responses
+
+    CSV with the endpoint's default columns, unless `format=json` (or `json=true`) or `format=text`. `columns` picks the CSV columns: each is the path to its value in the JSON, such as `party.partyUuid`, and `GET /options` lists them. Errors are JSON with an `error` field: 400 for a wrong parameter, 404 when nothing was found, and 502 when Tenor or Register failed.
+
+    The OpenAPI document, [openapi.json](https://github.com/Altinn/altinn-platform-validation-tests/blob/main/helpers/testudo/openapi.json), describes every parameter and every field of the JSON.
+  type: text/markdown
+
+bundled: false
+
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+    presets:
+      defaultEnvironment: AT23

@@ -1,0 +1,49 @@
+info:
+  name: Find roles
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/roles?organisasjonsnummer={{organisasjonsnummer}}&env={{altinnEnv}}"
+  params:
+    - name: organisasjonsnummer
+      value: "{{organisasjonsnummer}}"
+      type: query
+      description: Organization numbers whose roles are found. Comma-separated, repeated, or both.
+    - name: json
+      value: "true"
+      type: query
+      description: "Answer with JSON, the same as format=json: each organization's document in Enhetsregisteret, with the holder of each role in its person or virksomhet. Without a value, as in ?json, it is true."
+      disabled: true
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: format
+      value: json
+      type: query
+      description: "The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."
+      disabled: true
+    - name: columns
+      value: rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer
+      type: query
+      description: "Comma-separated columns with format=csv (default: organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId). A column is the path to its value in the JSON, e.g. rollegrupper.roller.virksomhet.party.partyUuid. GET /options lists the columns."
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Every query parameter of `GET /find/roles`. `organisasjonsnummer` and `env` are on; turn the others on in the Params tab.

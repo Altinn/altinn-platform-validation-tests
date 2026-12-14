@@ -1,0 +1,42 @@
+info:
+  name: Persons with names as text
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/persons?count=5&name=true&env={{altinnEnv}}&format=text"
+  params:
+    - name: count
+      value: "5"
+      type: query
+      description: Number of persons to find.
+    - name: name
+      value: "true"
+      type: query
+      description: "Add the name (displayName in Register) next to the fødselsnummer, with format=text. Without a value, as in ?name, it is true."
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: format
+      value: text
+      type: query
+      description: "The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Five persons as text, as the command prints them, with the name in Register next to each fødselsnummer.

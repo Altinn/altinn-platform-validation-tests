@@ -1,0 +1,38 @@
+info:
+  name: Dead persons
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/persons?count=3&personstatus=doed&env={{altinnEnv}}"
+  params:
+    - name: count
+      value: "3"
+      type: query
+      description: Number of persons to find.
+    - name: personstatus
+      value: doed
+      type: query
+      description: "personstatus in Folkeregisteret: bosatt, or doed for persons who are dead in Folkeregisteret and Register (default: bosatt). Not with kql or verge."
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Three persons who are dead both in Folkeregisteret and in Register.

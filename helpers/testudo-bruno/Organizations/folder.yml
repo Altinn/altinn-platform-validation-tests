@@ -1,0 +1,15 @@
+info:
+  name: Organizations
+  type: folder
+  seq: 2
+
+docs:
+  content: |-
+    # Organizations
+
+    `GET /find/organizations`, the same as `testudo find organizations`: organizations in Enhetsregisteret in Tenor that exist in Register in the environment. Without other parameters, they are AS with a daglig leder.
+
+    The person found with each organization is in `externalRoles.to`: the leader, or with `role` the person with those roles. With `rolleinnehaver`, the enhet the role is registered in is in `externalRoles.from`, and with `subunits`, the hovedenhet is in `externalRoles.to`.
+
+    The default CSV columns are `organisasjonsnummer`, `navn`, `party.partyId` and `party.partyUuid`.
+  type: text/markdown

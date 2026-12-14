@@ -1,0 +1,8 @@
+name: AT22
+variables:
+  - name: altinnEnv
+    value: at22
+    description: The env query parameter, the Altinn environment testudo finds the test data in.
+  - name: organisasjonsnummer
+    value: "313944530"
+    description: "An organization in at22 for the requests that take one: JUSTERBAR UTSTRAKT TIGER AS, an AS with a daglig leder and a styreleder."

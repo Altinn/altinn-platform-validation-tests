@@ -1,0 +1,8 @@
+name: YT01
+variables:
+  - name: altinnEnv
+    value: yt01
+    description: The env query parameter, the Altinn environment testudo finds the test data in.
+  - name: organisasjonsnummer
+    value: ""
+    description: "An organization in yt01 for the requests that take one. None is set: copy one from a request in Organizations."
