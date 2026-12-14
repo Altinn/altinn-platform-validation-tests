@@ -80,48 +80,29 @@ The Deploy testudo workflow signs in as the service principal of `test`
 too, which has Contributor on the subscription, so nothing here gives it a
 role.
 
-After the first apply:
-
-1. Set the configuration. Terraform makes the Key Vault secret
-   `testudo-config` with a placeholder, and does not touch its value after
-   that, so the keys are never in the Terraform state. The vault only lets
-   the workflow's service principal in, so give yourself an access policy
-   first, which Contributor on the subscription allows. Use the same file as
-   for the Secret in the cluster, see
-   [The Secret](../k8s/testudo/README.md#the-secret):
-
-   ```bash
-   az keyvault set-policy --name testudo-kv-6546 \
-     --object-id "$(az ad signed-in-user show --query id --output tsv)" \
-     --secret-permissions get list set
-   az keyvault secret set --vault-name testudo-kv-6546 --name testudo-config \
-     --file path/to/.testudo.yaml
-   ```
-
-   Container Apps fetches the new version within 30 minutes. testudo serve
-   reads the file only when it starts, so restart it after that:
-
-   ```bash
-   az containerapp revision restart --name testudo --resource-group testudo-rg \
-     --revision "$(az containerapp show --name testudo --resource-group testudo-rg --query properties.latestRevisionName --output tsv)"
-   ```
-
-2. Run the [Deploy testudo](../../.github/workflows/deploy-testudo.yml)
-   workflow. It moves the container app to the image built from main and
-   uploads the page. The merge that added this ran it too, but its Azure job
-   fails if it runs before the apply has made the Static Web App and the
-   container app. The page is at the address in the output `page_url` of
-   the apply.
+After the first apply, set the GitHub secret `TESTUDO_CONFIG_BASE64`, see
+[The configuration](#the-configuration), and run the
+[Deploy testudo](../../.github/workflows/deploy-testudo.yml) workflow. It
+writes the configuration to the Key Vault, moves the container app to the
+image built from main and uploads the page. The merge that added this ran it
+too, but its Azure job fails if it runs before the apply has made the Key
+Vault, the Static Web App and the container app. The page is at the address in
+the output `page_url` of the apply.
 
 Run the Terraform testudo web workflow by hand at least once a year: the app
 registration's password is renewed when Terraform is applied a year or more
 after the last time, and the Static Web App gets the new one in its app
 settings.
 
-By hand, with the rights above and your own access policy on the vault, the
-same state is used:
+By hand, with the rights above, the same state is used. Terraform reads the
+Key Vault secret, and the vault only lets the workflows' service principal in,
+so give yourself an access policy first, which Contributor on the subscription
+allows:
 
 ```bash
+az keyvault set-policy --name testudo-kv-6546 \
+  --object-id "$(az ad signed-in-user show --query id --output tsv)" \
+  --secret-permissions get list
 export TF_VAR_tenant_id=... TF_VAR_subscription_id=...
 export TF_VAR_container_registry_subscription_id=...  # the subscription of the state
 cd infra/testudo-web
@@ -129,14 +110,44 @@ terraform init
 terraform plan
 ```
 
+## The configuration
+
+testudo serve reads its configuration from the environment variable
+`TESTUDO_CONFIG_BASE64`: the same file as for the Secret in the cluster, see
+[The Secret](../k8s/testudo/README.md#the-secret), base64 encoded. The
+container app gets it from the Key Vault secret `testudo-config`, which the
+Deploy testudo workflow writes from the GitHub secret `TESTUDO_CONFIG_BASE64`
+of the environment `test`. Terraform makes the Key Vault secret with a
+placeholder and does not touch its value after that, so the keys are never in
+the Terraform state.
+
+To change the configuration, set the GitHub secret, and then run Deploy
+testudo:
+
+```bash
+base64 -w 0 path/to/.testudo.yaml | gh secret set TESTUDO_CONFIG_BASE64 --env test --repo Altinn/altinn-platform-validation-tests
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("path\to\.testudo.yaml")) | gh secret set TESTUDO_CONFIG_BASE64 --env test --repo Altinn/altinn-platform-validation-tests
+```
+
+The workflow writes a new version to the Key Vault only when the value has
+changed. Container Apps fetches the new version within 30 minutes, and then
+restarts testudo serve by itself, since the secret is in an environment
+variable.
+
 ## Limits
 
 - The Static Web App gives up on a request to the API after 45 seconds. A
   find that takes longer, such as many organizations with person roles, fails
   in the page; use the `testudo find` command, or testudo serve in the
   cluster, for those.
-- The configuration is in two places, the Secret in the cluster and the Key
-  Vault secret here. Change both.
+- The configuration is in two places, the Secret in the cluster and the
+  GitHub secret `TESTUDO_CONFIG_BASE64` here. Change both.
+- A change to the configuration takes effect within 30 minutes, not at once,
+  since Container Apps fetches a new version of a Key Vault secret only that
+  often.
 
 ## Logs
 

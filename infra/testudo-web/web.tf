@@ -15,11 +15,13 @@ module "web" {
   container_registry_resource_group_name = var.container_registry_resource_group_name
   container_registry_subscription_id     = var.container_registry_subscription_id
   api_image                              = "testudo-server"
-  api_args                               = ["serve", "--addr", ":8080", "--config", "/config/testudo-config", "--path-prefix", "/api"]
+  api_args                               = ["serve", "--addr", ":8080", "--path-prefix", "/api"]
 
-  # Mounted as the file /config/testudo-config. A secret name cannot have a
-  # dot, so testudo reads the file without an extension as YAML.
-  api_key_vault_id       = azurerm_key_vault.testudo.id
-  api_key_vault_secrets  = { "testudo-config" = azurerm_key_vault_secret.testudo_config.versionless_id }
-  api_secret_volume_path = "/config"
+  # The config file, base64 encoded, as the environment variable testudo reads
+  # it from without --config. Container Apps restarts the app by itself when
+  # the secret it uses in an environment variable gets a new version, which it
+  # would not for a secret mounted as a file.
+  api_key_vault_id      = azurerm_key_vault.testudo.id
+  api_key_vault_secrets = { "testudo-config" = azurerm_key_vault_secret.testudo_config.versionless_id }
+  api_secret_env        = { TESTUDO_CONFIG_BASE64 = "testudo-config" }
 }

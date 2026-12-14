@@ -22,11 +22,12 @@ name: "Deploy testudo"
 # the deploy- prefix keeps the two from pushing the same tag, so neither moves
 # a tag the other pushed.
 #
-# The configuration with the keys is not made here: the Secret testudo-config
-# in the cluster (the service principal may only apply Deployments and Services
-# in the testudo namespace, the testudo-deploy role in altinn-platform), and the
-# Key Vault secret testudo-config in Azure. See infra/k8s/testudo/README.md and
-# infra/testudo-web/README.md.
+# The configuration with the keys comes from two places. azure writes the
+# GitHub secret TESTUDO_CONFIG_BASE64 to the Key Vault secret testudo-config in
+# Azure, see infra/testudo-web/README.md. The Secret testudo-config in the
+# cluster is not made here, since the service principal may only apply
+# Deployments and Services in the testudo namespace (the testudo-deploy role in
+# altinn-platform), see infra/k8s/testudo/README.md.
 
 on:
   push:
@@ -149,6 +150,41 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The configuration of testudo serve, with the keys, is the GitHub secret
+      # TESTUDO_CONFIG_BASE64 of this environment: the config file, base64
+      # encoded. It goes to the Key Vault secret testudo-config, which the
+      # container app gives testudo as the environment variable
+      # TESTUDO_CONFIG_BASE64, but only when it has changed, so the vault keeps a
+      # version for each configuration. Container Apps fetches a new version
+      # within 30 minutes and then restarts the app by itself. The value in the
+      # vault is never printed: before this, it was the config file itself.
+      - name: Write the configuration to the Key Vault
+        env:
+          TESTUDO_CONFIG_BASE64: ${{ secrets.TESTUDO_CONFIG_BASE64 }}
+        run: |
+          if [ -z "$TESTUDO_CONFIG_BASE64" ]; then
+            echo "::error title=Missing secret::The GitHub environment test has no secret TESTUDO_CONFIG_BASE64, the base64 encoded config file of testudo serve. See infra/testudo-web/README.md."
+            exit 1
+          fi
+          # Line breaks are left out, as testudo does, so a wrapped value is
+          # stored as one line.
+          config=$(printf '%s' "$TESTUDO_CONFIG_BASE64" | tr -d '[:space:]')
+          echo "::add-mask::$config"
+          if ! printf '%s' "$config" | base64 --decode > /dev/null 2>&1; then
+            echo "::error title=Invalid secret::TESTUDO_CONFIG_BASE64 is not base64."
+            exit 1
+          fi
+          current=$(az keyvault secret show --vault-name testudo-kv-6546 --name testudo-config --query value --output tsv)
+          if [ "$current" = "$config" ]; then
+            echo "The configuration in the Key Vault is up to date."
+            exit 0
+          fi
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/testudo-config"' EXIT
+          printf '%s' "$config" > "$RUNNER_TEMP/testudo-config"
+          az keyvault secret set --vault-name testudo-kv-6546 --name testudo-config --file "$RUNNER_TEMP/testudo-config" --output none
+          echo "Wrote a new version of the configuration to the Key Vault."
 
       # The container app scales to zero, so the new revision starts a replica
       # only at the next request; a configuration that does not work shows up
