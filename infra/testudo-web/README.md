@@ -132,10 +132,10 @@ base64 -w 0 path/to/.testudo.yaml | gh secret set TESTUDO_CONFIG_BASE64 --env te
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("path\to\.testudo.yaml")) | gh secret set TESTUDO_CONFIG_BASE64 --env test --repo Altinn/altinn-platform-validation-tests
 ```
 
-The workflow writes a new version to the Key Vault only when the value has
-changed. Container Apps fetches the new version within 30 minutes, and then
-restarts testudo serve by itself, since the secret is in an environment
-variable.
+The workflow writes the secret to the Key Vault as it is, every time it runs.
+Container Apps fetches the new version within 30 minutes, and then restarts
+testudo serve by itself, since the secret is in an environment variable. A
+value testudo cannot read shows up there, in the logs of the container app.
 
 ## Limits
 
