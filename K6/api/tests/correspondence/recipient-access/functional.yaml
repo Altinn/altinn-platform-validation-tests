@@ -1,0 +1,14 @@
+namespace: correspondence
+base_dir: K6/api/tests/correspondence/recipient-access/
+test_definitions:
+  - test_file: system-user-reads-correspondence.js
+    contexts:
+      - environment: at23
+
+  - test_file: system-user-without-access-package.js
+    contexts:
+      - environment: at23
+
+  - test_file: person-at-level-3.js
+    contexts:
+      - environment: at23
