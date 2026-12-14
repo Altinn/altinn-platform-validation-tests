@@ -78,6 +78,8 @@ type AnyParty interface {
 }
 
 // Person is a party with partyType person.
+//
+// @Description	The person in Register.
 type Person struct {
 	Party
 	// Source is where Register has the person from, e.g. npr.
@@ -94,6 +96,8 @@ type Person struct {
 }
 
 // Organization is a party with partyType organization.
+//
+// @Description	The organization in Register.
 type Organization struct {
 	Party
 	// Source is where Register has the organization from, e.g. ccr.

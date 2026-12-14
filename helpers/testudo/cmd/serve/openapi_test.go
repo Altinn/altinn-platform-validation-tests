@@ -6,46 +6,84 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
+	"log"
 	"math"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/swaggo/swag/v2/gen"
+
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/config"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/finder"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/openapi"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/output"
+	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/register/registertest"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor"
 	"github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/tenor/tenortest"
 )
 
-// The files made from the OpenAPI document: a copy of it, and the types of
-// the K6 client, which follows it.
+// The files made from the code: the OpenAPI document, which testudo serve
+// embeds; its copy with those of the other APIs the tests use, as for the
+// Access Management BFF, whose document is not published either; and the
+// types of the K6 client, which follows it.
 const (
-	openAPIFile = "../../openapi.json"
-	k6TypesFile = "../../../../K6/clients/testudo/testudo.types.js"
+	openAPIPath     = "openapi.json"
+	openAPICopyPath = "../../../detect-new-swagger-versions/.swagger/testudo.json"
+	k6TypesPath     = "../../../../K6/clients/testudo/testudo.types.js"
 )
 
 // k6TypesHeader is the comment at the top of the K6 types.
 const k6TypesHeader = `Types of testudo serve, from its OpenAPI document,
-helpers/testudo/openapi.json. Made by make openapi in helpers/testudo from the
-Go types the JSON is written from: do not edit, but change those and run make
-openapi again.`
+helpers/detect-new-swagger-versions/.swagger/testudo.json, which swag makes
+from the comments in the code. Made by make openapi in helpers/testudo: do not
+edit, but change the code and run make openapi again.`
 
-var update = flag.Bool("update", false, "write openapi.json and the K6 types from the code")
+var update = flag.Bool("update", false, "write openapi.json, its copy and the K6 types from the code")
 
-// TestOpenAPIFile fails when openapi.json, or the types of the K6 client,
-// are not what the code makes. make openapi writes them.
+// TestOpenAPIFile fails when openapi.json, its copy, or the types of the K6
+// client are not what swag makes from the code. make openapi writes them.
 func TestOpenAPIFile(t *testing.T) {
-	doc := openAPIDocument([]openapi.Server{clusterServer})
-	data, err := doc.Marshal()
+	dir := t.TempDir()
+	// The options of swag init: --v3.1 -g api.go --parseInternal
+	// --parseDependencyLevel 1 --overridesFile .swaggo --outputTypes json.
+	err := gen.New().Build(&gen.Config{
+		Debugger:            log.New(io.Discard, "", 0),
+		SearchDir:           ".",
+		MainAPIFile:         "api.go",
+		OverridesFile:       ".swaggo",
+		ParseInternal:       true,
+		ParseDependency:     1,
+		ParseGoList:         true,
+		ParseDepth:          100,
+		PropNamingStrategy:  "camelcase",
+		CollectionFormat:    "csv",
+		GenerateOpenAPI3Doc: true,
+		OutputDir:           dir,
+		OutputTypes:         []string{"json"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	data, err := os.ReadFile(filepath.Join(dir, "swagger.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := openapi.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	for file, want := range map[string][]byte{
-		openAPIFile: data,
-		k6TypesFile: openapi.JSDoc(doc, k6TypesHeader),
+		openAPIPath:     data,
+		openAPICopyPath: data,
+		k6TypesPath:     openapi.JSDoc(doc, k6TypesHeader),
 	} {
 		if *update {
 			if err := os.WriteFile(file, want, 0o644); err != nil {
@@ -68,19 +106,15 @@ func TestServeOpenAPI(t *testing.T) {
 		s := testServer(nil, nil)
 		s.pathPrefix = prefix
 		rec := get(s, prefix+"/openapi.json")
-		var doc struct {
-			OpenAPI string           `json:"openapi"`
-			Servers []openapi.Server `json:"servers"`
-			Paths   map[string]any   `json:"paths"`
+		doc, err := openapi.Parse(rec.Body.Bytes())
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" || err != nil || doc.OpenAPI != "3.1.0" {
+			t.Fatalf("%q: status = %d, content type = %q, error = %v, body = %.200s", prefix, rec.Code, rec.Header().Get("Content-Type"), err, rec.Body)
 		}
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" ||
-			json.Unmarshal(rec.Body.Bytes(), &doc) != nil || doc.OpenAPI != openapi.Version {
-			t.Fatalf("%q: status = %d, content type = %q, body = %.200s", prefix, rec.Code, rec.Header().Get("Content-Type"), rec.Body)
-		}
-		// Each endpoint is in the document, and served.
-		for _, e := range endpoints() {
-			if doc.Paths[e.path] == nil {
-				t.Errorf("%q: %s is not in the document", prefix, e.path)
+		// Each path in the document is served. An unknown parameter makes a
+		// find endpoint answer without asking Tenor.
+		for path := range doc.Paths {
+			if rec := get(s, prefix+path+"?nope"); rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed {
+				t.Errorf("%q: GET %s is in the document, but answers %d", prefix, path, rec.Code)
 			}
 		}
 		// The server is where the document was fetched from.
@@ -90,32 +124,75 @@ func TestServeOpenAPI(t *testing.T) {
 	}
 }
 
-// TestOpenAPIParameters checks that each find endpoint takes the parameters
-// in the document, and no others.
-func TestOpenAPIParameters(t *testing.T) {
-	s := testServer(nil, nil)
-	for _, e := range endpoints() {
-		if !e.find {
-			continue
-		}
-		for _, p := range e.parameters {
-			// An empty value, as the other checks fail later, or need Tenor.
-			rec := get(s, e.path+"?"+p.name+"=x&env=nowhere")
-			if strings.Contains(rec.Body.String(), "unknown query parameter") {
-				t.Errorf("%s does not take %s: %s", e.path, p.name, rec.Body)
+// TestOpenAPIParameterValues checks the values in the @Param comments of the
+// find endpoints against the lists in the code, which swag cannot read:
+// each parameter with Enums, the most count can be, and the default columns.
+func TestOpenAPIParameterValues(t *testing.T) {
+	formats := []string{output.FormatCSV, output.FormatJSON, output.FormatText}
+	enums := map[string]map[string][]string{
+		"/find/persons": {
+			"personstatus": {tenor.PersonstatusBosatt, tenor.PersonstatusDoed},
+			"verge":        names(parties.VergeRoles, func(r parties.VergeRole) string { return r.Name }),
+			"env":          config.Environments,
+			"format":       formats,
+		},
+		"/find/organizations": {
+			"unit-type":      parties.UnitTypes,
+			"rolleinnehaver": names(parties.OrganizationRoles, func(r parties.OrganizationRole) string { return r.Name }),
+			"role":           names(parties.PersonRoles, func(r parties.PersonRole) string { return r.Name }),
+			"env":            config.Environments,
+			"format":         formats,
+		},
+		"/find/roles": {
+			"env":    config.Environments,
+			"format": formats,
+		},
+	}
+	defaultColumns := map[string][]string{
+		"/find/persons":       finder.DefaultPersonColumns,
+		"/find/organizations": finder.DefaultOrganizationColumns,
+		"/find/roles":         finder.DefaultRoleColumns,
+	}
+
+	doc := openAPIDocument()
+	for path, item := range doc.Paths {
+		for _, p := range item.Get.Parameters {
+			schema := p.Schema
+			if schema.Type == "array" {
+				schema = schema.Items
 			}
-		}
-		if rec := get(s, e.path+"?nope"); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `unknown query parameter \"nope\"`) {
-			t.Errorf("%s?nope: status = %d, body = %s", e.path, rec.Code, rec.Body)
+			want, ok := enums[path][p.Name]
+			switch {
+			case ok && !slices.Equal(schema.Enum, want):
+				t.Errorf("%s %s: Enums(%s) in its @Param comment, want Enums(%s)", path, p.Name, strings.Join(schema.Enum, ", "), strings.Join(want, ", "))
+			case !ok && schema.Enum != nil:
+				t.Errorf("%s %s has Enums, which this test does not check against the code: add it", path, p.Name)
+			}
+			if p.Name == "count" && (p.Schema.Maximum == nil || *p.Schema.Maximum != parties.MaxCount) {
+				t.Errorf("%s count: maximum(%v) in its @Param comment, want maximum(%d)", path, p.Schema.Maximum, parties.MaxCount)
+			}
+			if p.Name == "columns" && !strings.Contains(p.Description, "(default: "+strings.Join(defaultColumns[path], ",")+")") {
+				t.Errorf("%s columns: %q does not have the default columns %s", path, p.Description, strings.Join(defaultColumns[path], ","))
+			}
 		}
 	}
 }
 
+// names gives the name of each item.
+func names[T any](items []T, name func(T) string) []string {
+	list := make([]string, len(items))
+	for i, item := range items {
+		list[i] = name(item)
+	}
+	return list
+}
+
 // TestOpenAPIResponsesMatchSchemas checks the JSON that the endpoints answer
 // with against the schemas in the document, strictly: a property the schema
-// does not have is an error too, so a field the generator missed is found.
+// does not have is an error too, so a field swag missed is found. swag does not
+// say which properties can be null, so null is allowed for any of them.
 func TestOpenAPIResponsesMatchSchemas(t *testing.T) {
-	doc := openAPIDocument(nil)
+	doc := openAPIDocument()
 
 	persons := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write(tenortest.FregResponse(t, 2, 1, 1, 3))
@@ -140,8 +217,8 @@ func TestOpenAPIResponsesMatchSchemas(t *testing.T) {
 		{nil, nil, "/find/persons?count=x", http.StatusBadRequest},
 		{persons, registertest.Empty(t), "/find/persons?count=2&format=json", http.StatusNotFound},
 	}
-	// The check itself finds a property the schema does not have, a missing
-	// required one, and a wrong type.
+	// The check itself finds a property the schema does not have, a wrong
+	// type, and an object where the schema has a list.
 	persons200 := doc.Paths["/find/persons"].Get.Responses["200"].Content["application/json"].Schema
 	for _, body := range []string{`[{"bogus": 1}]`, `[{"party": {"partyUuid": 1}}]`, `{}`} {
 		var value any
@@ -160,8 +237,7 @@ func TestOpenAPIResponsesMatchSchemas(t *testing.T) {
 		}
 		path, _, _ := strings.Cut(tt.target, "?")
 		response := doc.Paths[path].Get.Responses[fmt.Sprint(tt.status)]
-		media := response.Content[rec.Header().Get("Content-Type")]
-		if media == nil {
+		if response == nil || response.Content[rec.Header().Get("Content-Type")] == nil {
 			t.Errorf("%s: %d %s is not in the document", tt.target, tt.status, rec.Header().Get("Content-Type"))
 			continue
 		}
@@ -170,14 +246,14 @@ func TestOpenAPIResponsesMatchSchemas(t *testing.T) {
 			t.Fatalf("%s: %v", tt.target, err)
 		}
 		v := validator{doc: doc}
-		v.validate(media.Schema, body, "")
+		v.validate(response.Content[rec.Header().Get("Content-Type")].Schema, body, "")
 		if len(v.errors) > 0 {
 			t.Errorf("%s does not match its schema:\n%s", tt.target, strings.Join(v.errors[:min(len(v.errors), 20)], "\n"))
 		}
 	}
 }
 
-// validator checks a JSON value against the schemas the generator makes.
+// validator checks a JSON value against the schemas swag makes.
 type validator struct {
 	doc    *openapi.Document
 	errors []string
@@ -188,34 +264,32 @@ func (v *validator) errorf(path, format string, args ...any) {
 }
 
 func (v *validator) validate(s *openapi.Schema, value any, path string) {
-	if name, ok := strings.CutPrefix(s.Ref, "#/components/schemas/"); ok {
+	if name, ok := strings.CutPrefix(s.Ref, openapi.RefPrefix); ok {
 		s = v.doc.Components.Schemas[name]
 		if s == nil {
 			v.errorf(path, "no component %s", name)
 			return
 		}
 	}
-	if s.AnyOf != nil {
-		for _, branch := range s.AnyOf {
+	if s.OneOf != nil {
+		matches := 0
+		for _, branch := range s.OneOf {
 			try := validator{doc: v.doc}
-			try.validate(branch, value, path)
-			if len(try.errors) == 0 {
-				return
+			if try.validate(branch, value, path); len(try.errors) == 0 {
+				matches++
 			}
 		}
-		v.errorf(path, "matches none of anyOf")
+		if matches != 1 {
+			v.errorf(path, "matches %d of oneOf, want 1", matches)
+		}
 		return
 	}
-	if s.Type == nil {
+	if s.Type == "" || value == nil && path != "" {
 		return
 	}
 
-	types, ok := s.Type.([]string)
-	if !ok {
-		types = []string{s.Type.(string)}
-	}
-	if got := jsonType(value); !slices.Contains(types, got) && !(got == "integer" && slices.Contains(types, "number")) {
-		v.errorf(path, "is %s, want %v", got, types)
+	if got := jsonType(value); got != s.Type && !(got == "integer" && s.Type == "number") {
+		v.errorf(path, "is %s, want %s", got, s.Type)
 		return
 	}
 	switch value := value.(type) {
@@ -224,8 +298,8 @@ func (v *validator) validate(s *openapi.Schema, value any, path string) {
 			v.errorf(path, "%q is not one of %v", value, s.Enum)
 		}
 	case float64:
-		if s.Minimum != nil && value < float64(*s.Minimum) {
-			v.errorf(path, "%v is less than %d", value, *s.Minimum)
+		if s.Minimum != nil && value < *s.Minimum {
+			v.errorf(path, "%v is less than %v", value, *s.Minimum)
 		}
 	case []any:
 		for i, item := range value {
@@ -238,11 +312,9 @@ func (v *validator) validate(s *openapi.Schema, value any, path string) {
 			}
 		}
 		for name, item := range value {
-			property := s.AdditionalProperties
-			for _, p := range s.Properties {
-				if p.Name == name {
-					property = p.Schema
-				}
+			property := s.Properties[name]
+			if property == nil {
+				property = s.AdditionalProperties
 			}
 			if property == nil {
 				v.errorf(path, "has %s, which the schema does not", name)

@@ -1,0 +1,4 @@
+// Types swag documents as others: see rollePerson and anyJSON in openapi.go.
+replace github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties.RollePerson github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/cmd/serve.rollePerson
+replace github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties.RolleVirksomhet github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/internal/parties.Organization
+replace encoding/json.RawMessage github.com/Altinn/altinn-platform-validation-tests/helpers/testudo/cmd/serve.anyJSON

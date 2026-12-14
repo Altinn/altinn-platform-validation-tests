@@ -695,16 +695,39 @@ the same Dockerfile with the server build, which has only `serve` and
 `GET /openapi.json` gives the OpenAPI 3.1 document of the API: the endpoints,
 their query parameters with the values each takes, and the JSON of each
 response, with every field of the documents from Tenor and of the parties in
-Register. It is made from the code, so it cannot fall behind: the query
-parameters are the list `serve` checks the requests against, and the schemas
-are made from the Go types the JSON is written from, by the rules of
-`encoding/json`. Behind `--path-prefix`, its server is the prefix.
+Register. Behind `--path-prefix`, its server is the prefix.
 
-[openapi.json](openapi.json) is a copy, with testudo serve in the k6 cluster,
-`http://testudo.testudo.svc.cluster.local`, as its server. The
-[K6 client](../../K6/clients/testudo/README.md) follows it, and its types,
-`testudo.types.js`, are made from it. `make check` fails when the copy or the
-types are not what the code makes; write them again with `make openapi`.
+[swag](https://github.com/swaggo/swag) makes it from the comments in
+`cmd/serve` that start with `@`:
+
+- `api.go` has the title, description, tags and server of the API.
+- Each handler has its endpoint: `@Param` for each query parameter, with
+  `Enums(...)` for the values it takes, and `@Success` and `@Failure` for the
+  responses.
+- A type in a response has its description in `@Description`, and its name in
+  the document in `// @name` after the closing brace. The descriptions of the
+  fields are their Go comments.
+- `.swaggo` says which types swag documents as others, because it cannot read
+  them: `RollePerson`, which embeds `Person` inside `Person`
+  ([swaggo/swag#1939](https://github.com/swaggo/swag/issues/1939)), and
+  `json.RawMessage`.
+
+`make openapi` writes the document to `cmd/serve/openapi.json`, which `serve`
+embeds, with testudo serve in the k6 cluster,
+`http://testudo.testudo.svc.cluster.local`, as its server. It writes the same
+document to
+[`helpers/detect-new-swagger-versions/.swagger/testudo.json`](../detect-new-swagger-versions/.swagger/testudo.json),
+with the documents of the other APIs the tests use, and the types of the
+[K6 client](../../K6/clients/testudo/README.md), `testudo.types.js`. `make
+check` fails when any of them is not what the code makes.
+
+The `@Param` comments are also the list `serve` checks the query parameters
+against: an endpoint takes the parameters its comments have, and no others. The
+tests check the `Enums(...)`, the most `count` can be and the default columns
+against the lists in the code, and the JSON the endpoints answer with against
+the schemas, so a comment cannot fall behind the code. swag does not say which
+fields are required or can be null, so in the document and in the K6 types every
+field is optional.
 
 ```bash
 curl -s localhost:8080/openapi.json
@@ -1161,17 +1184,17 @@ and is still made by K6 scripts.
 ```bash
 make check    # gofmt, then go vet and the tests for the full, the slim and the server build
 make fmt      # formats the code
-make openapi  # writes openapi.json, the OpenAPI document of serve, and the K6 client's types from the code
+make openapi  # writes the OpenAPI document of serve, its copy, and the K6 client's types, with swag from the code
 ```
 
 | Folder | Contents |
 | --- | --- |
 | `cmd/` | The root command and `version`. `commands_full.go`, `commands_slim.go` and `commands_server.go` say which commands each build has, and are the only files with a build constraint. |
 | `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
-| `cmd/serve/` | `serve`: the API, in `openapi.go` its endpoints and their query parameters, which the router, the check of the parameters and the OpenAPI document all read, and in `metrics.go` its metrics. |
+| `cmd/serve/` | `serve`: the API, with the comments swag makes the OpenAPI document from, in `api.go` and on the handlers; in `openapi.json` the document, and in `openapi.go` what reads and serves it; and in `metrics.go` its metrics. |
 | `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
 | `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
-| `internal/openapi/` | The OpenAPI document, JSON Schemas made from Go types by the rules of `encoding/json`, and JSDoc typedefs made from the document for the K6 client. |
+| `internal/openapi/` | Reads the OpenAPI document, and makes JSDoc typedefs from it for the K6 client. |
 | `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
 | `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
 | `internal/updatecheck/` | Finds out whether a newer build of the release is out, and the warning testudo prints then. |

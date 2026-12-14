@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // identifier is a name a JSDoc @property can have.
@@ -14,9 +16,10 @@ var identifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
 // JSDoc writes the document as JSDoc typedefs for a K6 client: one for the
 // query parameters of each operation, named after its operationId with Query,
-// e.g. FindPersonsQuery, and one for each component. header is written first,
-// as // comments. Each typedef is also exported as a constant, as the
-// .types.js files of the K6 clients do, so a client can import it.
+// e.g. FindPersonsQuery, and one for each component, named as jsName says.
+// header is written first, as // comments. Each typedef is also exported as a
+// constant, as the .types.js files of the K6 clients do, so a client can
+// import it.
 func JSDoc(doc *Document, header string) []byte {
 	var b strings.Builder
 	for line := range strings.SplitSeq(strings.TrimSpace(header), "\n") {
@@ -38,9 +41,13 @@ func JSDoc(doc *Document, header string) []byte {
 		writeTypedef(&b, name, "The query parameters of "+op.OperationID+", GET "+p+".", properties)
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(doc.Components.Schemas)) {
+	components := map[string]*Schema{}
+	for component, s := range doc.Components.Schemas {
+		components[jsName(component)] = s
+	}
+	for _, name := range slices.Sorted(maps.Keys(components)) {
 		names = append(names, name)
-		s := doc.Components.Schemas[name]
+		s := components[name]
 		if s.Type != "object" || s.Properties == nil {
 			b.WriteString("\n/**\n")
 			writeDescription(&b, s.Description)
@@ -48,8 +55,9 @@ func JSDoc(doc *Document, header string) []byte {
 			continue
 		}
 		var properties []jsProperty
-		for _, p := range s.Properties {
-			properties = append(properties, jsProperty{name: p.Name, schema: p.Schema, description: p.Schema.Description, required: slices.Contains(s.Required, p.Name)})
+		for _, p := range slices.Sorted(maps.Keys(s.Properties)) {
+			property := s.Properties[p]
+			properties = append(properties, jsProperty{name: p, schema: property, description: property.Description, required: slices.Contains(s.Required, p)})
 		}
 		writeTypedef(&b, name, s.Description, properties)
 	}
@@ -161,53 +169,54 @@ func oneLine(text string) string {
 	return strings.ReplaceAll(strings.Join(strings.Fields(text), " "), "*/", "*\\/")
 }
 
+// jsName is the name of the typedef of a component. swag names a component
+// after its Go type and package, e.g. freg.Foedsel, unless the type says
+// otherwise with @name, e.g. Person; the typedef is FregFoedsel.
+func jsName(component string) string {
+	var name strings.Builder
+	for part := range strings.SplitSeq(component, ".") {
+		first, size := utf8.DecodeRuneInString(part)
+		name.WriteRune(unicode.ToUpper(first))
+		name.WriteString(part[size:])
+	}
+	return name.String()
+}
+
 // jsType gives the JSDoc type of s.
 func jsType(s *Schema) string {
-	if name, ok := strings.CutPrefix(s.Ref, "#/components/schemas/"); ok {
-		return name
+	if component, ok := strings.CutPrefix(s.Ref, RefPrefix); ok {
+		return jsName(component)
 	}
-	if s.AnyOf != nil {
-		types := make([]string, len(s.AnyOf))
-		for i, branch := range s.AnyOf {
+	if s.OneOf != nil {
+		types := make([]string, len(s.OneOf))
+		for i, branch := range s.OneOf {
 			types[i] = jsType(branch)
 		}
 		return strings.Join(types, "|")
 	}
 
-	var types []string
-	switch t := s.Type.(type) {
-	case nil:
+	switch s.Type {
+	case "":
 		return "*"
-	case string:
-		types = []string{t}
-	case []string:
-		types = t
-	}
-	var js []string
-	for _, t := range types {
-		switch t {
-		case "null":
-			js = append(js, "null")
-		case "string":
-			if s.Enum == nil {
-				js = append(js, "string")
-			}
-			for _, value := range s.Enum {
-				js = append(js, strconv.Quote(value))
-			}
-		case "integer", "number":
-			js = append(js, "number")
-		case "boolean":
-			js = append(js, "boolean")
-		case "array":
-			js = append(js, "Array<"+jsType(s.Items)+">")
-		case "object":
-			js = append(js, jsObject(s))
-		default:
-			panic(fmt.Sprintf("openapi: no JSDoc type for %q", t))
+	case "string":
+		if s.Enum == nil {
+			return "string"
 		}
+		values := make([]string, len(s.Enum))
+		for i, value := range s.Enum {
+			values[i] = strconv.Quote(value)
+		}
+		return strings.Join(values, "|")
+	case "integer", "number":
+		return "number"
+	case "boolean":
+		return "boolean"
+	case "array":
+		return "Array<" + jsType(s.Items) + ">"
+	case "object":
+		return jsObject(s)
 	}
-	return strings.Join(js, "|")
+	panic(fmt.Sprintf("openapi: no JSDoc type for %q", s.Type))
 }
 
 // jsObject gives the JSDoc type of an object: a map, an object type with its
@@ -218,15 +227,15 @@ func jsObject(s *Schema) string {
 		return "{[key: string]: " + jsType(s.AdditionalProperties) + "}"
 	case len(s.Properties) > 0:
 		var fields []string
-		for _, p := range s.Properties {
-			name := p.Name
+		for _, p := range slices.Sorted(maps.Keys(s.Properties)) {
+			name := p
 			if !identifier.MatchString(name) {
 				name = strconv.Quote(name)
 			}
-			if !slices.Contains(s.Required, p.Name) {
+			if !slices.Contains(s.Required, p) {
 				name += "?"
 			}
-			fields = append(fields, name+": "+jsType(p.Schema))
+			fields = append(fields, name+": "+jsType(s.Properties[p]))
 		}
 		return "{" + strings.Join(fields, ", ") + "}"
 	}

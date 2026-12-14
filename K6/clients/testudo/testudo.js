@@ -26,9 +26,9 @@ const TESTUDO_CLUSTER_URL = "http://testudo.testudo.svc.cluster.local";
  * organizations that exist both in Tenor and in Register, as the find commands
  * of testudo give them.
  *
- * Swagger: helpers/testudo/openapi.json, made from the code of testudo serve,
- * which also serves it at GET /openapi.json. The types in testudo.types.js are
- * made from it.
+ * Swagger: helpers/detect-new-swagger-versions/.swagger/testudo.json, made
+ * from the code of testudo serve, which also serves it at GET /openapi.json.
+ * The types in testudo.types.js are made from it.
  *
  * The tests use testudo serve in the k6 cluster, the default base URL. The
  * container app behind the testudo web page is for people, not for the tests.

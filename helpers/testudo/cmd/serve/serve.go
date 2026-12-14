@@ -140,9 +140,12 @@ type server struct {
 // handler routes the endpoints to their handlers, and counts the requests.
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
-	for _, e := range endpoints() {
-		mux.Handle("GET "+e.path, e.handler(s))
-	}
+	mux.HandleFunc("GET /find/persons", s.findPersons)
+	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
+	mux.HandleFunc("GET /find/roles", s.findRoles)
+	mux.HandleFunc("GET /options", s.options)
+	mux.Handle(metricsPattern, s.metrics.handler())
+	mux.HandleFunc("GET /openapi.json", s.openAPI)
 	return s.stripPathPrefix(s.metrics.count(s.allowOrigins(mux)))
 }
 
@@ -205,13 +208,15 @@ func validateOrigin(origin string) error {
 
 // formOptions are the choices the web page offers, so the lists are not
 // repeated in JavaScript.
+//
+// @Description	The choices of the web page: the environments, and for each find endpoint its columns and the values of its query parameters.
 type formOptions struct {
 	Environments  []string            `json:"environments"`
 	DefaultEnv    string              `json:"defaultEnv"`
 	Persons       personOptions       `json:"persons"`
 	Organizations organizationOptions `json:"organizations"`
 	Roles         commandOptions      `json:"roles"`
-}
+} // @name Options
 
 // commandOptions are the CSV columns of a find command.
 type commandOptions struct {
@@ -220,7 +225,7 @@ type commandOptions struct {
 	// ColumnSources are where each column's value comes from, Tenor or
 	// Register, so the page can group them.
 	ColumnSources map[string]string `json:"columnSources"`
-}
+} // @name CommandOptions
 
 // newCommandOptions are the options of a command with these columns.
 func newCommandOptions(columns, defaultColumns []string) commandOptions {
@@ -237,7 +242,7 @@ type personOptions struct {
 	commandOptions
 	Personstatus []string `json:"personstatus"`
 	Verge        []string `json:"verge"`
-}
+} // @name PersonOptions
 
 // organizationOptions are the choices for testudo find organizations, under
 // the flags' names.
@@ -257,10 +262,18 @@ type organizationOptions struct {
 	// that hold each role in --rolleinnehaver in Tenor, so the page only
 	// offers those.
 	RoleByRolleinnehaver map[string][]string `json:"roleByRolleinnehaver"`
-}
+} // @name OrganizationOptions
 
 // options is GET /options: the environments, columns and lists the web page
 // builds its form from.
+//
+// @Summary		The choices of the web page
+// @Description	The environments, the columns of each find endpoint with the source of each, and the values the query parameters take, which the web page builds its form from.
+// @Id				GetOptions
+// @Tags			Options
+// @Produce		json
+// @Success		200	{object}	formOptions	"The choices."
+// @Router			/options [get]
 func (s *server) options(w http.ResponseWriter, r *http.Request) {
 	personRoles := make([]string, len(parties.PersonRoles))
 	for i, role := range parties.PersonRoles {
@@ -319,11 +332,7 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	var paths []string
-	for _, e := range endpoints() {
-		paths = append(paths, "GET "+s.pathPrefix+e.path)
-	}
-	fmt.Fprintf(s.log, "Listening on %s: %s\n", addr, strings.Join(paths, ", "))
+	fmt.Fprintf(s.log, "Listening on %s: GET %[2]s/find/persons, GET %[2]s/find/organizations, GET %[2]s/find/roles, GET %[2]s/options, GET %[2]s/metrics and GET %[2]s/openapi.json\n", addr, s.pathPrefix)
 	if len(s.corsOrigins) > 0 {
 		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
 	}
@@ -356,11 +365,33 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 // findPersons is GET /find/persons. The query parameters are the flags of
 // testudo find persons: count, kql, personstatus, verge, name, json, env,
 // format and columns.
+//
+// @Summary		Find test persons
+// @Description	Same as testudo find persons: persons in Folkeregisteret in Tenor who exist in Register in the environment, or with verge the verges with roles from the same person.
+// @Id				FindPersons
+// @Tags			Find
+// @Param			count			query	int			false	"Number of persons to find."	minimum(1)	maximum(1000)	default(1)
+// @Param			kql				query	string		false	"Custom KQL for Folkeregisteret in Tenor (default: personstatus bosatt, 18 or older). Not with personstatus or verge."
+// @Param			personstatus	query	string		false	"personstatus in Folkeregisteret: bosatt, or doed for persons who are dead in Folkeregisteret and Register (default: bosatt). Not with kql or verge."	Enums(bosatt, doed)
+// @Param			verge			query	[]string	false	"Find verges with these roles from the same person (source cra in Register), with the person in externalRoles.from. Comma-separated, repeated, or both."	Enums(bank-representasjon-dagligbank, bank-ta-opp-lan-kreditter, forsikringsselskap-forvalte-forsikringsavtaler, helfo-fastlege, helfo-refusjon-privatpersoner, husbanken-bostotte, husbanken-startlan, inkassoselskap-inkassoavtaler, kartverket-arv-privat-skifte-uskifte, kartverket-avtaler-rettigheter, kartverket-endring-eiendom, kartverket-kjop-eiendom, kartverket-laneopptak, kartverket-salg-fast-eiendom-borettslagsandel, kartverket-sletting, kommune-bygg-eiendom, kommune-helse-omsorg, kommune-skatt-avgift, kommune-skole-utdanning, kommune-sosiale-tjenester, kredittvurderingsselskap-kredittsperre, namsmannen-gjeldsordning, namsmannen-tvangsfullbyrdelse, namsmannen-tvangsfullbyrdelse-forliksradet, nav-arbeid, nav-familie, nav-hjelpemidler, nav-pensjon, nav-sosiale-tjenester, ovrige-avslutning-husleiekontrakter, ovrige-disponere-inntekter-dekke-utgifter, ovrige-inngaelse-husleiekontrakter, ovrige-kjop-leie-varer-tjenester, ovrige-salg-losore-storre-verdi, pasientreiser-refusjon-pasientreiser, skatteetaten-endre-postadresse, skatteetaten-innkreving, skatteetaten-innkreving-tvangsfullbyrdelse, skatteetaten-melde-flytting, skatteetaten-skatt, statens-innkrevingssentral-gjeldsordning-betalingsavtaler, statsforvalter-soke-om-samtykke-disposisjon, tingretten-begjaere-skifte-uskiftebo, tingretten-begjaere-uskifte, tingretten-privat-skifte-dodsbo)
+// @Param			name	query	bool		false	"Add the name (displayName in Register) next to the fødselsnummer, with format=text. Without a value, as in ?name, it is true."	default(false)
+// @Param			json	query	bool		false	"Answer with JSON, the same as format=json: each person's document in Folkeregisterperson from Tenor, with the party in Register under party. Without a value, as in ?json, it is true."	default(false)
+// @Param			env		query	string		false	"Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."	Enums(tt02, at22, at23, yt01)
+// @Param			format	query	string		false	"The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."	Enums(csv, json, text)
+// @Param			columns			query	string		false	"Comma-separated columns with format=csv (default: party.personIdentifier,party.user.userId,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[nav-pensjon].from.party.personIdentifier."
+// @Produce		json
+// @Success		200	{array}		parties.Person	"The persons, one per row in CSV."
+// @Failure		400	{object}	errorBody	"A query parameter is unknown, or has a value it cannot have."
+// @Failure		404	{object}	errorBody	"Nothing was found."
+// @Failure		500	{object}	errorBody	"testudo serve failed."
+// @Failure		502	{object}	errorBody	"Tenor or Register failed, or answered with what testudo serve did not expect."
+// @Produce		json,text/csv,plain
+// @Router			/find/persons [get]
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, personsParameters); err != nil {
+	if err := onlyParameters(query, "/find/persons"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -430,11 +461,36 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 // flags of testudo find organizations: count, unit-type, min-subunits,
 // subunits, organisasjonsnummer, rolleinnehaver, role, exact-roles, json,
 // env, format and columns.
+//
+// @Summary		Find test organizations
+// @Description	Same as testudo find organizations: organizations in Enhetsregisteret in Tenor that exist in Register in the environment, with the leader or the person with the roles in role, or with rolleinnehaver the enhet the role is registered in.
+// @Id				FindOrganizations
+// @Tags			Find
+// @Param			count				query	int			false	"Number of organizations to find."	minimum(1)	maximum(1000)	default(10)
+// @Param			unit-type			query	[]string	false	"Unit types (default: AS, or with role every unit type that has the roles). Comma-separated, repeated, or both."	Enums(ADOS, ANNA, ANS, AS, ASA, BA, BBL, BO, BRL, DA, ENK, ESEK, FKF, FLI, FYLK, GFS, IKJP, IKS, IS, KBO, KF, KIRK, KOMM, KS, KTRF, NOKUS, NUF, OPMV, ORGL, PERS, PK, PRE, REV, SA, SAM, SE, SF, SPA, STAT, STI, SÆR, TVAM, UTLA, UTLANS, VIFE, VPFO)
+// @Param			min-subunits		query	int			false	"Only organizations, or hovedenheter with subunits, with at least this many underenheter."	minimum(0)	default(0)
+// @Param			subunits	query	bool		false	"Find underenheter (BEDR and AAFY) of organizations with the unit types in unit-type. Without a value, as in ?subunits, it is true."	default(false)
+// @Param			organisasjonsnummer	query	[]string	false	"Organization numbers to find. Comma-separated, repeated, or both."
+// @Param			rolleinnehaver		query	string		false	"Find organizations that hold this role in another enhet, with the enhet in externalRoles.from."	Enums(revisor, regnskapsforer, forretningsforer, revisoradressat, regnskapsforeradressat, konkursdebitor, personlige-konkurs, eierkommune, kirkelig-fellesraad, helseforetak, organisasjonsledd-offentlig-sektor, saerskilt-oppdelt-enhet, stifter)
+// @Param			role				query	[]string	false	"Roles one person has in the organization (default: the leader), with the person in externalRoles.to. Comma-separated, repeated, or both."	Enums(daglig-leder, innehaver, styreleder, nestleder, styremedlem, varamedlem, observator, kontaktperson, norsk-representant, deltaker-delt-ansvar, deltaker-fullt-ansvar, komplementar, bestyrende-reder, forretningsforer, prokurist, prokurist-fellesskap, prokurist-hver-for-seg, signerer, signerer-fellesskap, signerer-hver-for-seg, bostyrer, kontorfelleskapmedlem, elektronisk-signeringsrettig, elektronisk-signeringsrett-tildeler, stifter)
+// @Param			exact-roles	query	bool		false	"The person has exactly the roles in role, and no others in the organization. Without a value, as in ?exact-roles, it is true."	default(false)
+// @Param			json	query	bool		false	"Answer with JSON, the same as format=json: each organization's document in Enhetsregisteret from Tenor, with the party in Register under party. Without a value, as in ?json, it is true."	default(false)
+// @Param			env		query	string		false	"Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."	Enums(tt02, at22, at23, yt01)
+// @Param			format	query	string		false	"The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."	Enums(csv, json, text)
+// @Param			columns				query	string		false	"Comma-separated columns with format=csv (default: organisasjonsnummer,navn,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.externalRoles.to.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[daglig-leder].to.party.personIdentifier."
+// @Produce		json
+// @Success		200	{array}		parties.Organization	"The organizations, one per row in CSV."
+// @Failure		400	{object}	errorBody	"A query parameter is unknown, or has a value it cannot have."
+// @Failure		404	{object}	errorBody	"Nothing was found."
+// @Failure		500	{object}	errorBody	"testudo serve failed."
+// @Failure		502	{object}	errorBody	"Tenor or Register failed, or answered with what testudo serve did not expect."
+// @Produce		json,text/csv,plain
+// @Router			/find/organizations [get]
 func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, organizationsParameters); err != nil {
+	if err := onlyParameters(query, "/find/organizations"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -515,11 +571,29 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 
 // findRoles is GET /find/roles. The query parameters are the flags of testudo
 // find roles: organisasjonsnummer, json, env, format and columns.
+//
+// @Summary		Find the roles in organizations
+// @Description	Same as testudo find roles: the roles in Enhetsregisteret of the organizations, with the holder of each role in Register.
+// @Id				FindRoles
+// @Tags			Find
+// @Param			organisasjonsnummer	query	[]string	false	"Organization numbers whose roles are found. Comma-separated, repeated, or both."
+// @Param			json	query	bool		false	"Answer with JSON, the same as format=json: each organization's document in Enhetsregisteret, with the holder of each role in its person or virksomhet. Without a value, as in ?json, it is true."	default(false)
+// @Param			env		query	string		false	"Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."	Enums(tt02, at22, at23, yt01)
+// @Param			format	query	string		false	"The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."	Enums(csv, json, text)
+// @Param			columns				query	string		false	"Comma-separated columns with format=csv (default: organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId). A column is the path to its value in the JSON, e.g. rollegrupper.roller.virksomhet.party.partyUuid. GET /options lists the columns."
+// @Produce		json
+// @Success		200	{array}		parties.Organization	"The organizations with their roles; in CSV one row per role, whose columns are paths in an organization with only that role."
+// @Failure		400	{object}	errorBody	"A query parameter is unknown, or has a value it cannot have."
+// @Failure		404	{object}	errorBody	"Nothing was found."
+// @Failure		500	{object}	errorBody	"testudo serve failed."
+// @Failure		502	{object}	errorBody	"Tenor or Register failed, or answered with what testudo serve did not expect."
+// @Produce		json,text/csv,plain
+// @Router			/find/roles [get]
 func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, rolesParameters); err != nil {
+	if err := onlyParameters(query, "/find/roles"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -571,15 +645,15 @@ func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	writeResult(w, opts.Output.EffectiveFormat(opts.JSONOutput), out.Bytes())
 }
 
-// onlyParameters fails when the query has a parameter that is not one of
-// allowed, the parameters of the endpoint, so a misspelled flag is not
+// onlyParameters fails when the query has a parameter that the endpoint at
+// path does not have in the OpenAPI document, so a misspelled flag is not
 // silently ignored.
-func onlyParameters(query url.Values, allowed []parameter) error {
+func onlyParameters(query url.Values, path string) error {
+	allowed := queryParameters(path)
 	for name := range query {
-		if !slices.ContainsFunc(allowed, func(p parameter) bool { return p.name == name }) {
-			allowedNames := names(allowed, func(p parameter) string { return p.name })
-			slices.Sort(allowedNames)
-			return fmt.Errorf("%w: unknown query parameter %q, use one of %s", errs.Invalid, name, strings.Join(allowedNames, ", "))
+		if !slices.Contains(allowed, name) {
+			slices.Sort(allowed)
+			return fmt.Errorf("%w: unknown query parameter %q, use one of %s", errs.Invalid, name, strings.Join(allowed, ", "))
 		}
 	}
 	return nil
