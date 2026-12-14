@@ -21,7 +21,7 @@ this repository share, made in [infra/container-apps](../container-apps/README.m
 
 | File | What it makes |
 | --- | --- |
-| `base.tf` | The resource group `testudo-rg`, and the Key Vault with the configuration of testudo serve. |
+| `base.tf` | The resource group `testudo-rg`, and the Key Vault the configuration of testudo serve is kept in. The Deploy testudo workflow writes the configuration, not Terraform. |
 | `web.tf` | The Static Web App `testudo-web`, the app registration `testudo-web` it signs people in with, and testudo serve behind it as the container app `testudo`, made with the [Static Web App module](../modules/static-web-app/README.md). |
 | `staticwebapp.config.json` | Sign-in for the whole page, `/api` included. The workflow puts the tenant into it. |
 
@@ -73,36 +73,34 @@ Before the first apply:
     that lets testudo serve pull its image.
 - The service principal of `dev`, which plans, must be able to read all of
   this. If it isn't the same as the one of `test`, it also needs
-  `Application.Read.All`, and an access policy with Get and List on the
-  secrets of `testudo-kv-6546`, given after the first apply.
+  `Application.Read.All`.
+- Set the GitHub secret `TESTUDO_CONFIG_BASE64`, see
+  [The configuration](#the-configuration).
 
 The Deploy testudo workflow signs in as the service principal of `test`
 too, which has Contributor on the subscription, so nothing here gives it a
-role.
+role. The Key Vault gives it an access policy, to write the configuration.
 
-After the first apply, set the GitHub secret `TESTUDO_CONFIG_BASE64`, see
-[The configuration](#the-configuration), and run the
+After the first apply, run the
 [Deploy testudo](../../.github/workflows/deploy-testudo.yml) workflow. It
 writes the configuration to the Key Vault, moves the container app to the
-image built from main and uploads the page. The merge that added this ran it
-too, but its Azure job fails if it runs before the apply has made the Key
-Vault, the Static Web App and the container app. The page is at the address in
-the output `page_url` of the apply.
+image built from main and uploads the page. The page is at the address in the
+output `page_url` of the apply.
+
+On a new setup the Key Vault secret `testudo-config` does not exist until
+Deploy testudo has written it, and the container app refers to it. If the
+first apply fails at the container app for that reason, run Deploy testudo,
+whose Azure job writes the configuration before it fails at the missing
+container app, and apply again.
 
 Run the Terraform testudo web workflow by hand at least once a year: the app
 registration's password is renewed when Terraform is applied a year or more
 after the last time, and the Static Web App gets the new one in its app
 settings.
 
-By hand, with the rights above, the same state is used. Terraform reads the
-Key Vault secret, and the vault only lets the workflows' service principal in,
-so give yourself an access policy first, which Contributor on the subscription
-allows:
+By hand, with the rights above, the same state is used:
 
 ```bash
-az keyvault set-policy --name testudo-kv-6546 \
-  --object-id "$(az ad signed-in-user show --query id --output tsv)" \
-  --secret-permissions get list
 export TF_VAR_tenant_id=... TF_VAR_subscription_id=...
 export TF_VAR_container_registry_subscription_id=...  # the subscription of the state
 cd infra/testudo-web
@@ -117,9 +115,10 @@ testudo serve reads its configuration from the environment variable
 [The Secret](../k8s/testudo/README.md#the-secret), base64 encoded. The
 container app gets it from the Key Vault secret `testudo-config`, which the
 Deploy testudo workflow writes from the GitHub secret `TESTUDO_CONFIG_BASE64`
-of the environment `test`. Terraform makes the Key Vault secret with a
-placeholder and does not touch its value after that, so the keys are never in
-the Terraform state.
+of the environment `test`. Terraform does not manage that secret: the
+`azurerm` provider reads the value of a Key Vault secret it manages into the
+state at every refresh, even when changes to the value are ignored, so the
+keys would end up in the state.
 
 To change the configuration, set the GitHub secret, and then run Deploy
 testudo:
@@ -132,8 +131,8 @@ base64 -w 0 path/to/.testudo.yaml | gh secret set TESTUDO_CONFIG_BASE64 --env te
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("path\to\.testudo.yaml")) | gh secret set TESTUDO_CONFIG_BASE64 --env test --repo Altinn/altinn-platform-validation-tests
 ```
 
-The workflow writes the secret to the Key Vault as it is, every time it runs.
-Container Apps fetches the new version within 30 minutes, and then restarts
+The workflow writes the secret to the Key Vault as it is, every time it runs,
+and makes the Key Vault secret if it is missing. Container Apps fetches the new version within 30 minutes, and then restarts
 testudo serve by itself, since the secret is in an environment variable. A
 value testudo cannot read shows up there, in the logs of the container app.
 

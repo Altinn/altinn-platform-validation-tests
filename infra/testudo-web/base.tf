@@ -18,11 +18,11 @@ resource "azurerm_key_vault" "testudo" {
   # that makes testudo serve, so the vault has no access_policy blocks.
 }
 
-# Lets the Terraform workflow make and read the secret below, and the Deploy
-# testudo workflow, which signs in as the same service principal, write the
-# configuration to it. It is for whoever applied first, the service principal
-# of the workflows, and stays theirs: if someone else applied, it would
-# otherwise move to them, and the workflows could no longer reach the secret.
+# Lets the Deploy testudo workflow, which signs in as the service principal
+# that applies, write the configuration of testudo serve to the vault. It is
+# for whoever applied first, the service principal of the workflows, and stays
+# theirs: if someone else applied, it would otherwise move to them, and the
+# workflow could no longer write the configuration.
 resource "azurerm_key_vault_access_policy" "applier" {
   key_vault_id       = azurerm_key_vault.testudo.id
   tenant_id          = var.tenant_id
@@ -34,19 +34,16 @@ resource "azurerm_key_vault_access_policy" "applier" {
   }
 }
 
-# The configuration of testudo serve: the same file as .testudo.yaml in the
-# Secret testudo-config in the k6 cluster, base64 encoded. Terraform makes the
-# secret with a placeholder and leaves the value alone after that, so the keys
-# are never in the Terraform state. The Deploy testudo workflow writes the
-# value from the GitHub secret TESTUDO_CONFIG_BASE64, see README.md.
-resource "azurerm_key_vault_secret" "testudo_config" {
-  name         = "testudo-config"
-  value        = "# Written by the Deploy testudo workflow, see infra/testudo-web/README.md\n"
-  key_vault_id = azurerm_key_vault.testudo.id
+# The configuration of testudo serve, the Key Vault secret testudo-config, is
+# not made here: the Deploy testudo workflow writes it, see README.md. Terraform
+# reads the value of a secret it manages into the state on every refresh, even
+# when it ignores changes to it, so the keys would end up there. This takes
+# the secret Terraform made at first out of the state, and leaves it in the
+# vault.
+removed {
+  from = azurerm_key_vault_secret.testudo_config
 
   lifecycle {
-    ignore_changes = [value]
+    destroy = false
   }
-
-  depends_on = [azurerm_key_vault_access_policy.applier]
 }
