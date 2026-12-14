@@ -3,6 +3,7 @@ package serve
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -450,5 +451,15 @@ func TestServeOptions(t *testing.T) {
 	if !slices.Equal(options.Roles.Columns, finder.RoleColumns) ||
 		!slices.Equal(options.Roles.DefaultColumns, finder.DefaultRoleColumns) {
 		t.Errorf("roles = %+v", options.Roles)
+	}
+
+	// The page groups the columns by where they come from.
+	for name, command := range map[string]commandOptions{"persons": options.Persons.commandOptions, "organizations": org.commandOptions, "roles": options.Roles} {
+		if !maps.Equal(command.ColumnSources, finder.ColumnSources(command.Columns)) {
+			t.Errorf("%s: columnSources = %v", name, command.ColumnSources)
+		}
+	}
+	if org.ColumnSources["navn"] != finder.SourceTenor || org.ColumnSources["party.partyId"] != finder.SourceRegister {
+		t.Errorf("organizations: columnSources = %v", org.ColumnSources)
 	}
 }

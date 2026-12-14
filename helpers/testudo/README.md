@@ -726,7 +726,9 @@ origins get no `Access-Control-Allow-Origin`, but `--cors-origin` does not
 stop anyone from calling the API; see the note below.
 
 The page builds its form from `GET /options`, which gives the environments,
-the columns of each command and the values each flag takes, under the flag's
+the columns of each command, with where each column's value comes from under
+`columnSources` (`Tenor`, or `Register` for a path through `party` or `role`),
+and the values each flag takes, under the flag's
 name: `unit-type` (with the name of each unit type), `role`, `rolleinnehaver`,
 `personstatus` and `verge`, as JSON. It also gives the roles persons have in
 organizations of each unit type, and in the organizations that hold each
