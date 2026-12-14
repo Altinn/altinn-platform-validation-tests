@@ -29,6 +29,10 @@ type State struct {
 type States map[string]State
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "types" {
+		os.Exit(runTypes(os.Args[2:]))
+	}
+
 	urls, err := readURLs(urlsFile)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", urlsFile, err)
