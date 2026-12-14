@@ -690,6 +690,26 @@ or from a file given with `--config`. The testudo-server image is built from
 the same Dockerfile with the server build, which has only `serve` and
 `version`, for the container app behind the testudo web page.
 
+### OpenAPI
+
+`GET /openapi.json` gives the OpenAPI 3.1 document of the API: the endpoints,
+their query parameters with the values each takes, and the JSON of each
+response, with every field of the documents from Tenor and of the parties in
+Register. It is made from the code, so it cannot fall behind: the query
+parameters are the list `serve` checks the requests against, and the schemas
+are made from the Go types the JSON is written from, by the rules of
+`encoding/json`. Behind `--path-prefix`, its server is the prefix.
+
+[openapi.json](openapi.json) is a copy, with testudo serve in the k6 cluster,
+`http://testudo.testudo.svc.cluster.local`, as its server. The
+[K6 client](../../K6/clients/testudo/README.md) follows it, and its types,
+`testudo.types.js`, are made from it. `make check` fails when the copy or the
+types are not what the code makes; write them again with `make openapi`.
+
+```bash
+curl -s localhost:8080/openapi.json
+```
+
 ### Metrics
 
 `GET /metrics` gives the metrics in the Prometheus text format:
@@ -1141,15 +1161,17 @@ and is still made by K6 scripts.
 ```bash
 make check    # gofmt, then go vet and the tests for the full, the slim and the server build
 make fmt      # formats the code
+make openapi  # writes openapi.json, the OpenAPI document of serve, and the K6 client's types from the code
 ```
 
 | Folder | Contents |
 | --- | --- |
 | `cmd/` | The root command and `version`. `commands_full.go`, `commands_slim.go` and `commands_server.go` say which commands each build has, and are the only files with a build constraint. |
 | `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
-| `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
+| `cmd/serve/` | `serve`: the API, in `openapi.go` its endpoints and their query parameters, which the router, the check of the parameters and the OpenAPI document all read, and in `metrics.go` its metrics. |
 | `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
 | `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
+| `internal/openapi/` | The OpenAPI document, JSON Schemas made from Go types by the rules of `encoding/json`, and JSDoc typedefs made from the document for the K6 client. |
 | `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
 | `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
 | `internal/updatecheck/` | Finds out whether a newer build of the release is out, and the warning testudo prints then. |

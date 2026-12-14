@@ -54,6 +54,7 @@ func NewCmd() *cobra.Command {
   GET /find/roles            same as testudo find roles
   GET /options               the environments, columns and lists the web page offers
   GET /metrics               the metrics for Prometheus, such as testudo_http_requests_total
+  GET /openapi.json          the OpenAPI document of the API, made from this code
 
 The query parameters are the flags of the command, with the same names and
 values, e.g. ?env=at23&count=5&unit-type=ENK. Lists can be comma-separated or
@@ -139,11 +140,9 @@ type server struct {
 // handler routes the endpoints to their handlers, and counts the requests.
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /find/persons", s.findPersons)
-	mux.HandleFunc("GET /find/organizations", s.findOrganizations)
-	mux.HandleFunc("GET /find/roles", s.findRoles)
-	mux.HandleFunc("GET /options", s.options)
-	mux.Handle(metricsPattern, s.metrics.handler())
+	for _, e := range endpoints() {
+		mux.Handle("GET "+e.path, e.handler(s))
+	}
 	return s.stripPathPrefix(s.metrics.count(s.allowOrigins(mux)))
 }
 
@@ -320,7 +319,11 @@ func (s *server) listen(ctx context.Context, addr string) error {
 		srv.Shutdown(shutdown)
 	}()
 
-	fmt.Fprintf(s.log, "Listening on %s: GET %[2]s/find/persons, GET %[2]s/find/organizations, GET %[2]s/find/roles, GET %[2]s/options and GET %[2]s/metrics\n", addr, s.pathPrefix)
+	var paths []string
+	for _, e := range endpoints() {
+		paths = append(paths, "GET "+s.pathPrefix+e.path)
+	}
+	fmt.Fprintf(s.log, "Listening on %s: %s\n", addr, strings.Join(paths, ", "))
 	if len(s.corsOrigins) > 0 {
 		fmt.Fprintf(s.log, "Web pages from %s may read the responses\n", strings.Join(s.corsOrigins, ", "))
 	}
@@ -357,7 +360,7 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "personstatus", "verge", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, personsParameters); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -431,7 +434,7 @@ func (s *server) findOrganizations(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "unit-type", "min-subunits", "subunits", "organisasjonsnummer", "rolleinnehaver", "role", "exact-roles", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, organizationsParameters); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -516,7 +519,7 @@ func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "organisasjonsnummer", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, rolesParameters); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -568,13 +571,15 @@ func (s *server) findRoles(w http.ResponseWriter, r *http.Request) {
 	writeResult(w, opts.Output.EffectiveFormat(opts.JSONOutput), out.Bytes())
 }
 
-// onlyParameters fails when the query has a parameter that is not allowed, so
-// a misspelled flag is not silently ignored.
-func onlyParameters(query url.Values, allowed ...string) error {
+// onlyParameters fails when the query has a parameter that is not one of
+// allowed, the parameters of the endpoint, so a misspelled flag is not
+// silently ignored.
+func onlyParameters(query url.Values, allowed []parameter) error {
 	for name := range query {
-		if !slices.Contains(allowed, name) {
-			slices.Sort(allowed)
-			return fmt.Errorf("%w: unknown query parameter %q, use one of %s", errs.Invalid, name, strings.Join(allowed, ", "))
+		if !slices.ContainsFunc(allowed, func(p parameter) bool { return p.name == name }) {
+			allowedNames := names(allowed, func(p parameter) string { return p.name })
+			slices.Sort(allowedNames)
+			return fmt.Errorf("%w: unknown query parameter %q, use one of %s", errs.Invalid, name, strings.Join(allowedNames, ", "))
 		}
 	}
 	return nil
@@ -649,5 +654,5 @@ func writeError(w http.ResponseWriter, err error) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+	json.NewEncoder(w).Encode(errorBody{Error: err.Error()})
 }
