@@ -8,8 +8,13 @@
 #
 # It runs once for each environment, and again only if the Static Web App is
 # made anew. It needs bash and Node where Terraform applies. The deployment
-# token is sensitive, so Terraform hides the output of the deploy, also when it
-# fails.
+# token is sensitive, so Terraform hides the output of the deploy while it
+# runs. When it fails, Terraform shows the output, which doesn't have the token.
+#
+# The environments are deployed at the same time. The swa CLI downloads its
+# deploy binary to ~/.swa the first time it runs, so each deploy gets a home of
+# its own. In a shared home they download to the same file at once, and all but
+# one fail with "Checksum mismatch for StaticSitesClient".
 
 locals {
   # The version the Playwright runner deploys with, infra/playwright/Dockerfile.
@@ -29,9 +34,11 @@ resource "terraform_data" "placeholder" {
       set -euo pipefail
       dir=$(mktemp -d)
       trap 'rm -rf "$dir"' EXIT
-      printf '%s' "$STATICWEBAPP_CONFIG" > "$dir/staticwebapp.config.json"
-      printf '<!DOCTYPE html>\n<title>%s</title>\n<p>Nothing has been deployed to %s yet.</p>\n' "$ENVIRONMENT" "$ENVIRONMENT" > "$dir/index.html"
-      npx --yes "@azure/static-web-apps-cli@${local.swa_cli_version}" deploy "$dir" --env "$ENVIRONMENT" --swa-config-location "$dir"
+      mkdir "$dir/site" "$dir/home"
+      export HOME="$dir/home" USERPROFILE="$dir/home"
+      printf '%s' "$STATICWEBAPP_CONFIG" > "$dir/site/staticwebapp.config.json"
+      printf '<!DOCTYPE html>\n<title>%s</title>\n<p>Nothing has been deployed to %s yet.</p>\n' "$ENVIRONMENT" "$ENVIRONMENT" > "$dir/site/index.html"
+      npx --yes "@azure/static-web-apps-cli@${local.swa_cli_version}" deploy "$dir/site" --env "$ENVIRONMENT" --swa-config-location "$dir/site"
     EOT
 
     environment = {
