@@ -4,7 +4,7 @@ name: "Deploy the Playwright report server"
 # helpers/playwright-report-server, from the commit it runs on, and moves the
 # report server of each environment of the Static Web App with the reports to
 # it, pinned to its digest. The container apps are made with the Static Web
-# App, in infra/playwright/main.tf. It runs when the report server changes on
+# App, in infra/playwright-reports. It runs when the report server changes on
 # main, and can be run by hand.
 #
 # The image is also pushed as latest, which Terraform gives a report server it
@@ -61,20 +61,27 @@ jobs:
           IMAGE: ${{ steps.build.outputs.image }}
         run: echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
 
-      # A report server that does not exist yet, before Terraform has made it,
-      # is skipped with a warning, so the first run can push latest for
-      # Terraform to start from.
+      # Every report server Terraform has made: playwright-report-server for
+      # production, and playwright-report-server-<environment> for each
+      # preview environment. Before the first apply there are none, and the
+      # run only pushes latest for Terraform to start from.
       - name: Move the report servers to the image
         env:
           IMAGE: ${{ steps.digest.outputs.image }}
+          RESOURCE_GROUP: playwright-reports-rg
         run: |
           # Installs the containerapp extension without asking, if this az needs it.
           az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
-          for app in playwright-report-server playwright-report-server-at23 playwright-report-server-tt02; do
-            if ! az containerapp show --name "$app" --resource-group playwright-rg --query name --output none 2>/dev/null; then
-              echo "::warning::$app was not found. If it does not exist yet, apply infra/playwright to make it."
-              continue
-            fi
-            az containerapp update --name "$app" --resource-group playwright-rg --image "$IMAGE" --output none
+          if [ "$(az group exists --name "$RESOURCE_GROUP")" != "true" ]; then
+            echo "::warning::$RESOURCE_GROUP was not found. Apply infra/playwright-reports to make the report servers."
+            exit 0
+          fi
+          apps=$(az containerapp list --resource-group "$RESOURCE_GROUP" --query "[?starts_with(name, 'playwright-report-server')].name" --output tsv)
+          if [ -z "$apps" ]; then
+            echo "::warning::$RESOURCE_GROUP has no report servers. Apply infra/playwright-reports to make them."
+            exit 0
+          fi
+          for app in $apps; do
+            az containerapp update --name "$app" --resource-group "$RESOURCE_GROUP" --image "$IMAGE" --output none
             echo "Deployed $IMAGE to $app"
           done

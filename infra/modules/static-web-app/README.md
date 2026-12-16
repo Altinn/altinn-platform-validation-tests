@@ -4,7 +4,7 @@ A Static Web App with Entra sign-in, and an app in a container behind its
 `/api`, in production and in each preview environment. The container apps run
 in the Container Apps environment the apps of this repository share,
 [infra/container-apps](../../container-apps/README.md). The page of testudo,
-`infra/testudo-web`, and the Playwright reports, `infra/playwright`, are made
+`infra/testudo-web`, and the Playwright reports, `infra/playwright-reports`, are made
 with it.
 
 ```text

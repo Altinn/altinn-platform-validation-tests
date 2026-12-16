@@ -12,7 +12,7 @@ environment up by name and says how to add an app:
 | App | Root |
 | --- | --- |
 | `testudo`, testudo serve behind the testudo web page | `infra/testudo-web` |
-| `playwright-report-server` and `playwright-report-server-<environment>`, the report servers behind the Playwright reports | `infra/playwright` |
+| `playwright-report-server` and `playwright-report-server-<environment>`, the report servers behind the Playwright reports | `infra/playwright-reports` |
 
 An app's address is its name followed by the environment's domain,
 `terraform output default_domain`, for example
