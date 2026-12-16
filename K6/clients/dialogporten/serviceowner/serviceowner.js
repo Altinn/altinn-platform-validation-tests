@@ -19,6 +19,7 @@ const TAGS = {
     GetDialogTransmissions: { action: "get-dialog-transmissions" },
     GetDialogTransmission: { action: "get-dialog-transmission" },
     GetEndUserContext: { action: "get-end-user-context" },
+    GetEndUserContextLabelLog: { action: "get-end-user-context-label-log" },
     GetDialogLookup: { action: "get-dialog-lookup" },
     PutDialog: { action: "put-dialog" },
     PatchDialog: { action: "patch-dialog" },
@@ -401,6 +402,28 @@ class ServiceOwnerApiClient {
             requestParams({
                 endpoint: this.FULL_PATH + "/dialogs/endusercontext",
                 action: TAGS.GetEndUserContext.action,
+                labels,
+                token: this.tokenGenerator.getToken(),
+            }),
+        );
+    }
+
+    /**
+     * Gets the label assignment log of a dialog: when each end user label was set or removed, and by whom.
+     *
+     * GET /dialogs/{dialogId}/endusercontext/labellog
+     *
+     * @param {string} dialogId - id of the dialog
+     * @param {string|null} [enduserId] - the end user to act on behalf of; the end user must have access to the dialog
+     * @param {{[x: string]: string}|null} [labels] - Object containing request labels as key/value pairs.
+     * @returns {http.RefinedResponse<"text">} Exposes body with best possible type.
+     */
+    GetEndUserContextLabelLog(dialogId, enduserId = null, labels = null) {
+        return http.get(
+            buildUrl(this.FULL_PATH + `/dialogs/${dialogId}/endusercontext/labellog`, { enduserId }),
+            requestParams({
+                endpoint: this.FULL_PATH + "/dialogs/{dialogId}/endusercontext/labellog",
+                action: TAGS.GetEndUserContextLabelLog.action,
                 labels,
                 token: this.tokenGenerator.getToken(),
             }),

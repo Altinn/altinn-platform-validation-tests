@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { ApproveReceivedRequestQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,7 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {ApproveReceivedRequestQuery|null} [queryParams] Optional query
  * parameters. Use {@link ApproveReceivedRequestQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {boolean} True if the request was approved.
+ * @returns {RequestFE|null} The approved request.
  */
 export function ApproveReceivedRequest(
     requestClient,
@@ -24,7 +25,8 @@ export function ApproveReceivedRequest(
         "ApproveReceivedRequest",
     );
 
-    let approved = false;
+    /** @type {RequestFE|null} */
+    let request = null;
 
     const succeed = check(res, {
         "ApproveReceivedRequest - status code is 200": (r) =>
@@ -34,10 +36,23 @@ export function ApproveReceivedRequest(
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
-        return approved;
+        return request;
     }
 
-    approved = true;
+    check(res, {
+        "ApproveReceivedRequest - body is valid": (r) => {
+            try {
+                request = JSON.parse(r.body);
 
-    return approved;
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return request;
 }

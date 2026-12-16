@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { EnrichedPackageRequest } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { GetReceivedPackageRequestsQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,8 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {GetReceivedPackageRequestsQuery|null} [queryParams] Optional query
  * parameters. Use {@link GetReceivedPackageRequestsQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The received package requests. The API does not
- * publish a schema for this response.
+ * @returns {Array<EnrichedPackageRequest>|null} The received package requests.
  */
 export function GetReceivedPackageRequests(
     requestClient,
@@ -25,7 +25,7 @@ export function GetReceivedPackageRequests(
         "GetReceivedPackageRequests",
     );
 
-    /** @type {any} */
+    /** @type {Array<EnrichedPackageRequest>|null} */
     let requests = null;
 
     const succeed = check(res, {

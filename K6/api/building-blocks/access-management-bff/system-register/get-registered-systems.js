@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RegisteredSystemFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemRegisterClient } from "../../../../clients/access-management-bff/system-register/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -9,8 +10,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {SystemRegisterClient} systemRegisterClient Client for the system
  * register endpoints.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The registered systems. The API does not publish a
- * schema for this response.
+ * @returns {Array<RegisteredSystemFE>|null} The registered systems.
  */
 export function GetRegisteredSystems(systemRegisterClient, labels = null) {
     const res = withRetries(
@@ -18,7 +18,7 @@ export function GetRegisteredSystems(systemRegisterClient, labels = null) {
         "GetRegisteredSystems",
     );
 
-    /** @type {any} */
+    /** @type {Array<RegisteredSystemFE>|null} */
     let systems = null;
 
     const succeed = check(res, {

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { RejectReceivedRequestQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,7 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {RejectReceivedRequestQuery|null} [queryParams] Optional query
  * parameters. Use {@link RejectReceivedRequestQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {boolean} True if the request was rejected.
+ * @returns {RequestFE|null} The rejected request.
  */
 export function RejectReceivedRequest(
     requestClient,
@@ -24,7 +25,8 @@ export function RejectReceivedRequest(
         "RejectReceivedRequest",
     );
 
-    let rejected = false;
+    /** @type {RequestFE|null} */
+    let request = null;
 
     const succeed = check(res, {
         "RejectReceivedRequest - status code is 200": (r) =>
@@ -34,10 +36,23 @@ export function RejectReceivedRequest(
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
-        return rejected;
+        return request;
     }
 
-    rejected = true;
+    check(res, {
+        "RejectReceivedRequest - body is valid": (r) => {
+            try {
+                request = JSON.parse(r.body);
 
-    return rejected;
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return request;
 }

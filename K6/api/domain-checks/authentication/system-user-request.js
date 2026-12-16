@@ -1,23 +1,7 @@
 import { check } from "k6";
 
+import { SystemUserAgentRequestFE, SystemUserChangeRequestFE, SystemUserRequestFE } from "../../../clients/access-management-bff/common/common.types.js";
 import { AgentRequestSystemResponse, RequestSystemResponse } from "../../../clients/authentication/types.js";
-
-/**
- * The part of a system user request that the Access Management BFF serves and the
- * checks below read.
- *
- * Described from what at22 answers rather than from the BFF swagger, which carries
- * no model for this response. Worth keeping apart from the vendor models above: the
- * BFF nests the system, where the vendor endpoints carry a flat `systemId`, and the
- * status comes through in authentication's words rather than the ones the BFF
- * swagger lists for `RequestStatus`.
- *
- * @typedef {object} BffSystemUserRequest
- * @property {string} [id] Request UUID.
- * @property {string} [status] Where the request stands: "New", "Accepted" or "Rejected".
- * @property {{systemId?: string}} [system] The system the request was made for.
- * @property {boolean} [userMayEscalateButNotApprove] True when the user who loaded the request may only pass it on to someone who can approve.
- */
 
 /**
  * Checks that a created request echoes what it was asked for and carries the fields
@@ -55,7 +39,7 @@ function CheckRequestCreated(request, expected) {
 /**
  * Checks that a request has the expected status.
  *
- * @param {RequestSystemResponse|AgentRequestSystemResponse|null} request - The request to check.
+ * @param {RequestSystemResponse|AgentRequestSystemResponse|SystemUserRequestFE|SystemUserAgentRequestFE|null} request - The request to check, from the vendor endpoints or the BFF.
  * @param {string} expectedStatus - The status the request is expected to have.
  * @returns {boolean} True if the status matches, false otherwise.
  */
@@ -158,7 +142,7 @@ function CheckRequestDeleted(deleted) {
  * system than the one the test registered is caught before it is approved rather
  * than as a surprise further down.
  *
- * @param {BffSystemUserRequest|null} request - The request as the BFF served it.
+ * @param {SystemUserRequestFE|SystemUserAgentRequestFE|SystemUserChangeRequestFE|null} request - The request as the BFF served it.
  * @param {string} expectedSystemId - The system the request was made for.
  * @returns {boolean} True if the request carries that system, false otherwise.
  */
@@ -187,7 +171,7 @@ function CheckRequestSystem(request, expectedSystemId) {
  * Only for system user requests. A change request cannot be escalated, so the BFF
  * serves no such field on one.
  *
- * @param {BffSystemUserRequest|null} request - The request as the BFF served it.
+ * @param {SystemUserRequestFE|SystemUserAgentRequestFE|null} request - The request as the BFF served it.
  * @returns {boolean} True if the user may approve, false otherwise.
  */
 function CheckUserMayApprove(request) {

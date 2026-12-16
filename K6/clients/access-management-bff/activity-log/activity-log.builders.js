@@ -123,6 +123,98 @@ class GetActivityLogQueryBuilder {
     }
 
     /**
+     * Role UUIDs to filter by. Can be called more than once.
+     *
+     * @param {string} role Role UUIDs to filter by.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    addRole(role) {
+        this.query.Role ??= [];
+        this.query.Role.push(role);
+        return this;
+    }
+
+    /**
+     * Role UUIDs to filter by. Replaces any previous values.
+     *
+     * @param {Array<string>} roleValues Role UUIDs to filter by.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    withRole(roleValues) {
+        this.query.Role = roleValues;
+        return this;
+    }
+
+    /**
+     * Access package UUIDs to filter by. Can be called more than once.
+     *
+     * @param {string} packageId Access package UUIDs to filter by.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    addPackage(packageId) {
+        this.query.Package ??= [];
+        this.query.Package.push(packageId);
+        return this;
+    }
+
+    /**
+     * Access package UUIDs to filter by. Replaces any previous values.
+     *
+     * @param {Array<string>} packageIdValues Access package UUIDs to filter by.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    withPackage(packageIdValues) {
+        this.query.Package = packageIdValues;
+        return this;
+    }
+
+    /**
+     * Resource UUIDs to filter by; for Maskinporten, the scope UUIDs. Can be called more than once.
+     *
+     * @param {string} resource Resource UUIDs to filter by; for Maskinporten, the scope UUIDs.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    addResource(resource) {
+        this.query.Resource ??= [];
+        this.query.Resource.push(resource);
+        return this;
+    }
+
+    /**
+     * Resource UUIDs to filter by; for Maskinporten, the scope UUIDs. Replaces any previous values.
+     *
+     * @param {Array<string>} resourceValues Resource UUIDs to filter by; for Maskinporten, the scope UUIDs.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    withResource(resourceValues) {
+        this.query.Resource = resourceValues;
+        return this;
+    }
+
+    /**
+     * UUIDs of the systems the change came through. Can be called more than once.
+     *
+     * @param {string} source UUIDs of the systems the change came through.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    addSource(source) {
+        this.query.Source ??= [];
+        this.query.Source.push(source);
+        return this;
+    }
+
+    /**
+     * UUIDs of the systems the change came through. Replaces any previous values.
+     *
+     * @param {Array<string>} sourceValues UUIDs of the systems the change came through.
+     * @returns {GetActivityLogQueryBuilder} This builder, for chaining.
+     */
+    withSource(sourceValues) {
+        this.query.Source = sourceValues;
+        return this;
+    }
+
+    /**
      * Activity type UUIDs to filter by. Can be called more than once.
      *
      * @param {string} typeId Activity type UUIDs to filter by.
@@ -340,6 +432,98 @@ class GetActivityLogFilterValuesQueryBuilder {
      */
     withBy(byValues) {
         this.query.By = byValues;
+        return this;
+    }
+
+    /**
+     * Role UUIDs to filter by. Can be called more than once.
+     *
+     * @param {string} role Role UUIDs to filter by.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    addRole(role) {
+        this.query.Role ??= [];
+        this.query.Role.push(role);
+        return this;
+    }
+
+    /**
+     * Role UUIDs to filter by. Replaces any previous values.
+     *
+     * @param {Array<string>} roleValues Role UUIDs to filter by.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    withRole(roleValues) {
+        this.query.Role = roleValues;
+        return this;
+    }
+
+    /**
+     * Access package UUIDs to filter by. Can be called more than once.
+     *
+     * @param {string} packageId Access package UUIDs to filter by.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    addPackage(packageId) {
+        this.query.Package ??= [];
+        this.query.Package.push(packageId);
+        return this;
+    }
+
+    /**
+     * Access package UUIDs to filter by. Replaces any previous values.
+     *
+     * @param {Array<string>} packageIdValues Access package UUIDs to filter by.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    withPackage(packageIdValues) {
+        this.query.Package = packageIdValues;
+        return this;
+    }
+
+    /**
+     * Resource UUIDs to filter by; for Maskinporten, the scope UUIDs. Can be called more than once.
+     *
+     * @param {string} resource Resource UUIDs to filter by; for Maskinporten, the scope UUIDs.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    addResource(resource) {
+        this.query.Resource ??= [];
+        this.query.Resource.push(resource);
+        return this;
+    }
+
+    /**
+     * Resource UUIDs to filter by; for Maskinporten, the scope UUIDs. Replaces any previous values.
+     *
+     * @param {Array<string>} resourceValues Resource UUIDs to filter by; for Maskinporten, the scope UUIDs.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    withResource(resourceValues) {
+        this.query.Resource = resourceValues;
+        return this;
+    }
+
+    /**
+     * UUIDs of the systems the change came through. Can be called more than once.
+     *
+     * @param {string} source UUIDs of the systems the change came through.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    addSource(source) {
+        this.query.Source ??= [];
+        this.query.Source.push(source);
+        return this;
+    }
+
+    /**
+     * UUIDs of the systems the change came through. Replaces any previous values.
+     *
+     * @param {Array<string>} sourceValues UUIDs of the systems the change came through.
+     * @returns {GetActivityLogFilterValuesQueryBuilder} This builder, for chaining.
+     */
+    withSource(sourceValues) {
+        this.query.Source = sourceValues;
         return this;
     }
 

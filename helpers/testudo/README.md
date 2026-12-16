@@ -21,7 +21,8 @@ testudo also makes the Kubernetes manifests that run the K6 tests in the k6
 cluster, see [k6 generate](#k6-generate). `k6 generate`, [serve](#api) and
 [notify playwright](#notify-playwright) are used in automation. The slim
 build, which is the one to use on your own machine, leaves them out, see
-[Download](#download).
+[Download](#download). The server build, in the testudo-server image, has
+only `serve` and `version`, see [API](#api).
 
 - [Install](#install)
 - [Configuration](#configuration)
@@ -114,7 +115,9 @@ make build-all      # dist/ with binaries for Linux, macOS and Windows (amd64 an
 ```
 
 These make the full build. Add `TAGS=slim` for the slim build, for example
-`make install TAGS=slim`.
+`make install TAGS=slim`. `TAGS=server` makes the server build, with only
+`serve` and `version`, which is only built into the testudo-server image and
+has no release.
 
 Or run it straight from the source:
 
@@ -135,7 +138,8 @@ no single-letter shorthands.
 ## Configuration
 
 testudo reads keys and addresses from `~/.testudo.yaml`, or from the file you
-give with `--config`. Do not commit the file.
+give with `--config`. Do not commit the file. The extension of the file says
+its format, and a file without one is read as YAML.
 
 ```yaml
 MASKINPORTEN_CLIENT_ID: '...'
@@ -160,6 +164,20 @@ A value is taken from the environment variable with the same name first, then
 from the section for `--env`, then from the top of the file. The same file can
 therefore be used in CI, where the values come from secrets as environment
 variables.
+
+The whole file can also be given base64 encoded in the environment variable
+`TESTUDO_CONFIG_BASE64`, for example where testudo runs in a container and gets
+its configuration from a secret. It is read instead of `~/.testudo.yaml` when
+`--config` is not given; a file given with `--config` wins. Line breaks in the
+value are left out, so the wrapped output of `base64` works too:
+
+```bash
+export TESTUDO_CONFIG_BASE64="$(base64 -w 0 ~/.testudo.yaml)"
+```
+
+```powershell
+$env:TESTUDO_CONFIG_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.testudo.yaml"))
+```
 
 ## How it picks parties
 
@@ -618,9 +636,15 @@ an endpoint, and its flags are query parameters with the same names:
 | `GET /find/roles` | `testudo find roles` | `organisasjonsnummer`, `json`, `env`, `format`, `columns` |
 
 ```bash
-testudo serve                  # listens on localhost:8080
-testudo serve --addr :8080     # listens on all network interfaces
+testudo serve                                   # listens on localhost:8080
+testudo serve --addr :8080                      # listens on all network interfaces
+testudo serve --addr :8080 --path-prefix /api   # /api/find/persons and so on
 ```
+
+`--path-prefix` is for a proxy that passes on a path prefix of its own, as
+Azure Static Web Apps passes on `/api`. Every endpoint, `/metrics` included,
+is then under the prefix, and paths without it are not found. The metric
+names the endpoint without the prefix.
 
 ```bash
 curl "localhost:8080/find/persons?env=at23&count=3"
@@ -662,7 +686,9 @@ it is answering.
 
 The [testudo image](../../infra/images/testudo/Dockerfile) runs
 `testudo serve --addr :8080`, with the configuration from environment variables
-or from a file given with `--config`.
+or from a file given with `--config`. The testudo-server image is built from
+the same Dockerfile with the server build, which has only `serve` and
+`version`, for the container app behind the testudo web page.
 
 ### Metrics
 
@@ -682,9 +708,12 @@ curl -s localhost:8080/metrics | grep testudo_
 ### Web page
 
 [helpers/testudo-web](../testudo-web/README.md) is a web page for the find
-endpoints. It is deployed on its own and calls testudo serve from the browser,
-so testudo serve must allow its origin with `--cors-origin`, or the browser
-does not let the page read the responses:
+endpoints. It is deployed to an Azure Static Web App, which passes `/api` on
+to testudo serve on the same origin, see
+[infra/testudo-web](../../infra/testudo-web/README.md). Served from another
+origin, as on your own machine, it calls testudo serve from the browser, so
+testudo serve must allow its origin with `--cors-origin`, or the browser does
+not let the page read the responses:
 
 ```bash
 testudo serve --cors-origin http://localhost:8081
@@ -697,7 +726,9 @@ origins get no `Access-Control-Allow-Origin`, but `--cors-origin` does not
 stop anyone from calling the API; see the note below.
 
 The page builds its form from `GET /options`, which gives the environments,
-the columns of each command and the values each flag takes, under the flag's
+the columns of each command, with where each column's value comes from under
+`columnSources` (`Tenor`, or `Register` for a path through `party` or `role`),
+and the values each flag takes, under the flag's
 name: `unit-type` (with the name of each unit type), `role`, `rolleinnehaver`,
 `personstatus` and `verge`, as JSON. It also gives the roles persons have in
 organizations of each unit type, and in the organizations that hold each
@@ -1070,8 +1101,9 @@ A key the config file format does not have, for example a typo such as
 
 Shows which build of testudo you have: the variant, the release it is from,
 the commit it was built from, when that commit was made, and the Go version and
-platform it was built for. The variant is `slim` for the slim build and `full`
-for the full build (see [Download](#download)). The release line is only there
+platform it was built for. The variant is `slim` for the slim build, `full`
+for the full build (see [Download](#download)), and `server` for the server
+build in the testudo-server image. The release line is only there
 for a binary from a release; it is the release the
 [update warning](#update-warning) compares with.
 
@@ -1107,16 +1139,16 @@ and is still made by K6 scripts.
 ## Development
 
 ```bash
-make check    # gofmt, then go vet and the tests for the full and the slim build
+make check    # gofmt, then go vet and the tests for the full, the slim and the server build
 make fmt      # formats the code
 ```
 
 | Folder | Contents |
 | --- | --- |
-| `cmd/` | The root command and `version`. `commands_full.go` and `commands_slim.go` say which commands each build has, and are the only files with a build constraint. |
+| `cmd/` | The root command and `version`. `commands_full.go`, `commands_slim.go` and `commands_server.go` say which commands each build has, and are the only files with a build constraint. |
 | `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
 | `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
-| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `serve`, `notify` and `k6`, so the slim build leaves them out. |
+| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
 | `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
 | `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
 | `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
@@ -1159,8 +1191,9 @@ added, which
 go test ./internal/parties -run TestGeneratePersonRolesByOrganizationRole -generate -timeout 30m
 ```
 
-Editors that use gopls see the full build, and leave `commands_slim.go` out. To
-work on the slim build, set `"buildFlags": ["-tags=slim"]` in the gopls
+Editors that use gopls see the full build, and leave `commands_slim.go` and
+`commands_server.go` out. To work on the slim or the server build, set
+`"buildFlags": ["-tags=slim"]` or `"buildFlags": ["-tags=server"]` in the gopls
 settings.
 
 The [Test and release testudo](../../.github/workflows/release-testudo.yaml)

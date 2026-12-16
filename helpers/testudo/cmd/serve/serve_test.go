@@ -3,6 +3,7 @@ package serve
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -372,6 +373,49 @@ func TestValidateOrigin(t *testing.T) {
 	}
 }
 
+func TestServePathPrefix(t *testing.T) {
+	s := testServer(nil, nil)
+	s.pathPrefix = "/api"
+
+	tests := []struct {
+		target string
+		status int
+	}{
+		{"/api/options", http.StatusOK},
+		{"/api/find/persons?n=1", http.StatusBadRequest},
+		{"/api/metrics", http.StatusOK},
+		// Outside the prefix nothing is found, as Azure Static Web Apps
+		// always passes /api on.
+		{"/options", http.StatusNotFound},
+		{"/apioptions", http.StatusNotFound},
+		{"/api", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		if rec := get(s, tt.target); rec.Code != tt.status {
+			t.Errorf("%s: status = %d, want %d", tt.target, rec.Code, tt.status)
+		}
+	}
+
+	// The metric names the endpoint without the prefix, as without one.
+	body := get(s, "/api/metrics").Body.String()
+	if want := `testudo_http_requests_total{code="200",handler="/options"} 1`; !strings.Contains(body, want) {
+		t.Errorf("metrics do not have %s:\n%s", want, body)
+	}
+}
+
+func TestValidatePathPrefix(t *testing.T) {
+	for _, prefix := range []string{"", "/api", "/testudo/api"} {
+		if err := validatePathPrefix(prefix); err != nil {
+			t.Errorf("%q: %v", prefix, err)
+		}
+	}
+	for _, prefix := range []string{"api", "/api/", "/", "/api?x", "/api#x"} {
+		if err := validatePathPrefix(prefix); err == nil {
+			t.Errorf("%q: no error", prefix)
+		}
+	}
+}
+
 func TestServeOptions(t *testing.T) {
 	rec := get(testServer(nil, nil), "/options")
 	var options formOptions
@@ -407,5 +451,15 @@ func TestServeOptions(t *testing.T) {
 	if !slices.Equal(options.Roles.Columns, finder.RoleColumns) ||
 		!slices.Equal(options.Roles.DefaultColumns, finder.DefaultRoleColumns) {
 		t.Errorf("roles = %+v", options.Roles)
+	}
+
+	// The page groups the columns by where they come from.
+	for name, command := range map[string]commandOptions{"persons": options.Persons.commandOptions, "organizations": org.commandOptions, "roles": options.Roles} {
+		if !maps.Equal(command.ColumnSources, finder.ColumnSources(command.Columns)) {
+			t.Errorf("%s: columnSources = %v", name, command.ColumnSources)
+		}
+	}
+	if org.ColumnSources["navn"] != finder.SourceTenor || org.ColumnSources["party.partyId"] != finder.SourceRegister {
+		t.Errorf("organizations: columnSources = %v", org.ColumnSources)
 	}
 }

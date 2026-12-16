@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { ConfirmDraftRequestQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,7 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {ConfirmDraftRequestQuery|null} [queryParams] Optional query
  * parameters. Use {@link ConfirmDraftRequestQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {boolean} True if the draft request was confirmed.
+ * @returns {RequestFE|null} The confirmed request.
  */
 export function ConfirmDraftRequest(
     requestClient,
@@ -24,7 +25,8 @@ export function ConfirmDraftRequest(
         "ConfirmDraftRequest",
     );
 
-    let confirmed = false;
+    /** @type {RequestFE|null} */
+    let request = null;
 
     const succeed = check(res, {
         "ConfirmDraftRequest - status code is 200": (r) =>
@@ -34,10 +36,23 @@ export function ConfirmDraftRequest(
     if (!succeed) {
         console.log(res.status);
         console.log(res.body);
-        return confirmed;
+        return request;
     }
 
-    confirmed = true;
+    check(res, {
+        "ConfirmDraftRequest - body is valid": (r) => {
+            try {
+                request = JSON.parse(r.body);
 
-    return confirmed;
+                return true;
+            } catch (err) {
+                console.log("Unable to parse response body");
+                console.log(r.body);
+
+                return false;
+            }
+        },
+    });
+
+    return request;
 }

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { CreateResourceRequestQuery } from "../../../../clients/access-management-bff/request/request.types.js";
 import { withRetries } from "../../common/retry.js";
@@ -12,8 +13,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {CreateResourceRequestQuery|null} [queryParams] Optional query
  * parameters. Use {@link CreateResourceRequestQueryBuilder}.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The created request. The API does not publish a
- * schema for this response.
+ * @returns {RequestFE|null} The created request.
  */
 export function CreateResourceRequest(
     requestClient,
@@ -25,7 +25,7 @@ export function CreateResourceRequest(
         "CreateResourceRequest",
     );
 
-    /** @type {any} */
+    /** @type {RequestFE|null} */
     let request = null;
 
     const succeed = check(res, {

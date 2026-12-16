@@ -1,8 +1,11 @@
 /* What Bootstrap does not do for the testudo page. */
 
+/* The column names wrap before a dot, see fillColumns in form.js, so each
+   stays in its own cell. */
 .columns {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 0.25rem 1rem;
     max-height: 14rem;
     overflow-y: auto;
     padding: 0.5rem 0.75rem;
@@ -10,6 +13,26 @@
     border-radius: var(--bs-border-radius);
     background: var(--bs-body-bg);
     font-size: 0.875rem;
+}
+
+/* The heading of the columns from one source, Tenor or Register, across the
+   whole row. It stays at the top of the list while its columns scroll by,
+   until the next source's heading takes its place. It sticks at the list's
+   border, above its padding, and covers the padding with its own, so nothing
+   shows above it. */
+.columns-source {
+    grid-column: 1 / -1;
+    position: sticky;
+    top: -0.5rem;
+    z-index: 1;
+    padding: 0.5rem 0 0.125rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-secondary-color);
+    font-weight: 600;
+}
+
+.columns-source:first-child {
+    margin-top: -0.5rem;
 }
 
 .command {

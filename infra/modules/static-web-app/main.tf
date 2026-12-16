@@ -32,6 +32,14 @@ resource "azurerm_static_web_app" "this" {
     AZURE_CLIENT_ID     = azuread_application_registration.this.client_id
     AZURE_CLIENT_SECRET = azuread_application_password.this.value
   }
+
+  # Uploading the app with the Azure/static-web-apps-deploy action records
+  # the repository and branch it came from here. The upload uses the
+  # deployment token, not a repository connected to the Static Web App, so
+  # these would otherwise be cleared at every apply after an upload.
+  lifecycle {
+    ignore_changes = [repository_url, repository_branch]
+  }
 }
 
 # The app registration people sign in with. Anyone in the tenant may sign in,

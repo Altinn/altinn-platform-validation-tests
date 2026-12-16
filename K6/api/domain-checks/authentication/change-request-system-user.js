@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserChangeRequestFE } from "../../../clients/access-management-bff/common/common.types.js";
 import { AccessPackage, ChangeRequestResponse, Right } from "../../../clients/authentication/types.js";
 import { missingRights } from "../common/rights.js";
 
@@ -49,7 +50,7 @@ function CheckChangeRequestConfirmUrl(changeRequest) {
 /**
  * Checks that a change request has the expected status.
  *
- * @param {ChangeRequestResponse|null} changeRequest - The change request to check.
+ * @param {ChangeRequestResponse|SystemUserChangeRequestFE|null} changeRequest - The change request to check, from the vendor endpoints or the BFF.
  * @param {string} expectedStatus - The status the change request is expected to have.
  * @returns {boolean} True if the status matches, false otherwise.
  */

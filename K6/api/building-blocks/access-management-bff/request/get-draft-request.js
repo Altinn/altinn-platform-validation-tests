@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { RequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { RequestClient } from "../../../../clients/access-management-bff/request/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * endpoints.
  * @param {string} id Request UUID.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The draft access request. The API does not publish a
- * schema for this response.
+ * @returns {RequestFE|null} The draft access request.
  */
 export function GetDraftRequest(requestClient, id, labels = null) {
     const res = withRetries(
@@ -19,7 +19,7 @@ export function GetDraftRequest(requestClient, id, labels = null) {
         "GetDraftRequest",
     );
 
-    /** @type {any} */
+    /** @type {RequestFE|null} */
     let request = null;
 
     const succeed = check(res, {

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserClient } from "../../../../clients/access-management-bff/system-user/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * endpoints.
  * @param {string} partyUuid Party UUID of the organisation.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The pending system users. The API does not publish a
- * schema for this response.
+ * @returns {Array<SystemUserFE>|null} The pending system users.
  */
 export function GetPendingSystemUsers(
     systemUserClient,
@@ -23,7 +23,7 @@ export function GetPendingSystemUsers(
         "GetPendingSystemUsers",
     );
 
-    /** @type {any} */
+    /** @type {Array<SystemUserFE>|null} */
     let pendingSystemUsers = null;
 
     const succeed = check(res, {

@@ -1,12 +1,14 @@
-// Talks to testudo serve, which is served from elsewhere: config.json, next
-// to the page, says where.
+// Talks to testudo serve: config.json, next to the page, says where. On your
+// own machine that is another origin, http://localhost:8080. In Azure Static
+// Web Apps it is /api on the page's own origin, which the Static Web App
+// passes on to testudo serve.
 
 // The address of testudo serve, without a trailing slash.
 let apiUrl = "";
 
 /**
  * Reads the address of testudo serve from config.json. The deploy writes the
- * address for the environment into it.
+ * address it deploys to into it.
  */
 export async function readApiUrl() {
     const response = await fetch("config.json");
@@ -58,8 +60,13 @@ export function errorMessage(body) {
 
 /**
  * Sends a GET to testudo serve, and explains what to check when it cannot
- * be reached. The browser gives the same error when testudo serve is down
- * and when it does not allow this page, so both are named.
+ * be reached.
+ *
+ * On another origin, the browser gives the same error when testudo serve is
+ * down and when it does not allow this page, so both are named. On the page's
+ * own origin, as in Azure Static Web Apps, the error also comes when the
+ * sign-in has expired: the Static Web App then sends the request on to the
+ * sign-in page, which the browser does not let the page read.
  *
  * @param {string} path The path and query, e.g. /options.
  * @returns {Promise<Response>} The response.
@@ -68,6 +75,10 @@ async function callApi(path) {
     try {
         return await fetch(`${apiUrl}${path}`);
     } catch (err) {
+        if (apiUrl.startsWith("/")) {
+            throw new Error(`Could not reach testudo serve at ${apiUrl} (${err.message}). ` +
+                "Reload the page to sign in again. If that does not help, testudo serve is down.");
+        }
         throw new Error(`Could not reach testudo serve at ${apiUrl} (${err.message}). ` +
             `Check that it is running, and that it was started with --cors-origin ${location.origin}.`);
     }

@@ -177,25 +177,50 @@ function fillSelect(id, values, selected, names = {}) {
 
 /**
  * Adds a checkbox for each column of a command, with its default columns
- * checked.
+ * checked, under a heading for each source the values come from, Tenor or
+ * Register. The sources and the columns in each keep testudo's order.
  *
  * @param {string} mode persons or organizations.
- * @param {{columns: string[], defaultColumns: string[]}} options The columns from GET /options.
+ * @param {{columns: string[], defaultColumns: string[], columnSources: {[column: string]: string}}} options The columns from GET /options.
  */
 function fillColumns(mode, options) {
     const container = document.querySelector(`[data-columns="${mode}"]`);
-    for (const name of options.columns) {
-        const id = `${mode}-column-${name}`;
-        const div = document.createElement("div");
-        div.className = "form-check";
-        const input = document.createElement("input");
-        Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "form-check-input" });
-        input.checked = options.defaultColumns.includes(name);
-        const label = document.createElement("label");
-        Object.assign(label, { htmlFor: id, className: "form-check-label", textContent: name });
-        div.append(input, label);
-        container.append(div);
+    const bySource = Map.groupBy(options.columns, (name) => options.columnSources?.[name]);
+    for (const [source, names] of bySource) {
+        // A testudo without columnSources gives the columns without headings.
+        if (source) {
+            const heading = document.createElement("div");
+            Object.assign(heading, { className: "columns-source", textContent: `From ${source}` });
+            container.append(heading);
+        }
+        for (const name of names) {
+            container.append(columnCheckbox(mode, name, options.defaultColumns.includes(name)));
+        }
     }
+}
+
+/**
+ * Makes the checkbox of a column.
+ *
+ * @param {string} mode persons or organizations.
+ * @param {string} name The column.
+ * @param {boolean} checked Whether it is one of the default columns.
+ * @returns {HTMLDivElement} The checkbox with its label.
+ */
+function columnCheckbox(mode, name, checked) {
+    const id = `${mode}-column-${name}`;
+    const div = document.createElement("div");
+    div.className = "form-check";
+    const input = document.createElement("input");
+    Object.assign(input, { id, type: "checkbox", name: "column", value: name, className: "form-check-input", checked });
+    const label = document.createElement("label");
+    Object.assign(label, { htmlFor: id, className: "form-check-label" });
+    // A column is a path without spaces, so a line may only break before
+    // each dot: a long one wraps at its parts instead of running into the
+    // next column.
+    label.append(...name.split(".").flatMap((part, i) => (i === 0 ? [part] : [document.createElement("wbr"), `.${part}`])));
+    div.append(input, label);
+    return div;
 }
 
 /**

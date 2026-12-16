@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserRequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserRequestClient } from "../../../../clients/access-management-bff/system-user-request/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * system user request endpoints.
  * @param {string} requestId System user request UUID.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The request. The API does not publish a schema for
- * this response.
+ * @returns {SystemUserRequestFE|null} The request.
  */
 export function GetSystemUserRequest(
     systemUserRequestClient,
@@ -26,7 +26,7 @@ export function GetSystemUserRequest(
         "GetSystemUserRequest",
     );
 
-    /** @type {any} */
+    /** @type {SystemUserRequestFE|null} */
     let systemUserRequest = null;
 
     const succeed = check(res, {

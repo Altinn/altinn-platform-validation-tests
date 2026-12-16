@@ -22,8 +22,8 @@ export function DeleteRole(roleClient, queryParams = null, labels = null) {
     let revoked = false;
 
     const succeed = check(res, {
-        "DeleteRole - status code is 200": (r) =>
-            r.status === 200,
+        "DeleteRole - status code is 204": (r) =>
+            r.status === 204,
     });
 
     if (!succeed) {

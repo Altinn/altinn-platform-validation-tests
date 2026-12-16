@@ -1,7 +1,7 @@
 import { check } from "k6";
 
 import { ServiceOwnerApiClient } from "../../../../clients/dialogporten/serviceowner/index.js";
-import { V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup } from "../../../../clients/dialogporten/serviceowner/types.js";
+import { V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup } from "../../../../clients/dialogporten/serviceowner/types.js";
 import { withRetries } from "../../common/retry.js";
 
 /**
@@ -10,7 +10,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {ServiceOwnerApiClient} serviceOwnerApiClient TODO: description
  * @param {{[x: string]: string}} queryParams - query parameters for the request
  * @param {{[x: string]: string}|null} [labels] - Object containing request labels as key/value pairs.
- * @returns {V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup|null} Parsed response body, or null when the call failed.
+ * @returns {V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup|null} Parsed response body, or null when the call failed.
  */
 export function GetDialogLookup(
     serviceOwnerApiClient,
@@ -25,7 +25,7 @@ export function GetDialogLookup(
         "GetDialogLookup",
     );
 
-    /** @type {V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup|null} */
+    /** @type {V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup|null} */
     let dialogLookup = null;
 
     const success = check(res, {

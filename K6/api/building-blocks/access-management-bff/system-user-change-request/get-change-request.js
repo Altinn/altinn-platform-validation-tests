@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { SystemUserChangeRequestFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { SystemUserChangeRequestClient } from "../../../../clients/access-management-bff/system-user-change-request/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -10,8 +11,7 @@ import { withRetries } from "../../common/retry.js";
  * for the system user change request endpoints.
  * @param {string} changeRequestId Change request UUID.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The change request. The API does not publish a schema
- * for this response.
+ * @returns {SystemUserChangeRequestFE|null} The change request.
  */
 export function GetChangeRequest(
     systemUserChangeRequestClient,
@@ -26,7 +26,7 @@ export function GetChangeRequest(
         "GetChangeRequest",
     );
 
-    /** @type {any} */
+    /** @type {SystemUserChangeRequestFE|null} */
     let changeRequest = null;
 
     const succeed = check(res, {

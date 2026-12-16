@@ -2,16 +2,21 @@ name: "Build and push k6 and testudo images"
 
 # Builds the images in infra/images: k6 and testudo first, since k6-browser
 # takes its k6 from the k6 image, and k6-action takes k6 and testudo from those
-# two. On pull requests it only builds them, so a change that breaks the build,
-# such as a new k6 version in only one of the k6 and k6-browser Dockerfiles, is
-# caught before it is merged. On main it also pushes them to the
-# altinnplatformvalidationtests registry, each with a tag that is never moved
-# and with `latest`:
+# two. testudo-server is the testudo image with the server build of testudo,
+# for the container app behind the testudo web page. On pull requests it only
+# builds them, so a change that breaks the build, such as a new k6 version in
+# only one of the k6 and k6-browser Dockerfiles, is caught before it is merged.
+# On main it also pushes them to the altinnplatformvalidationtests registry,
+# each with a tag that is never moved and with `latest`:
 #
 #   k6:<k6 version>-<commit>
 #   k6-browser:<k6 version>-<commit>
 #   testudo:<commit>
+#   testudo-server:<commit>
 #   k6-action:<commit>
+#
+# Terraform makes the container app with testudo-server:latest, and the Deploy
+# testudo workflow then moves it to the image it builds.
 #
 # A change to the build-and-push-image action builds them on pull requests, as
 # a test of the action, but does not push new images.
@@ -70,6 +75,16 @@ jobs:
           tags: ci
           file: infra/images/testudo/Dockerfile
           context: helpers/testudo
+          push: "false"
+
+      - name: Build testudo-server
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: testudo-server
+          tags: ci
+          file: infra/images/testudo/Dockerfile
+          context: helpers/testudo
+          build-args: "TAGS=server"
           push: "false"
 
       - name: Build k6-browser
@@ -138,6 +153,15 @@ jobs:
           tags: "${{ steps.version.outputs.commit }} latest"
           file: infra/images/testudo/Dockerfile
           context: helpers/testudo
+
+      - name: Build and push testudo-server
+        uses: ./.github/actions/build-and-push-image
+        with:
+          image: testudo-server
+          tags: "${{ steps.version.outputs.commit }} latest"
+          file: infra/images/testudo/Dockerfile
+          context: helpers/testudo
+          build-args: "TAGS=server"
 
       - name: Build and push k6-browser
         uses: ./.github/actions/build-and-push-image

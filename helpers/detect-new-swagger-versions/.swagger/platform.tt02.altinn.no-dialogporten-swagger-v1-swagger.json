@@ -482,6 +482,128 @@
         ]
       }
     },
+    "/api/v1/serviceowner/dialogs/{dialogId}/endusercontext/labellog": {
+      "get": {
+        "tags": [
+          "Serviceowner"
+        ],
+        "summary": "Gets a list of dialog label assignment logs",
+        "description": "Gets the list of label assignment logs belonging to a dialog.\n\nIf enduserId is supplied, the end user must have access to the dialog.",
+        "operationId": "V1ServiceOwnerEndUserContextQueriesSearchLabelAssignmentLogs_DialogLabelAssignmentLog",
+        "parameters": [
+          {
+            "name": "dialogId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            }
+          },
+          {
+            "name": "enduserId",
+            "in": "query",
+            "description": "Optional end user to act on behalf of. If supplied, the end user must have access to the dialog.",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "example": "urn:altinn:person:identifier-no:01125512345"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully returned the dialog label assignment log list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/V1ServiceOwnerEndUserContextQueriesSearchLabelAssignmentLog_LabelAssignmentLog"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error occurred. See problem details for a list of errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication token. Please verify your access token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This endpoint requires a token from Maskinporten with the scope(s) \"digdir:dialogporten.serviceprovider\".",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The given dialog ID was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Entity with the given key(s) is removed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable, used when Dialogporten is in maintenance mode",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay before retrying the request. Datetime format RFC1123",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "Service Unavailable"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "maskinporten": [
+              "digdir:dialogporten.serviceprovider"
+            ]
+          }
+        ]
+      }
+    },
     "/api/v1/serviceowner/dialogs/{dialogId}/endusercontext/systemlabels": {
       "put": {
         "tags": [
@@ -3655,7 +3777,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup"
+                  "$ref": "#/components/schemas/V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup"
                 }
               }
             }
@@ -5551,7 +5673,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/V1CommonIdentifierLookup_EndUserIdentifierLookup"
+                  "$ref": "#/components/schemas/V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookup"
                 }
               }
             }
@@ -5945,6 +6067,73 @@
           }
         }
       },
+      "V1ServiceOwnerEndUserContextQueriesSearchLabelAssignmentLog_LabelAssignmentLog": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "description": "The date and time when the label was set or removed.",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the label.",
+            "example": "archive"
+          },
+          "action": {
+            "type": "string",
+            "description": "The action performed on the label, either \"set\" or \"remove\".",
+            "example": "set"
+          },
+          "performedBy": {
+            "description": "The actor that performed the label change.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/V1ServiceOwnerCommonActors_Actor"
+              }
+            ]
+          }
+        }
+      },
+      "V1ServiceOwnerCommonActors_Actor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actorType": {
+            "description": "The type of actor; either the service owner, or someone representing the party.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Actors_ActorType"
+              }
+            ]
+          },
+          "actorName": {
+            "type": "string",
+            "description": "The name of the actor.",
+            "nullable": true,
+            "example": "Ola Nordmann"
+          },
+          "actorId": {
+            "type": "string",
+            "description": "The identifier (national identity number or organization number) of the actor.",
+            "nullable": true,
+            "example": "urn:altinn:person:identifier-no:12018212345"
+          }
+        }
+      },
+      "Actors_ActorType": {
+        "type": "string",
+        "description": "",
+        "x-enumNames": [
+          "PartyRepresentative",
+          "ServiceOwner"
+        ],
+        "enum": [
+          "PartyRepresentative",
+          "ServiceOwner"
+        ]
+      },
       "V1ServiceOwnerEndUserContextCommandsSetSystemLabel_SetDialogSystemLabelRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -6002,44 +6191,6 @@
           "Archive",
           "MarkedAsUnopened",
           "Sent"
-        ]
-      },
-      "V1ServiceOwnerCommonActors_Actor": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "actorType": {
-            "description": "The type of actor; either the service owner, or someone representing the party.",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Actors_ActorType"
-              }
-            ]
-          },
-          "actorName": {
-            "type": "string",
-            "description": "The name of the actor.",
-            "nullable": true,
-            "example": "Ola Nordmann"
-          },
-          "actorId": {
-            "type": "string",
-            "description": "The identifier (national identity number or organization number) of the actor.",
-            "nullable": true,
-            "example": "urn:altinn:person:identifier-no:12018212345"
-          }
-        }
-      },
-      "Actors_ActorType": {
-        "type": "string",
-        "description": "",
-        "x-enumNames": [
-          "PartyRepresentative",
-          "ServiceOwner"
-        ],
-        "enum": [
-          "PartyRepresentative",
-          "ServiceOwner"
         ]
       },
       "V1ServiceOwnerEndUserContextCommandsBulkSetSystemLabels_BulkSetDialogSystemLabelsRequest": {
@@ -11055,7 +11206,7 @@
           }
         }
       },
-      "V1CommonIdentifierLookup_ServiceOwnerIdentifierLookup": {
+      "V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookup": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -11070,7 +11221,7 @@
             "type": "string"
           },
           "serviceResource": {
-            "$ref": "#/components/schemas/V1CommonIdentifierLookup_IdentifierLookupServiceResource"
+            "$ref": "#/components/schemas/V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookupServiceResource"
           },
           "serviceOwner": {
             "$ref": "#/components/schemas/V1CommonIdentifierLookup_IdentifierLookupServiceOwner"
@@ -11091,7 +11242,7 @@
           }
         }
       },
-      "V1CommonIdentifierLookup_IdentifierLookupServiceResource": {
+      "V1ServiceOwnerDialogLookupQueriesGet_ServiceOwnerIdentifierLookupServiceResource": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -11104,6 +11255,12 @@
           "minimumAuthenticationLevel": {
             "type": "integer",
             "format": "int32"
+          },
+          "minimumSystemUserAuthenticationLevel": {
+            "type": "integer",
+            "description": "The minimum authentication level a system user needs for this service resource.\nIt equals the general minimum level unless the resource policy sets a lower level for system users.",
+            "format": "int32",
+            "nullable": true
           },
           "name": {
             "type": "array",
@@ -13528,7 +13685,7 @@
           }
         }
       },
-      "V1CommonIdentifierLookup_EndUserIdentifierLookup": {
+      "V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookup": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -13543,7 +13700,7 @@
             "type": "string"
           },
           "serviceResource": {
-            "$ref": "#/components/schemas/V1CommonIdentifierLookup_IdentifierLookupServiceResource"
+            "$ref": "#/components/schemas/V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookupServiceResource"
           },
           "serviceOwner": {
             "$ref": "#/components/schemas/V1CommonIdentifierLookup_IdentifierLookupServiceOwner"
@@ -13557,6 +13714,29 @@
           },
           "authorizationEvidence": {
             "$ref": "#/components/schemas/V1CommonIdentifierLookup_IdentifierLookupAuthorizationEvidence"
+          }
+        }
+      },
+      "V1EndUserDialogLookupQueriesGet_EndUserIdentifierLookupServiceResource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "isDelegable": {
+            "type": "boolean"
+          },
+          "minimumAuthenticationLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/V1CommonLocalizations_Localization"
+            }
           }
         }
       },

@@ -1,5 +1,6 @@
 import { check } from "k6";
 
+import { ConsentLogItemFE } from "../../../../clients/access-management-bff/common/common.types.js";
 import { ConsentClient } from "../../../../clients/access-management-bff/consent/index.js";
 import { withRetries } from "../../common/retry.js";
 
@@ -9,8 +10,7 @@ import { withRetries } from "../../common/retry.js";
  * @param {ConsentClient} consentClient Client for the consent endpoints.
  * @param {string} party Party UUID.
  * @param {{[key: string]: string}|null} [labels] Optional k6 request labels.
- * @returns {any} The consent log. The API does not publish a schema
- * for this response.
+ * @returns {Array<ConsentLogItemFE>|null} The consent log.
  */
 export function GetConsentLog(consentClient, party, labels = null) {
     const res = withRetries(
@@ -18,7 +18,7 @@ export function GetConsentLog(consentClient, party, labels = null) {
         "GetConsentLog",
     );
 
-    /** @type {any} */
+    /** @type {Array<ConsentLogItemFE>|null} */
     let consentLog = null;
 
     const succeed = check(res, {
