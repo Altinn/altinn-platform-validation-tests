@@ -108,8 +108,11 @@ who has not signed in, `/api` included.
   config. Leave it null for an app whose environments already have its pages,
   such as testudo web, or the apply replaces them with the page. It runs once
   for each environment, with the swa CLI version in `placeholder.tf`, and
-  needs bash and Node where Terraform applies. Terraform hides the output of
-  the deploy, since the deployment token is in it.
+  needs bash and Node where Terraform applies. Each deploy runs with a home of
+  its own, since the swa CLI downloads its deploy binary there, and deploys to
+  several environments at once would write over each other's download.
+  Terraform hides the output of a deploy that succeeds, since the deployment
+  token is in its environment.
 - **The image.** Terraform starts the container apps on `<api_image>:latest`,
   which must be in the registry before the first apply. After that, Terraform
   leaves the image alone, and the app's deploy workflow moves every container
