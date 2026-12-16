@@ -41,6 +41,14 @@ func newServeMetrics() *serveMetrics {
 }
 
 // handler serves the metrics.
+//
+// @Summary		Metrics for Prometheus
+// @Description	The metrics of testudo serve, such as testudo_http_requests_total, in the Prometheus text format.
+// @Id				GetMetrics
+// @Tags			Metrics
+// @Produce		plain
+// @Success		200	{string}	string	"The metrics."
+// @Router			/metrics [get]
 func (m *serveMetrics) handler() http.Handler {
 	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
 }

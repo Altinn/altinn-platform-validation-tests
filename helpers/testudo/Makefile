@@ -76,6 +76,10 @@ check: ## Check formatting, then run go vet and the tests for the full, the slim
 
 ##@ Release
 
+.PHONY: openapi
+openapi: ## Write the OpenAPI document of testudo serve, its copy in detect-new-swagger-versions and the types of its K6 client, with swag from the code.
+	go test ./cmd/serve -run '^TestOpenAPIFile$$' -update
+
 .PHONY: build-all
 build-all: $(PLATFORMS) ## Build testudo for Linux, macOS and Windows into dist/.
 

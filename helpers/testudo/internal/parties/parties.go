@@ -37,6 +37,8 @@ const maxRegisterRounds = 5
 const MaxCount = 1000
 
 // Person is a person in freg with the party in Register.
+//
+// @Description	A person: the document in Folkeregisteret from Tenor, under Tenor's names; the party in Register under party; and with verge the roles from another person in externalRoles, as Register has them.
 type Person struct {
 	// Folkeregisterperson is the freg document from Tenor, or nil when
 	// testudo has not fetched it, as for the person in an organization.
@@ -47,9 +49,11 @@ type Person struct {
 	// ExternalRoles are the roles assigned to the person that testudo found
 	// it by: a verge's roles from the ward.
 	ExternalRoles []ExternalRoleAssignment `json:"externalRoles,omitzero"`
-}
+} // @name Person
 
 // Organization is an organization in brreg with the party in Register.
+//
+// @Description	An organization: the document in Enhetsregisteret from Tenor, under Tenor's names; the party in Register under party; and the roles testudo found it by in externalRoles, as Register has them.
 type Organization struct {
 	// Enhet is the brreg document from Tenor, or nil when Tenor does not have
 	// the organization, which only a role holder in FindErRoles can lack.
@@ -67,7 +71,7 @@ type Organization struct {
 	// the role to its hovedenhet, which has the person; then the role the
 	// organization holds in another enhet, assigned from that enhet.
 	ExternalRoles []ExternalRoleAssignment `json:"externalRoles,omitzero"`
-}
+} // @name Organization
 
 // Entity is a party at the other end of an ExternalRoleAssignment: a *Person
 // or an *Organization.
@@ -84,11 +88,13 @@ func (*Organization) entity() {}
 // assigned from the party it is on, e.g. daglig-leder from an organization
 // to a person, and From when it is assigned to the party it is on, e.g.
 // revisor from the enhet the role is registered in to the revisor.
+//
+// @Description	A role from one party to another, as Register has it. It is on one of the two parties, and has the other: in to when the role is from the party it is on, and in from when it is to it.
 type ExternalRoleAssignment struct {
 	Role register.ExternalRoleRef `json:"role"`
-	From Entity                   `json:"from,omitempty"`
-	To   Entity                   `json:"to,omitempty"`
-}
+	From Entity                   `json:"from,omitempty" oneOf:"parties.Person,parties.Organization"`
+	To   Entity                   `json:"to,omitempty" oneOf:"parties.Person,parties.Organization"`
+} // @name ExternalRoleAssignment
 
 // ccrRolesTo gives the roles in Enhetsregisteret with the identifiers,
 // assigned to the same party.
@@ -130,7 +136,7 @@ type Rollegruppe struct {
 	Fritekst []brreg.Fritekst `json:"fritekst"`
 	Roller   []Rolle          `json:"roller"`
 	Type     brreg.Kode       `json:"type"`
-}
+} // @name Rollegruppe
 
 // Rolle is a role in brreg, e.g. LEDE, with what testudo adds: the role in
 // Register, and the holder's document and party in person or virksomhet,
@@ -144,14 +150,14 @@ type Rolle struct {
 	// Person and Virksomhet replace those in brreg.Rolle, with the holder.
 	Person     RollePerson     `json:"person"`
 	Virksomhet RolleVirksomhet `json:"virksomhet"`
-}
+} // @name Rolle
 
 // RollePerson is the person who holds a role, as in brreg, with the person's
 // document and party when testudo has them.
 type RollePerson struct {
 	brreg.RollePerson
 	*Person
-}
+} // @name RollePerson
 
 // RolleVirksomhet is the organization that holds a role, as in brreg, with its
 // document and party when testudo has them. The organisasjonsnummer in brreg
@@ -159,7 +165,7 @@ type RollePerson struct {
 type RolleVirksomhet struct {
 	brreg.RolleVirksomhet
 	*Organization
-}
+} // @name RolleVirksomhet
 
 // newOrganization gives the organization with the brreg document doc, which
 // may be nil, and its rollegrupper with the roles in Register.

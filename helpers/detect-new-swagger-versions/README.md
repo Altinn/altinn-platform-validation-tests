@@ -8,8 +8,9 @@ Eventually also update tests.
 
 run `go run .` in order to update the state file and download the new swagger docs versions.
 
-The script does not cover the Access Management BFF. Whenever you run it, also check the
-BFF by hand as described in [Access Management BFF](#access-management-bff).
+The script does not cover the Access Management BFF or testudo. Whenever you run it, also
+check the BFF by hand as described in [Access Management BFF](#access-management-bff).
+testudo's copy needs no check: see [testudo](#testudo).
 
 Exit codes:
     0 = no changes
@@ -64,3 +65,15 @@ To check it:
 4. Stop the BFF, and run `git diff --stat .swagger/altinn-access-management-frontend-bff.json`.
    If the copy changed, update `K6/clients/access-management-bff` and
    `K6/api/building-blocks/access-management-bff` to match, as for the other documents.
+
+## testudo
+
+testudo serve, in [helpers/testudo](../testudo/README.md#openapi), is only reachable inside the
+k6 cluster, and the API of the testudo web page needs an Entra sign-in, so the script cannot
+fetch its document either. The copy in `.swagger/testudo.json` is written by `make openapi` in
+helpers/testudo, which makes the document with swag from the code, and testudo's tests fail
+when the copy is not what the code makes. So it is never out of date, and changes with the code
+in the same pull request.
+
+When it changes, `make openapi` writes the types of the K6 client, `K6/clients/testudo/testudo.types.js`,
+too. Update `K6/clients/testudo` by hand when an endpoint is added or removed.
