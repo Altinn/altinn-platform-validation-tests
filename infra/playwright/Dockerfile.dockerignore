@@ -1,7 +1,9 @@
 # The build context of infra/playwright/Dockerfile is the root of the
-# repository. Only the Playwright tests and the runner script go in.
+# repository. Only the Playwright tests, the runner script and the sign-in
+# of the reports go in.
 *
 !infra/playwright/run-playwright-tests.sh
+!infra/playwright-reports/staticwebapp.config.json
 !playwright/
 playwright/node_modules
 playwright/playwright-report

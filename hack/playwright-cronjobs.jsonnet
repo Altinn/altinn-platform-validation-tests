@@ -1,14 +1,24 @@
 // The runner image, pinned by digest, from the workflow that built it.
 local image = std.extVar('image');
 
+// The address of the reports in each environment of the Static Web App
+// playwright-reports, from the workflow, which reads them from Azure: prod in
+// production, and every other environment in the preview environment of its
+// name. infra/playwright-reports makes the preview environments.
+local reportUrls = std.parseJson(std.extVar('report_urls'));
+
+local reportUrl(environment) =
+  assert std.objectHas(reportUrls, environment) :
+         'The Static Web App playwright-reports has no environment for ' + environment
+         + '. Add it to preview_environments in infra/playwright-reports.';
+  reportUrls[environment];
+
 local jobs = [
   /*
   {
     name: 'playwright-at22',
     schedule: '0 * * * *',
     environment: 'at22',
-    reportUrl:
-      'https://jolly-plant-033965703-at22.westeurope.7.azurestaticapps.net',
     slackAlertsDefault: 'none',
   },
   */
@@ -16,24 +26,18 @@ local jobs = [
     name: 'playwright-at23',
     schedule: '*/15 * * * *',
     environment: 'at23',
-    reportUrl:
-      'https://jolly-plant-033965703-at23.westeurope.7.azurestaticapps.net',
     slackAlertsDefault: 'none',
   },
   {
     name: 'playwright-tt02',
     schedule: '*/15 * * * *',
     environment: 'tt02',
-    reportUrl:
-      'https://jolly-plant-033965703-tt02.westeurope.7.azurestaticapps.net',
     slackAlertsDefault: 'none',
   },
   {
     name: 'playwright-prod',
     schedule: '*/5 * * * *',
     environment: 'prod',
-    reportUrl:
-      'https://jolly-plant-033965703.7.azurestaticapps.net',
     slackAlertsDefault: 'test-failures,run-errors',
   },
 ];
@@ -127,9 +131,9 @@ local cronJob(
   name,
   schedule,
   environment,
-  reportUrl,
   slackAlertsDefault,
       ) =
+  local url = reportUrl(environment);
   local containerBase = {
     name: 'playwright',
     image: image,
@@ -143,14 +147,6 @@ local cronJob(
       },
     },
 
-    volumeMounts: [
-      {
-        name: 'swa-config',
-        mountPath: '/etc/swa-config',
-        readOnly: true,
-      },
-    ],
-
     env: [
       {
         name: 'APP_TOKEN',
@@ -162,17 +158,8 @@ local cronJob(
         },
       },
       {
-        name: 'SUBSCRIPTION_ID',
-        valueFrom: {
-          secretKeyRef: {
-            name: 'swa-app-token',
-            key: 'SUBSCRIPTION_ID',
-          },
-        },
-      },
-      {
         name: 'REPORT_URL',
-        value: reportUrl,
+        value: url,
       },
       {
         name: 'PLAYWRIGHT_HTML_OPEN',
@@ -180,7 +167,7 @@ local cronJob(
       },
       {
         name: 'PLAYWRIGHT_HTML_ATTACHMENTS_BASE_URL',
-        value: reportUrl + '/api/getreport/',
+        value: url + '/api/attachments/',
       },
       {
         name: 'PLAYWRIGHT_JUNIT_OUTPUT_NAME',
@@ -212,16 +199,7 @@ local cronJob(
     + (if environment == 'prod' then testdataContainerMixin else {})
     + slackMixin(environment, slackAlertsDefault);
 
-  local volumes =
-    [
-      {
-        name: 'swa-config',
-        secret: {
-          secretName: 'swa-config',
-        },
-      },
-    ]
-    + (if environment == 'prod' then testdataPodMixin.volumes else []);
+  local volumes = if environment == 'prod' then testdataPodMixin.volumes else [];
   {
     apiVersion: 'batch/v1',
     kind: 'CronJob',
@@ -285,7 +263,6 @@ local cronJob(
       job.name,
       job.schedule,
       job.environment,
-      job.reportUrl,
       job.slackAlertsDefault,
     )
   for job in jobs

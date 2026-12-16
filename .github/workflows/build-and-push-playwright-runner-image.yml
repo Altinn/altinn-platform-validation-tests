@@ -3,9 +3,11 @@ name: Build and deploy the Playwright runner
 # Builds the Playwright runner image from the commit it runs on, with the tests
 # in playwright/ and their npm packages in it, and pushes it as
 # custom-playwright-runner:<commit>. It then makes the Playwright CronJobs from
-# hack/playwright-cronjobs.jsonnet with the image pinned to its digest, and
-# applies them, so the CronJobs always run the tests of the latest commit on
-# main without git clone or npm install.
+# hack/playwright-cronjobs.jsonnet with the image pinned to its digest and the
+# addresses of the reports, writes the deployment token of the Static Web App
+# playwright-reports to the Secret swa-app-token, and applies the CronJobs, so
+# they always run the tests of the latest commit on main without git clone or
+# npm install.
 
 on:
   workflow_dispatch:
@@ -17,6 +19,7 @@ on:
       - "infra/playwright/run-playwright-tests.sh"
       - "infra/playwright/Dockerfile"
       - "infra/playwright/Dockerfile.dockerignore"
+      - "infra/playwright-reports/staticwebapp.config.json"
       - "hack/playwright-cronjobs.jsonnet"
       - "hack/generate_playwright_cronjobs.sh"
       - ".github/workflows/build-and-push-playwright-runner-image.yml"
@@ -88,19 +91,58 @@ jobs:
           chmod +x "$HOME/bin/yq"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Generate CronJobs
-        env:
-          IMAGE: ${{ steps.digest.outputs.image }}
-        run: |
-          echo "CronJobs run $IMAGE"
-          hack/generate_playwright_cronjobs.sh "$IMAGE"
-
       - name: "Setup k8s client"
         uses: "./.github/actions/setup-k8s"
         with:
           azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
           azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
           azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+
+      # The runner deploys its reports to the Static Web App playwright-reports
+      # from infra/playwright-reports. The address of each of its environments
+      # goes in the CronJobs: production is prod's, and a preview environment
+      # has the name of the environment the tests run in.
+      - name: Read the report URLs
+        id: reports
+        shell: bash
+        run: |
+          environments=$(az staticwebapp environment list \
+            --name playwright-reports \
+            --resource-group playwright-reports-rg \
+            --output json)
+          urls=$(jq -c 'map({key: (if .buildId == "default" then "prod" else .buildId end), value: ("https://" + .hostname)}) | from_entries' <<< "$environments")
+          echo "Reports: $urls"
+          echo "urls=$urls" >> "$GITHUB_OUTPUT"
+
+      - name: Generate CronJobs
+        env:
+          IMAGE: ${{ steps.digest.outputs.image }}
+          REPORT_URLS: ${{ steps.reports.outputs.urls }}
+        run: |
+          echo "CronJobs run $IMAGE"
+          hack/generate_playwright_cronjobs.sh "$IMAGE" "$REPORT_URLS"
+
+      # The runner deploys with the deployment token in the Secret
+      # swa-app-token. It is read here on every deploy, so a new token, after a
+      # reset or a new Static Web App, needs no hand work.
+      - name: Write the deployment token
+        shell: bash
+        run: |
+          token=$(az staticwebapp secrets list \
+            --name playwright-reports \
+            --resource-group playwright-reports-rg \
+            --query properties.apiKey \
+            --output tsv)
+          if [ -z "$token" ]; then
+            echo "::error::playwright-reports has no deployment token"
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          kubectl create secret generic swa-app-token \
+            --namespace playwright \
+            --from-literal=APP_TOKEN="$token" \
+            --dry-run=client --output yaml \
+            | kubectl apply --filename -
 
       - name: "Apply Playwright Cronjobs"
         run: "kubectl apply -f .dist/ -R"

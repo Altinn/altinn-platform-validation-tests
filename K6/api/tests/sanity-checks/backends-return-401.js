@@ -20,11 +20,6 @@ const urls = [
     `https://playwright-report-server-tt02.${containerAppsDomain}/api/attachments/${attachment}`,
     // testudo serve behind the testudo web page, infra/testudo-web.
     `https://testudo.${containerAppsDomain}/api/find/persons`,
-    // The function apps the Playwright reports used before, until they are deleted.
-    `https://playwright-artifacts-function-app-at22.azurewebsites.net/api/getreport/${attachment}`,
-    `https://playwright-artifacts-function-app-at23.azurewebsites.net/api/getreport/${attachment}`,
-    `https://playwright-artifacts-function-app-tt02.azurewebsites.net/api/getreport/${attachment}`,
-    `https://playwright-artifacts-function-app.azurewebsites.net/api/getreport/${attachment}`,
 ];
 
 export default function () {

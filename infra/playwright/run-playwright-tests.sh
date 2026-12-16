@@ -59,22 +59,26 @@ azcopy cp \
     --log-level=ERROR \
     --recursive \
     "./playwright-report/data/*" \
-    "https://playwrightartifacts6546.blob.core.windows.net/playwright-artifacts" \
+    "https://playwrightreports6546.blob.core.windows.net/playwright-artifacts" \
     >/dev/null 2>&1 \
     && echo "AzCopy succeeded" \
     || echo "AzCopy failed"
 
 rm -rf playwright-report/data/
 
-npx -y @azure/static-web-apps-cli deploy \
+# Every report is deployed with the sign-in of the Static Web App, from
+# infra/playwright-reports/staticwebapp.config.json, which is in the image.
+# Workload identity sets AZURE_TENANT_ID. The token is passed in the
+# environment, and the log stays at its default level, since a more verbose
+# one prints the token. An --env of prod deploys to production.
+swa_config_dir=$(mktemp -d)
+sed "s/__TENANT_ID__/${AZURE_TENANT_ID:?AZURE_TENANT_ID is set by workload identity}/" \
+    /home/playwright/staticwebapp.config.json > "$swa_config_dir/staticwebapp.config.json"
+
+SWA_CLI_DEPLOYMENT_TOKEN="$APP_TOKEN" npx -y @azure/static-web-apps-cli deploy \
     --app-location "./playwright-report" \
-    --deployment-token "$APP_TOKEN" \
-    --subscription-id "$SUBSCRIPTION_ID" \
-    --resource-group playwright-rg \
-    --app-name playwright-reports-webapp \
-    --swa-config-location /etc/swa-config/ \
-    --env "$ENVIRONMENT" \
-    --verbose silly --print-config
+    --swa-config-location "$swa_config_dir" \
+    --env "$ENVIRONMENT"
 
 if [ "$metrics_exit" -eq 53 ]; then
     send_slack_alert "Playwright tests failed in $ENVIRONMENT, report in: $REPORT_URL" test-failures

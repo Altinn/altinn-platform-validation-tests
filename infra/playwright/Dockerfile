@@ -52,6 +52,9 @@ COPY --from=builder /app/generateMetricsFromJunitReport .
 
 COPY --chown=playwright:playwright infra/playwright/run-playwright-tests.sh .
 
+# The sign-in every report is deployed with, with __TENANT_ID__ for the tenant.
+COPY --chown=playwright:playwright infra/playwright-reports/staticwebapp.config.json .
+
 USER playwright
 
 # The tests are built into the image, so a run needs neither git clone nor
