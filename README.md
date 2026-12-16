@@ -8,6 +8,7 @@ Tests and tools that validate the Altinn platform in its test environments.
 - [playwright](playwright/README.md): end-to-end tests of the Altinn web pages.
 - [helpers/testudo](helpers/testudo/README.md): CLI and API that finds test data in Tenor and Register, and generates the k6 manifests.
 - [helpers/testudo-web](helpers/testudo-web/README.md): a web page for testudo serve.
+- [helpers/playwright-report-server](helpers/playwright-report-server/README.md): serves the screenshots, videos and traces in the Playwright reports.
 - [helpers/detect-new-swagger-versions](helpers/detect-new-swagger-versions/README.md): reports new Swagger versions of the APIs we test.
 - [docs/adr](docs/adr): architecture decisions, e.g. [how we write K6 tests](docs/adr/0001-how-we-write-k6-tests.md).
 - `infra`, `operators`, `slos` and `hack`: images, Kubernetes setup, SLOs and the scripts that generate workflows and manifests.
