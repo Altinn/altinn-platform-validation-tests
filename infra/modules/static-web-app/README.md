@@ -119,7 +119,8 @@ who has not signed in, `/api` included.
   registration: App registrations, the app registration (named like the Static
   Web App, or `app_registration_name`), API permissions, Grant admin consent.
   The module lists the permissions the sign-in asks for, openid, profile and
-  email from Microsoft Graph, so that grants exactly them. Terraform can't
+  email from Microsoft Graph, with their IDs read from Microsoft Graph's
+  service principal in the tenant, so that grants exactly them. Terraform can't
   grant it: the deployer would need the right to grant consent in Entra. A
   user who gets the page can also send a request for approval from it.
 - **The image.** Terraform starts the container apps on `<api_image>:latest`,
@@ -161,8 +162,10 @@ who has not signed in, `/api` included.
   That lets it update the container apps, read the deployment token and join
   the Container Apps environment, so the module gives it no role.
 - **Applying.** Applying needs Contributor on the subscription, Owner or User
-  Access Administrator on the registry for AcrPull, and the right to make app
-  registrations in Entra. With `staticwebapp_config`, also bash and Node.
+  Access Administrator on the registry for AcrPull, the right to make app
+  registrations in Entra, and the right to read Microsoft Graph's service
+  principal there, which planning needs too. With `staticwebapp_config`, also
+  bash and Node.
 
 ## Add an app
 
