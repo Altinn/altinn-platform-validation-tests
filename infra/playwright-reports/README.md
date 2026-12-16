@@ -18,7 +18,7 @@ resource group `playwright-reports-rg`.
 
 | File | What it makes |
 | --- | --- |
-| `base.tf` | The resource group `playwright-reports-rg`, and the storage account `playwrightreports6546` with the blob container `playwright-artifacts` for the files of the reports, deleted after 30 days. The runner's service principal gets Storage Blob Data Contributor on the container. |
+| `base.tf` | The resource group `playwright-reports-rg`, and the storage account `playwrightreports6546` with the blob container `playwright-artifacts` for the files of the reports, deleted after 30 days. |
 | `reports.tf` | The Static Web App `playwright-reports`, the app registration `playwright-reports` it signs people in with, and a report server for each environment of it, made with the [Static Web App module](../modules/static-web-app/README.md). |
 
 ## How it fits together
@@ -31,7 +31,13 @@ resource group `playwright-reports-rg`.
 - The runner uploads the files of the report to `playwright-artifacts` as the
   service principal `adminservicestest-k6tests-playwrightreporter`, with
   workload identity, and the report itself with `swa deploy` and the Static
-  Web App's deployment token. The report asks for its files at
+  Web App's deployment token. That service principal, its federated
+  credential, the service account `playwright-reporter-sa` and its Storage
+  Blob Data Contributor on `playwright-artifacts` are made in altinn-platform,
+  in
+  [k6_tests_rg_workload_identity.tf](https://github.com/Altinn/altinn-platform/blob/main/infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_workload_identity.tf),
+  which looks the storage account and the container up by name. Rename them
+  there too. The report asks for its files at
   `/api/getreport/<file>`, so the browser gets them through the Static Web
   App, and the storage account needs no CORS.
 - The Static Web App requires sign-in. The `staticwebapp.config.json` the
@@ -65,19 +71,17 @@ Before the first apply:
   Terraform Playwright reports workflow again once it is.
 - Give the service principal of the GitHub environment `test`, which applies,
   what it needs besides Contributor on the subscription and access to the
-  state. testudo web needs the first two too:
+  state, as for testudo web:
   - The Microsoft Graph application permission
     `Application.ReadWrite.OwnedBy`, to make the app registration
     `playwright-reports`.
   - Owner or User Access Administrator on the registry, for the AcrPull role
     that lets the report servers pull their image.
-  - The right to give the runner's service principal Storage Blob Data
-    Contributor on the blob container: Role Based Access Control
-    Administrator on the subscription, with a condition that allows only that
-    role, or User Access Administrator.
 
 After the first apply, the reports are at the addresses in the output
-`report_urls`. Get the deployment token the runner uploads with:
+`report_urls`. Then give the runner's service principal its role on
+`playwright-artifacts` in altinn-platform, see above. Get the deployment token
+the runner uploads with:
 
 ```bash
 az staticwebapp secrets list --name playwright-reports --resource-group playwright-reports-rg --query properties.apiKey --output tsv
@@ -86,11 +90,19 @@ az staticwebapp secrets list --name playwright-reports --resource-group playwrig
 ### Preview environments
 
 `preview_environments` starts empty, so there is only production. The first
-report the runner uploads to an environment makes it, and only then can a
-report server be linked to it. So once the runner has uploaded to `at23` and
-`tt02`, add them to the default of `preview_environments` in `variables.tf`.
-The apply makes their report servers, links them, and adds their addresses
-to the app registration.
+deploy to an environment makes it, and only then can a report server be
+linked to it. The runner deploys a report only when a run fails, so don't wait
+for it: make each environment with a first deploy of any page, with the
+deployment token above:
+
+```bash
+mkdir -p placeholder && echo '<p>No report yet.</p>' > placeholder/index.html
+npx @azure/static-web-apps-cli deploy ./placeholder --deployment-token "$TOKEN" --env at23
+```
+
+Then add the environment to the default of `preview_environments` in
+`variables.tf`. The apply makes its report server, links it, and adds its
+address to the app registration.
 
 ### By hand
 

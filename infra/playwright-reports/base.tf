@@ -6,6 +6,12 @@ resource "azurerm_resource_group" "playwright_reports" {
 # The screenshots, videos and traces of the reports. The runner uploads them
 # here, and the report servers serve them at /api/getreport/<file>, so a
 # browser only ever gets them from the Static Web App.
+#
+# The runner's service principal, adminservicestest-k6tests-playwrightreporter,
+# gets Storage Blob Data Contributor on playwright-artifacts in altinn-platform,
+# next to the rest of its workload identity:
+# infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_workload_identity.tf.
+# It looks the account and the container up by name, so rename them there too.
 resource "azurerm_storage_account" "playwright_reports" {
   name                = "playwrightreports6546"
   resource_group_name = azurerm_resource_group.playwright_reports.name
@@ -44,14 +50,4 @@ resource "azurerm_storage_management_policy" "playwright_reports" {
       }
     }
   }
-}
-
-# Lets the Playwright runner upload the files of a report. The scope is
-# written out, since the id of a storage container is not its Resource Manager
-# ID in every version of azurerm.
-resource "azurerm_role_assignment" "report_uploader" {
-  scope                = "${azurerm_storage_account.playwright_reports.id}/blobServices/default/containers/${azurerm_storage_container.playwright_artifacts.name}"
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = var.report_uploader_principal_id
-  principal_type       = "ServicePrincipal"
 }

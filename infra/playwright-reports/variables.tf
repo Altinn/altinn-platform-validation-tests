@@ -43,12 +43,6 @@ variable "container_registry_subscription_id" {
   type        = string
 }
 
-variable "report_uploader_principal_id" {
-  description = "Object ID of the service principal adminservicestest-k6tests-playwrightreporter, which the Playwright runner in the k6 cluster signs in as, with workload identity, to upload the files of a report"
-  type        = string
-  default     = "17461a28-4f46-4aca-bb1b-e2a449b6c89c"
-}
-
 variable "report_retention_days" {
   description = "Number of days to keep the files of the reports"
   type        = number
