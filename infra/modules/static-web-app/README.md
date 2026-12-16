@@ -18,9 +18,9 @@ It makes:
 - the Static Web App, on the Standard plan, with preview environments turned
   on when there are any
 - the app registration people sign in with, its redirect URIs for every
-  environment, its password, renewed by an apply a year or more after the last
-  one, and the app settings `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` with
-  them
+  environment, the Microsoft Graph permissions the sign-in asks for, its
+  password, renewed by an apply a year or more after the last one, and the app
+  settings `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` with them
 - a container app for production and one for each preview environment, with
   external ingress and scaling to zero, each linked to its environment, which
   passes `/api/*` on to it with `/api` still on the path
@@ -113,6 +113,15 @@ who has not signed in, `/api` included.
   several environments at once would write over each other's download.
   Terraform hides the output of a deploy that succeeds, since the deployment
   token is in its environment.
+- **Admin consent.** Users in the tenant can't consent to apps, so signing in
+  to a new Static Web App says "Approval required" until an Entra admin, such
+  as a Cloud Application Administrator, grants admin consent to its app
+  registration: App registrations, the app registration (named like the Static
+  Web App, or `app_registration_name`), API permissions, Grant admin consent.
+  The module lists the permissions the sign-in asks for, openid, profile and
+  email from Microsoft Graph, so that grants exactly them. Terraform can't
+  grant it: the deployer would need the right to grant consent in Entra. A
+  user who gets the page can also send a request for approval from it.
 - **The image.** Terraform starts the container apps on `<api_image>:latest`,
   which must be in the registry before the first apply. After that, Terraform
   leaves the image alone, and the app's deploy workflow moves every container

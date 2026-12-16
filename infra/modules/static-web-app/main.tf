@@ -58,6 +58,23 @@ resource "azuread_application_redirect_uris" "this" {
   redirect_uris  = [for env in sort(keys(local.host_names)) : "https://${local.host_names[env]}/.auth/login/aad/callback"]
 }
 
+# The Microsoft Graph permissions the sign-in asks for: the Static Web App
+# requests the scopes openid, profile and email. Users in the tenant can't
+# consent to them, so they get "Approval required" until an Entra admin grants
+# admin consent to the app registration. Listing them lets the admin grant
+# exactly these, with "Grant admin consent" under API permissions. The IDs are
+# the same in every tenant, see
+# https://learn.microsoft.com/en-us/graph/permissions-reference.
+resource "azuread_application_api_access" "microsoft_graph" {
+  application_id = azuread_application_registration.this.id
+  api_client_id  = "00000003-0000-0000-c000-000000000000"
+  scope_ids = [
+    "37f7f235-527c-4136-accd-4a02d197296e", # openid
+    "14dad69e-099b-42c9-810b-d002981feec1", # profile
+    "64a6cdd6-aab1-4aaf-94b8-3cc8405e90d0", # email
+  ]
+}
+
 resource "azuread_service_principal" "this" {
   client_id = azuread_application_registration.this.client_id
 }
