@@ -1,7 +1,7 @@
 // The report server serves the files of the Playwright reports, such as
 // screenshots, videos and traces, from the blob container that
 // run-playwright-tests.sh uploads them to. The Static Web App with the reports
-// passes /api/getreport/<file> on to it, with /api still on the path.
+// passes /api/attachments/<file> on to it, with /api still on the path.
 //
 // It runs as a container app, one for each environment of the Static Web App;
 // see helpers/playwright-report-server/README.md.
@@ -36,11 +36,11 @@ func main() {
 	log.Fatal(http.ListenAndServe(addr, newHandler(client, os.Getenv("AZURE_STORAGE_CONTAINER"))))
 }
 
-// newHandler serves GET /api/getreport/<file> from the blob <file> in
+// newHandler serves GET /api/attachments/<file> from the blob <file> in
 // container, with the content type of its extension.
 func newHandler(client *azblob.Client, container string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/getreport/{file...}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/attachments/{file...}", func(w http.ResponseWriter, r *http.Request) {
 		file := r.PathValue("file")
 		resp, err := client.DownloadStream(r.Context(), container, file, nil)
 		if err != nil {

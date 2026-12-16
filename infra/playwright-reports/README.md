@@ -39,7 +39,7 @@ resource group `playwright-reports-rg`.
   [k6_tests_rg_workload_identity.tf](https://github.com/Altinn/altinn-platform/blob/main/infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_workload_identity.tf),
   which looks the storage account and the container up by name. Rename them
   there too. The report asks for its files at
-  `/api/getreport/<file>`, so the browser gets them through the Static Web
+  `/api/attachments/<file>`, so the browser gets them through the Static Web
   App, and the storage account needs no CORS.
 - Every environment requires sign-in, with `staticwebapp.config.json`, and
   only accounts in the tenant get in. When an environment is added, the apply

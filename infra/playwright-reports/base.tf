@@ -4,7 +4,7 @@ resource "azurerm_resource_group" "playwright_reports" {
 }
 
 # The screenshots, videos and traces of the reports. The runner uploads them
-# here, and the report servers serve them at /api/getreport/<file>, so a
+# here, and the report servers serve them at /api/attachments/<file>, so a
 # browser only ever gets them from the Static Web App.
 #
 # The runner's service principal, adminservicestest-k6tests-playwrightreporter,

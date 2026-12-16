@@ -2,10 +2,12 @@
 
 Serves the files of the Playwright reports, such as screenshots, videos and
 traces, from the blob container `playwright-artifacts` in the storage account
-`playwrightreports6546`, where the Playwright runner uploads them. The report
-itself, on the Static Web App `playwright-reports`, asks for
-`/api/getreport/<file>`, and the Static Web App passes that on to the report
-server, with `/api` still on the path.
+`playwrightreports6546`, where the Playwright runner uploads them. Playwright
+calls these files attachments. The report itself, on the Static Web App
+`playwright-reports`, asks for `/api/attachments/<file>`, since the runner sets
+`PLAYWRIGHT_HTML_ATTACHMENTS_BASE_URL` to the report's address followed by
+`/api/attachments/`. The Static Web App passes that on to the report server,
+with `/api` still on the path.
 
 Each environment of the Static Web App, production and each preview
 environment, has a report server of its own, since an environment links one
@@ -45,5 +47,5 @@ Run it on your own machine:
 cd helpers/playwright-report-server
 go test ./...
 AZURE_STORAGE_ACCOUNT=playwrightreports6546 AZURE_STORAGE_KEY=... AZURE_STORAGE_CONTAINER=playwright-artifacts go run .
-curl -o screenshot.png localhost:8080/api/getreport/<file>.png
+curl -o screenshot.png localhost:8080/api/attachments/<file>.png
 ```

@@ -37,7 +37,7 @@ func fakeBlobs(t *testing.T, blobs map[string]string) *azblob.Client {
 	return client
 }
 
-func TestGetReport(t *testing.T) {
+func TestAttachments(t *testing.T) {
 	h := newHandler(fakeBlobs(t, map[string]string{
 		"0000ecd9.png":    "png",
 		"data/trace.zip":  "zip",
@@ -51,15 +51,15 @@ func TestGetReport(t *testing.T) {
 		contentType    string
 		body           string
 	}{
-		{http.MethodGet, "/api/getreport/0000ecd9.png", http.StatusOK, "image/png", "png"},
+		{http.MethodGet, "/api/attachments/0000ecd9.png", http.StatusOK, "image/png", "png"},
 		// The system's types come before Go's own, and Windows gives
 		// application/x-zip-compressed for .zip; the image has only Go's.
-		{http.MethodGet, "/api/getreport/data/trace.zip", http.StatusOK, mime.TypeByExtension(".zip"), "zip"},
-		{http.MethodGet, "/api/getreport/video.webm", http.StatusOK, "video/webm", "webm"},
-		{http.MethodGet, "/api/getreport/no-extension-at", http.StatusOK, "application/octet-stream", "bytes"},
-		{http.MethodGet, "/api/getreport/missing.png", http.StatusNotFound, "", ""},
+		{http.MethodGet, "/api/attachments/data/trace.zip", http.StatusOK, mime.TypeByExtension(".zip"), "zip"},
+		{http.MethodGet, "/api/attachments/video.webm", http.StatusOK, "video/webm", "webm"},
+		{http.MethodGet, "/api/attachments/no-extension-at", http.StatusOK, "application/octet-stream", "bytes"},
+		{http.MethodGet, "/api/attachments/missing.png", http.StatusNotFound, "", ""},
 		{http.MethodGet, "/api/other", http.StatusNotFound, "", ""},
-		{http.MethodPost, "/api/getreport/0000ecd9.png", http.StatusMethodNotAllowed, "", ""},
+		{http.MethodPost, "/api/attachments/0000ecd9.png", http.StatusMethodNotAllowed, "", ""},
 	}
 	for _, tt := range tests {
 		rec := httptest.NewRecorder()

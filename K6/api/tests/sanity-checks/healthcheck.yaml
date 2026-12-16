@@ -8,6 +8,6 @@ test_definitions:
           secrets:
             - 313175650-maskinporten-client
 
-  - test_file: function-apps-return-401.js
+  - test_file: backends-return-401.js
     contexts:
       - environment: prod # Irrelevant for this test.
