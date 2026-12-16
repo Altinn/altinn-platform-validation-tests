@@ -1,0 +1,38 @@
+info:
+  name: Roles and who holds them
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/roles?organisasjonsnummer={{organisasjonsnummer}}&env={{altinnEnv}}&columns=rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.displayName,rollegrupper.roller.person.party.user.userId"
+  params:
+    - name: organisasjonsnummer
+      value: "{{organisasjonsnummer}}"
+      type: query
+      description: Organization numbers whose roles are found. Comma-separated, repeated, or both.
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: columns
+      value: rollegrupper.roller.role.identifier,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.displayName,rollegrupper.roller.person.party.user.userId
+      type: query
+      description: "Comma-separated columns with format=csv (default: organisasjonsnummer,rollegrupper.roller.type.kode,rollegrupper.roller.person.foedselsnummer,rollegrupper.roller.person.party.user.userId). A column is the path to its value in the JSON, e.g. rollegrupper.roller.virksomhet.party.partyUuid. GET /options lists the columns."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  One row per role, with the role in Register, and the fødselsnummer, name and user ID of the person who holds it.

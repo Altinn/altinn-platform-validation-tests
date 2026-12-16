@@ -1,0 +1,38 @@
+info:
+  name: Roles as JSON
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/roles?organisasjonsnummer={{organisasjonsnummer}}&env={{altinnEnv}}&format=json"
+  params:
+    - name: organisasjonsnummer
+      value: "{{organisasjonsnummer}}"
+      type: query
+      description: Organization numbers whose roles are found. Comma-separated, repeated, or both.
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: format
+      value: json
+      type: query
+      description: "The format of the response: csv, json, or text as the command prints it (default: csv, or json with json)."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The organization as JSON, with its roles in `rollegrupper`, and the holder of each role, a person or a virksomhet, with its party in Register.

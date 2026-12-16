@@ -1,0 +1,44 @@
+info:
+  name: Verges for pensions
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/persons?count=2&verge=nav-pensjon&env={{altinnEnv}}&columns=party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles[nav-pensjon].role.identifier"
+  params:
+    - name: count
+      value: "2"
+      type: query
+      description: Number of persons to find.
+    - name: verge
+      value: nav-pensjon
+      type: query
+      description: Find verges with these roles from the same person (source cra in Register), with the person in externalRoles.from. Comma-separated, repeated, or both.
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: columns
+      value: party.personIdentifier,externalRoles.from.party.personIdentifier,externalRoles[nav-pensjon].role.identifier
+      type: query
+      description: "Comma-separated columns with format=csv (default: party.personIdentifier,party.user.userId,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[nav-pensjon].from.party.personIdentifier."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Two verges with the role nav-pensjon from a person, as Register has it (source cra). Each row has the verge, the person the role is from, and the role.
+
+  Give several roles comma-separated, such as `nav-pensjon,nav-arbeid`, for verges with all of them from the same person.

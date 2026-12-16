@@ -1,0 +1,42 @@
+info:
+  name: With a daglig leder who is also styreleder
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/organizations?count=5&role=daglig-leder,styreleder&env={{altinnEnv}}&columns=organisasjonsnummer,navn,externalRoles.role.identifier,externalRoles.to.party.personIdentifier"
+  params:
+    - name: count
+      value: "5"
+      type: query
+      description: Number of organizations to find.
+    - name: role
+      value: daglig-leder,styreleder
+      type: query
+      description: "Roles one person has in the organization (default: the leader), with the person in externalRoles.to. Comma-separated, repeated, or both."
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: columns
+      value: organisasjonsnummer,navn,externalRoles.role.identifier,externalRoles.to.party.personIdentifier
+      type: query
+      description: "Comma-separated columns with format=csv (default: organisasjonsnummer,navn,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.externalRoles.to.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[daglig-leder].to.party.personIdentifier."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Five organizations where one person is both daglig leder and styreleder. With several roles, the unit types are those that have all of them, unless `unit-type` says otherwise.

@@ -1,0 +1,38 @@
+info:
+  name: Married persons by KQL
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/persons?count=3&kql=personstatus:\"bosatt\" AND sivilstand:\"gift\"&env={{altinnEnv}}"
+  params:
+    - name: count
+      value: "3"
+      type: query
+      description: Number of persons to find.
+    - name: kql
+      value: "personstatus:\"bosatt\" AND sivilstand:\"gift\""
+      type: query
+      description: "Custom KQL for Folkeregisteret in Tenor (default: personstatus bosatt, 18 or older). Not with personstatus or verge."
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Three persons found by a KQL query of your own, here married persons who are bosatt. See the KQL of Tenor for the fields.

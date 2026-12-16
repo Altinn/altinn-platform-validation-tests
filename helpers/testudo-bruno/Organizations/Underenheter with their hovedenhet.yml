@@ -1,0 +1,42 @@
+info:
+  name: Underenheter with their hovedenhet
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{baseUrl}}/find/organizations?count=5&subunits=true&env={{altinnEnv}}&columns=organisasjonsnummer,navn,externalRoles.to.organisasjonsnummer,externalRoles.to.navn"
+  params:
+    - name: count
+      value: "5"
+      type: query
+      description: Number of organizations to find.
+    - name: subunits
+      value: "true"
+      type: query
+      description: "Find underenheter (BEDR and AAFY) of organizations with the unit types in unit-type. Without a value, as in ?subunits, it is true."
+    - name: env
+      value: "{{altinnEnv}}"
+      type: query
+      description: "Environment: the section of the config file testudo serve reads, and the Register it asks (default: at23)."
+    - name: columns
+      value: organisasjonsnummer,navn,externalRoles.to.organisasjonsnummer,externalRoles.to.navn
+      type: query
+      description: "Comma-separated columns with format=csv (default: organisasjonsnummer,navn,party.partyId,party.partyUuid). A column is the path to its value in the JSON, e.g. externalRoles.from.externalRoles.to.party.partyUuid. GET /options lists the columns. One of the externalRoles is picked with its role identifier or its index in brackets, e.g. externalRoles[daglig-leder].to.party.personIdentifier."
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Five underenheter (BEDR and AAFY) of AS, with the hovedenhet each belongs to. `unit-type` picks the unit type of the hovedenheter.

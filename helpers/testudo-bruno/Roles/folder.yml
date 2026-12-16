@@ -1,0 +1,13 @@
+info:
+  name: Roles
+  type: folder
+  seq: 3
+
+docs:
+  content: |-
+    # Roles
+
+    `GET /find/roles`, the same as `testudo find roles`: the roles in Enhetsregisteret of the organizations in `organisasjonsnummer`, with the holder of each role in Register. The requests use the environment's `organisasjonsnummer` variable.
+
+    As JSON, each organization has its roles in `rollegrupper`. As CSV, each role is a row. The default CSV columns are `organisasjonsnummer`, `rollegrupper.roller.type.kode`, `rollegrupper.roller.person.foedselsnummer` and `rollegrupper.roller.person.party.user.userId`.
+  type: text/markdown
