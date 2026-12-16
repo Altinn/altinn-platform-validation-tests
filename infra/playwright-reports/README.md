@@ -48,10 +48,19 @@ resource group `playwright-reports-rg`.
   the same config, which is built into its image, so a report never replaces
   it with none.
 - The [Build and deploy the Playwright runner](../../.github/workflows/build-and-push-playwright-runner-image.yml)
-  workflow reads the address of each environment for the CronJobs, and writes
-  the deployment token to the Secret `swa-app-token` in the cluster, every
-  time it deploys the runner. A preview environment must exist before the
-  runner gets a CronJob for it.
+  workflow reads the address of each environment for the CronJobs every time
+  it deploys the runner. A preview environment must exist before the runner
+  gets a CronJob for it.
+- The same workflow seals the deployment token into the SealedSecret
+  `swa-app-token` in the namespace `playwright`, which the runner deploys
+  with. It may create SealedSecrets but not read them, so it only makes it
+  when it is missing. After a new deployment token, from a reset or a new
+  Static Web App, someone with access to the namespace deletes the
+  SealedSecret, and the next run of the workflow seals the new one:
+
+  ```bash
+  kubectl delete sealedsecret swa-app-token --namespace playwright
+  ```
 - Linking a report server to its environment sets up sign-in on it, outside
   Terraform, so it answers only requests that come through the Static Web
   App. Its own address answers 401.
