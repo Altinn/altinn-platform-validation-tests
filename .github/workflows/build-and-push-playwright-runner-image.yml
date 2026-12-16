@@ -3,8 +3,10 @@ name: Build and deploy the Playwright runner
 # Builds the Playwright runner image from the commit it runs on, with the tests
 # in playwright/ and their npm packages in it, and pushes it as
 # custom-playwright-runner:<commit>. It then makes the Playwright CronJobs from
-# hack/playwright-cronjobs.jsonnet with the image pinned to its digest, and
-# applies them, so the CronJobs always run the tests of the latest commit on
+# hack/playwright-cronjobs.jsonnet with the image pinned to its digest and the
+# addresses of the reports, seals the deployment token of the Static Web App
+# playwright-reports into the SealedSecret swa-app-token if it is missing, and
+# applies the CronJobs, so they always run the tests of the latest commit on
 # main without git clone or npm install.
 
 on:
@@ -17,6 +19,7 @@ on:
       - "infra/playwright/run-playwright-tests.sh"
       - "infra/playwright/Dockerfile"
       - "infra/playwright/Dockerfile.dockerignore"
+      - "infra/playwright-reports/staticwebapp.config.json"
       - "hack/playwright-cronjobs.jsonnet"
       - "hack/generate_playwright_cronjobs.sh"
       - ".github/workflows/build-and-push-playwright-runner-image.yml"
@@ -88,19 +91,92 @@ jobs:
           chmod +x "$HOME/bin/yq"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Generate CronJobs
-        env:
-          IMAGE: ${{ steps.digest.outputs.image }}
-        run: |
-          echo "CronJobs run $IMAGE"
-          hack/generate_playwright_cronjobs.sh "$IMAGE"
-
       - name: "Setup k8s client"
         uses: "./.github/actions/setup-k8s"
         with:
           azure-client-id: "${{ secrets.AZURE_CLIENT_ID }}"
           azure-subscription-id: "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
           azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
+
+      # The runner deploys its reports to the Static Web App playwright-reports
+      # from infra/playwright-reports. The address of each of its environments
+      # goes in the CronJobs: production is prod's, and a preview environment
+      # has the name of the environment the tests run in.
+      - name: Read the report URLs
+        id: reports
+        shell: bash
+        run: |
+          environments=$(az staticwebapp environment list \
+            --name playwright-reports \
+            --resource-group playwright-reports-rg \
+            --output json)
+          urls=$(jq -c 'map({key: (if .buildId == "default" then "prod" else .buildId end), value: ("https://" + .hostname)}) | from_entries' <<< "$environments")
+          echo "Reports: $urls"
+          echo "urls=$urls" >> "$GITHUB_OUTPUT"
+
+      - name: Generate CronJobs
+        env:
+          IMAGE: ${{ steps.digest.outputs.image }}
+          REPORT_URLS: ${{ steps.reports.outputs.urls }}
+        run: |
+          echo "CronJobs run $IMAGE"
+          hack/generate_playwright_cronjobs.sh "$IMAGE" "$REPORT_URLS"
+
+      # The workflow may not write Secrets in the cluster, only SealedSecrets,
+      # so it seals the deployment token with kubeseal. The version is the one
+      # in altinn-platform's k6-action image.
+      - name: Install kubeseal
+        shell: bash
+        env:
+          KUBESEAL_VERSION: "0.39.1"
+        run: |
+          cd "$RUNNER_TEMP"
+          release="https://github.com/bitnami-labs/sealed-secrets/releases/download/v$KUBESEAL_VERSION"
+          archive="kubeseal-$KUBESEAL_VERSION-linux-amd64.tar.gz"
+          checksums="sealed-secrets_${KUBESEAL_VERSION}_checksums.txt"
+          wget -q "$release/$archive" "$release/$checksums"
+          grep " $archive\$" "$checksums" | sha256sum --check
+          tar -xzf "$archive" kubeseal
+          install kubeseal "$HOME/bin/kubeseal"
+
+      # The runner deploys with the deployment token in the Secret
+      # swa-app-token. The token is sealed with the public certificate of the
+      # cluster's sealed-secrets controller, kept in altinn-platform, and the
+      # controller makes the Secret.
+      #
+      # The workflow may create SealedSecrets, but not read them, which
+      # kubectl apply needs, so the SealedSecret is only made when it is
+      # missing. After a new deployment token, from a reset or a new Static
+      # Web App, delete the SealedSecret swa-app-token and run this workflow
+      # again.
+      - name: Seal the deployment token
+        shell: bash
+        env:
+          SEALING_CERT: https://raw.githubusercontent.com/Altinn/altinn-platform/refs/heads/main/infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_public_cert.pem
+        run: |
+          token=$(az staticwebapp secrets list \
+            --name playwright-reports \
+            --resource-group playwright-reports-rg \
+            --query properties.apiKey \
+            --output tsv)
+          if [ -z "$token" ]; then
+            echo "::error::playwright-reports has no deployment token"
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          sealed=$(kubectl create secret generic swa-app-token \
+            --namespace playwright \
+            --from-literal=APP_TOKEN="$token" \
+            --dry-run=client --output yaml \
+            | kubeseal --cert "$SEALING_CERT" --format yaml)
+          if output=$(kubectl create --save-config --filename - <<< "$sealed" 2>&1); then
+            echo "$output"
+          elif [[ "$output" == *AlreadyExists* ]]; then
+            echo "::notice::The SealedSecret swa-app-token already exists and is kept. After a new deployment token, delete it and run this workflow again."
+          else
+            echo "$output"
+            exit 1
+          fi
 
       - name: "Apply Playwright Cronjobs"
         run: "kubectl apply -f .dist/ -R"

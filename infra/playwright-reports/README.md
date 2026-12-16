@@ -44,8 +44,23 @@ resource group `playwright-reports-rg`.
 - Every environment requires sign-in, with `staticwebapp.config.json`, and
   only accounts in the tenant get in. When an environment is added, the apply
   deploys a page there with that config, before it links the report server,
-  so `/api` is never open to everyone. The runner must deploy every report
-  with the same config, or the report would replace it with none.
+  so `/api` is never open to everyone. The runner deploys every report with
+  the same config, which is built into its image, so a report never replaces
+  it with none.
+- The [Build and deploy the Playwright runner](../../.github/workflows/build-and-push-playwright-runner-image.yml)
+  workflow reads the address of each environment for the CronJobs every time
+  it deploys the runner. A preview environment must exist before the runner
+  gets a CronJob for it.
+- The same workflow seals the deployment token into the SealedSecret
+  `swa-app-token` in the namespace `playwright`, which the runner deploys
+  with. It may create SealedSecrets but not read them, so it only makes it
+  when it is missing. After a new deployment token, from a reset or a new
+  Static Web App, someone with access to the namespace deletes the
+  SealedSecret, and the next run of the workflow seals the new one:
+
+  ```bash
+  kubectl delete sealedsecret swa-app-token --namespace playwright
+  ```
 - Linking a report server to its environment sets up sign-in on it, outside
   Terraform, so it answers only requests that come through the Static Web
   App. Its own address answers 401.
@@ -83,11 +98,9 @@ Before the first apply:
 After the first apply, the reports are at the addresses in the output
 `report_urls`, each showing a page that waits for the first report. Then give
 the runner's service principal its role on `playwright-artifacts` in
-altinn-platform, see above. Get the deployment token the runner uploads with:
-
-```bash
-az staticwebapp secrets list --name playwright-reports --resource-group playwright-reports-rg --query properties.apiKey --output tsv
-```
+altinn-platform, see above. After that, a run of the Build and deploy the
+Playwright runner workflow gives the runner the addresses and the deployment
+token.
 
 ### Preview environments
 
@@ -95,7 +108,11 @@ To run the Playwright tests in another environment, add it to the default of
 `preview_environments` in `variables.tf`. The apply that adds it deploys the
 waiting page there, which makes the environment, and then makes its report
 server, links it, and adds its address to the app registration. This uses the
-swa CLI, so the apply needs bash and Node, which the GitHub runner has.
+swa CLI, so the apply needs bash and Node, which the GitHub runner has. Then
+add a job for it in
+[hack/playwright-cronjobs.jsonnet](../../hack/playwright-cronjobs.jsonnet).
+The runner workflow runs when that file changes on main, and gives the
+CronJob the address of the environment.
 
 ### By hand
 
