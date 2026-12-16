@@ -21,9 +21,9 @@ variable "static_web_app_location" {
 }
 
 variable "preview_environments" {
-  description = "Preview environments of the Static Web App, one for each environment the Playwright tests run in except prod. The first report the runner uploads to an environment makes it, so add it here after that."
+  description = "Preview environments of the Static Web App, one for each environment the Playwright tests run in except prod. The apply that adds one makes it, with a page that waits for the first report."
   type        = set(string)
-  default     = []
+  default     = ["at23", "tt02"]
 }
 
 variable "container_registry_name" {

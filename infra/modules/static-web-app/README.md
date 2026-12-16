@@ -29,6 +29,8 @@ It makes:
   Key Vault secrets (an access policy with Get)
 - the secrets of the container apps, as values or as Key Vault references,
   given to the container as environment variables, as files, or both
+- with `staticwebapp_config`, a page deployed to each environment at the
+  apply that adds it, with that sign-in config, see below
 
 ```hcl
 module "web" {
@@ -38,6 +40,7 @@ module "web" {
   resource_group_name  = azurerm_resource_group.my_app.name
   location             = azurerm_resource_group.my_app.location
   preview_environments = ["at23"]
+  staticwebapp_config  = file("${path.module}/staticwebapp.config.json")
 
   api_name                               = "my-app-api"
   container_registry_resource_group_name = var.container_registry_resource_group_name
@@ -91,10 +94,22 @@ who has not signed in, `/api` included.
 ## Things to know
 
 - **Preview environments.** A named preview environment is made by the first
-  `swa deploy --env <env>`, and must exist before it is added to
-  `preview_environments`, or linking its container app fails. Its address is
+  deploy to it, and linking its container app fails until then. With
+  `staticwebapp_config`, the module makes it: at the apply that adds an
+  environment, it deploys a page there with that config before it links the
+  container app. Without it, the environment must be deployed to before it is
+  added to `preview_environments`. Its address is
   `<name>-<env>.<region>.<rest of the production host name>`, which the module
   works out for the redirect URIs and `host_names`.
+- **Sign-in from the start.** A Static Web App without a
+  `staticwebapp.config.json` lets anyone in, so its `/api` leads anyone to
+  the container app. The page the module deploys with `staticwebapp_config`
+  closes that gap until the app's own first deploy, which must bring the same
+  config. Leave it null for an app whose environments already have its pages,
+  such as testudo web, or the apply replaces them with the page. It runs once
+  for each environment, with the swa CLI version in `placeholder.tf`, and
+  needs bash and Node where Terraform applies. Terraform hides the output of
+  the deploy, since the deployment token is in it.
 - **The image.** Terraform starts the container apps on `<api_image>:latest`,
   which must be in the registry before the first apply. After that, Terraform
   leaves the image alone, and the app's deploy workflow moves every container
@@ -135,7 +150,7 @@ who has not signed in, `/api` included.
   the Container Apps environment, so the module gives it no role.
 - **Applying.** Applying needs Contributor on the subscription, Owner or User
   Access Administrator on the registry for AcrPull, and the right to make app
-  registrations in Entra.
+  registrations in Entra. With `staticwebapp_config`, also bash and Node.
 
 ## Add an app
 

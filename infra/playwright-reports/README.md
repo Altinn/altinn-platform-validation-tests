@@ -20,6 +20,7 @@ resource group `playwright-reports-rg`.
 | --- | --- |
 | `base.tf` | The resource group `playwright-reports-rg`, and the storage account `playwrightreports6546` with the blob container `playwright-artifacts` for the files of the reports, deleted after 30 days. |
 | `reports.tf` | The Static Web App `playwright-reports`, the app registration `playwright-reports` it signs people in with, and a report server for each environment of it, made with the [Static Web App module](../modules/static-web-app/README.md). |
+| `staticwebapp.config.json` | Sign-in for every environment, `/api` included, with `__TENANT_ID__` for the tenant. |
 
 ## How it fits together
 
@@ -40,10 +41,11 @@ resource group `playwright-reports-rg`.
   there too. The report asks for its files at
   `/api/getreport/<file>`, so the browser gets them through the Static Web
   App, and the storage account needs no CORS.
-- The Static Web App requires sign-in. The `staticwebapp.config.json` the
-  runner deploys with must name `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`
-  as `clientIdSettingName` and `clientSecretSettingName`: the app settings the
-  module gives the Static Web App.
+- Every environment requires sign-in, with `staticwebapp.config.json`, and
+  only accounts in the tenant get in. When an environment is added, the apply
+  deploys a page there with that config, before it links the report server,
+  so `/api` is never open to everyone. The runner must deploy every report
+  with the same config, or the report would replace it with none.
 - Linking a report server to its environment sets up sign-in on it, outside
   Terraform, so it answers only requests that come through the Static Web
   App. Its own address answers 401.
@@ -79,9 +81,9 @@ Before the first apply:
     that lets the report servers pull their image.
 
 After the first apply, the reports are at the addresses in the output
-`report_urls`. Then give the runner's service principal its role on
-`playwright-artifacts` in altinn-platform, see above. Get the deployment token
-the runner uploads with:
+`report_urls`, each showing a page that waits for the first report. Then give
+the runner's service principal its role on `playwright-artifacts` in
+altinn-platform, see above. Get the deployment token the runner uploads with:
 
 ```bash
 az staticwebapp secrets list --name playwright-reports --resource-group playwright-reports-rg --query properties.apiKey --output tsv
@@ -89,20 +91,11 @@ az staticwebapp secrets list --name playwright-reports --resource-group playwrig
 
 ### Preview environments
 
-`preview_environments` starts empty, so there is only production. The first
-deploy to an environment makes it, and only then can a report server be
-linked to it. The runner deploys a report only when a run fails, so don't wait
-for it: make each environment with a first deploy of any page, with the
-deployment token above:
-
-```bash
-mkdir -p placeholder && echo '<p>No report yet.</p>' > placeholder/index.html
-npx @azure/static-web-apps-cli deploy ./placeholder --deployment-token "$TOKEN" --env at23
-```
-
-Then add the environment to the default of `preview_environments` in
-`variables.tf`. The apply makes its report server, links it, and adds its
-address to the app registration.
+To run the Playwright tests in another environment, add it to the default of
+`preview_environments` in `variables.tf`. The apply that adds it deploys the
+waiting page there, which makes the environment, and then makes its report
+server, links it, and adds its address to the app registration. This uses the
+swa CLI, so the apply needs bash and Node, which the GitHub runner has.
 
 ### By hand
 
@@ -111,7 +104,7 @@ the app registration's password is renewed when Terraform is applied a year
 or more after the last time, and the Static Web App gets the new one in its
 app settings.
 
-By hand, with the rights above, the same state is used:
+By hand, with the rights above, and bash and Node, the same state is used:
 
 ```bash
 export TF_VAR_tenant_id=... TF_VAR_subscription_id=...

@@ -16,6 +16,11 @@ module "reports" {
   static_web_app_location = var.static_web_app_location
   preview_environments    = var.preview_environments
 
+  # Sign-in for every environment, /api included. The module deploys a page
+  # with it to each environment when it is added, and the runner deploys every
+  # report with it.
+  staticwebapp_config = file("${path.module}/staticwebapp.config.json")
+
   api_name                               = "playwright-report-server"
   container_registry_name                = var.container_registry_name
   container_registry_resource_group_name = var.container_registry_resource_group_name

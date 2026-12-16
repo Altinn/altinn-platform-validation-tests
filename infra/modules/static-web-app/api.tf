@@ -173,4 +173,8 @@ resource "azapi_resource" "api_link" {
       region            = data.azurerm_container_app_environment.this.location
     }
   }
+
+  # The environment must exist, and require sign-in, before /api leads to the
+  # container app. See placeholder.tf.
+  depends_on = [terraform_data.placeholder]
 }

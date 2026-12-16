@@ -26,7 +26,7 @@ variable "app_registration_name" {
 }
 
 variable "preview_environments" {
-  description = "Named preview environments of the Static Web App, each with a container app of its own. An environment is made by the first deploy to it, so it must exist before it is added here."
+  description = "Named preview environments of the Static Web App, each with a container app of its own. An environment is made by the first deploy to it, so without staticwebapp_config it must exist before it is added here."
   type        = set(string)
   default     = []
 
@@ -34,6 +34,12 @@ variable "preview_environments" {
     condition     = alltrue([for env in var.preview_environments : can(regex("^[a-z0-9]+$", env)) && !contains(["default", "production"], env)])
     error_message = "A preview environment is lowercase letters and digits, and not default or production."
   }
+}
+
+variable "staticwebapp_config" {
+  description = "The app's staticwebapp.config.json as text, with __TENANT_ID__ for the tenant. When set, a page is deployed with it to each environment at the apply that adds it, so a preview environment need not exist first, and every environment requires sign-in from the start. Leave it null for an app whose environments already have its pages."
+  type        = string
+  default     = null
 }
 
 variable "api_name" {
