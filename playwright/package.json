@@ -23,7 +23,7 @@
         "@types/node": "26.6.12",
         "dotenv": "18.0.10",
         "eslint": "10.17.0",
-        "eslint-plugin-jsdoc": "65.8.0",
+        "eslint-plugin-jsdoc": "65.8.2",
         "eslint-plugin-playwright": "2.12.2",
         "eslint-plugin-simple-import-sort": "^14.0.0",
         "eslint-plugin-unused-imports": "^4.4.1",
