@@ -1,12 +1,13 @@
-// The result: the status line, the table, JSON or role cards, errors, and
-// Copy and Download. Data from Register is written with textContent, never
-// as HTML.
+// The result: the status line, the table, JSON or role cards, errors, the
+// notice that testudo serve is starting, and Copy and Download. Data from
+// Register is written with textContent, never as HTML.
 
 import { parseCSV } from "./csv.js";
 import { renderRoles, roleCount } from "./roles.js";
 
 const statusText = document.getElementById("status");
 const errorBox = document.getElementById("error");
+const startingNotice = document.getElementById("starting");
 const table = document.getElementById("table");
 const raw = document.getElementById("raw");
 const rolesView = document.getElementById("roles-view");
@@ -37,6 +38,16 @@ export function setUpResult(rolesOf) {
  */
 export function showSearching(message = "Searching Tenor and looking the hits up in Register…") {
     statusText.textContent = message;
+}
+
+/**
+ * Shows or hides the notice that testudo serve is starting, which a request
+ * waits for.
+ *
+ * @param {boolean} starting Whether it is starting.
+ */
+export function showStarting(starting) {
+    startingNotice.hidden = !starting;
 }
 
 /**
