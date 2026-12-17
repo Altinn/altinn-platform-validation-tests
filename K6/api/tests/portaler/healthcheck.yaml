@@ -1,4 +1,5 @@
 namespace: portaler
+schedule: "0 */3 * * *" # every three hours
 base_dir: K6/api/tests/portaler/
 test_definitions:
   - test_file: get-info-dot-altinn-dot-cloud.js
