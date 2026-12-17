@@ -18,8 +18,9 @@ func hasTargetLabels(labels map[string]string) bool {
 	}
 
 	// The ConfigMaps and TestRuns for the k6 tests only have the generated-by
-	// label. testudo makes them now; the generator in altinn-platform, which
-	// the CronJobs still run, wrote k6-action-image.
+	// label. testudo makes them, also in the CronJobs; the generator in
+	// altinn-platform, which the ad-hoc breakpoint workflows still run,
+	// writes k6-action-image.
 	return labels["app"] == "k6" ||
 		labels["generated-by"] == "testudo" ||
 		labels["generated-by"] == "k6-action-image"

@@ -40,11 +40,12 @@ func writeCronJob(t *testing.T, configPath string, cf *ConfigFile) (string, map[
 	return files[0].Name(), cronJob
 }
 
-// The golden file was made with hack/cronjob.jsonnet, which this is to
-// replace. Only the generated-by label is different, testudo instead of
-// github-action. jsonnet formats the file differently, so the values are
-// compared, not the text.
-func TestCronJobIsAsBefore(t *testing.T) {
+// The golden file was first made with hack/cronjob.jsonnet, which this
+// replaced. Since then the generated-by label is testudo instead of
+// github-action, the pod runs testudo in our k6-action image instead of the
+// generator in the altinn-platform image, and the Job is not retried. jsonnet
+// formats the file differently, so the values are compared, not the text.
+func TestCronJob(t *testing.T) {
 	const name = "K6_api_tests_access-management-bff_access-packages_functional.json"
 	g := K8sManifestGenerator{CronJobDirectory: t.TempDir(), RepoRootDirectory: "."}
 	err := g.WriteCronJob("K6/api/tests/access-management-bff/access-packages/functional.yaml", &ConfigFile{Namespace: "access-management-bff"})
