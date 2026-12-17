@@ -166,6 +166,12 @@
                         <button id="copy" type="button" class="btn btn-sm btn-outline-secondary" disabled>Copy</button>
                         <button id="download" type="button" class="btn btn-sm btn-outline-secondary" disabled>Download</button>
                     </div>
+                    <div id="starting" class="alert alert-info m-3" role="status" hidden>
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                        <strong>Starting testudo serve…</strong>
+                        It stops when nobody has used it for 5 minutes, and the next request waits while it starts
+                        again. The page goes on by itself when it is ready.
+                    </div>
                     <div id="error" class="alert m-3" role="alert" hidden></div>
                     <div id="roles-view" class="result p-3" hidden></div>
                     <div class="table-responsive result">

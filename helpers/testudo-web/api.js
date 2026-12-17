@@ -6,6 +6,33 @@
 // The address of testudo serve, without a trailing slash.
 let apiUrl = "";
 
+// In Azure, Container Apps stops testudo serve when nobody has called it for
+// 5 minutes, and starts it again on the next request, which waits meanwhile.
+const STOPS_AFTER_MS = 5 * 60 * 1000;
+
+// GET /options answers at once when testudo serve runs, so a longer wait for
+// it is testudo serve starting.
+const STARTING_AFTER_MS = 1000;
+
+// When testudo serve last answered, from Date.now(), or null before it has.
+// Date.now() goes on while the computer sleeps, which performance.now() does
+// not in every browser.
+let lastAnswer = null;
+
+// Told with true when a request waits for testudo serve to start, and with
+// false when the wait is over.
+let startingListener = () => {};
+
+/**
+ * Sets what is told when a request waits for testudo serve to start.
+ *
+ * @param {function(boolean): void} listener Called with true when the wait has
+ * gone on for a second, and with false when it is over.
+ */
+export function onStarting(listener) {
+    startingListener = listener;
+}
+
 /**
  * Reads the address of testudo serve from config.json. The deploy writes the
  * address it deploys to into it.
@@ -26,7 +53,7 @@ export async function readApiUrl() {
  * @returns {Promise<object>} The choices from GET /options.
  */
 export async function getOptions() {
-    const response = await callApi("/options");
+    const response = await callOptions();
     if (!response.ok) {
         throw new Error(`GET /options answered ${response.status}`);
     }
@@ -40,7 +67,12 @@ export async function getOptions() {
  * @param {URLSearchParams} params The query parameters.
  * @returns {Promise<Response>} The response.
  */
-export function findParties(endpoint, params) {
+export async function findParties(endpoint, params) {
+    if (mayBeStopped()) {
+        // GET /options wakes testudo serve first, so the page says it is
+        // starting only while it is, and not while a find is just slow.
+        await callOptions();
+    }
     return callApi(`${endpoint}?${params}`);
 }
 
@@ -59,6 +91,32 @@ export function errorMessage(body) {
 }
 
 /**
+ * Tells whether testudo serve may have stopped: it has not answered this page
+ * for 5 minutes, or not yet. Someone else may have kept it running.
+ *
+ * @returns {boolean} Whether it may have stopped.
+ */
+function mayBeStopped() {
+    return lastAnswer === null || Date.now() - lastAnswer > STOPS_AFTER_MS;
+}
+
+/**
+ * Calls GET /options, and tells the starting listener when the answer takes
+ * so long that testudo serve must be starting.
+ *
+ * @returns {Promise<Response>} The response.
+ */
+async function callOptions() {
+    const timer = setTimeout(() => startingListener(true), STARTING_AFTER_MS);
+    try {
+        return await callApi("/options");
+    } finally {
+        clearTimeout(timer);
+        startingListener(false);
+    }
+}
+
+/**
  * Sends a GET to testudo serve, and explains what to check when it cannot
  * be reached.
  *
@@ -73,7 +131,9 @@ export function errorMessage(body) {
  */
 async function callApi(path) {
     try {
-        return await fetch(`${apiUrl}${path}`);
+        const response = await fetch(`${apiUrl}${path}`);
+        lastAnswer = Date.now();
+        return response;
     } catch (err) {
         if (apiUrl.startsWith("/")) {
             throw new Error(`Could not reach testudo serve at ${apiUrl} (${err.message}). ` +

@@ -15,10 +15,10 @@
 // ?organisasjonsnummer=310343013&env=tt02 in the address shows the roles in those
 // organizations when the page opens, so a link can be shared.
 
-import { errorMessage, findParties, getOptions, readApiUrl } from "./api.js";
+import { errorMessage, findParties, getOptions, onStarting, readApiUrl } from "./api.js";
 import { parseCSV } from "./csv.js";
 import { currentEnv, currentSearch, setBusy, setRoleOrganizations, setUpForm } from "./form.js";
-import { clearResult, setUpResult, showError, showResult, showSearching } from "./result.js";
+import { clearResult, setUpResult, showError, showResult, showSearching, showStarting } from "./result.js";
 
 init();
 
@@ -27,6 +27,7 @@ init();
  * and wires up the form and the result.
  */
 async function init() {
+    onStarting(showStarting);
     let options;
     try {
         await readApiUrl();
