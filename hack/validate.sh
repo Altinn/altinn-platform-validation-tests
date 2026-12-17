@@ -21,18 +21,18 @@ if [ "$found_non_kebab_case" = true ]; then
   exit 1
 fi
 
-for file in $(find ./K6/api -type f -name "functional.yaml" -o -name "healthcheck.yaml" -o -name "breakpoint.yaml" -o -name "smoke.yaml"); do
+# Makes the manifests for every config file with testudo, which checks the
+# file and makes the k6 archive of each test in it. testudo and k6 must be on
+# PATH. testudo empties .build/, .conf/, .dist/ and .cronjobs/ here first.
+shopt -s globstar nullglob
+failed=()
+for file in K6/{api,browser}/**/{functional,healthcheck,smoke,browser,breakpoint}.yaml; do
   echo "Validating $file"
-  rm -rf .build/ .conf/ .dist/ && \
-  docker run -u $(id -u ${USER}):$(id -g ${USER}) -v .:/workspace --rm \
-  -e INPUT_CONFIG_FILE="$file" \
-  ghcr.io/altinn/altinn-platform/k6-action-image:v0.0.42
+  testudo k6 generate "$file" || failed+=("$file")
 done
+rm -rf .build/ .conf/ .dist/ .cronjobs/
 
-for file in $(find ./K6/browser -type f -name "browser.yaml"); do
-  echo "Validating $file"
-  rm -rf .build/ .conf/ .dist/ && \
-  docker run -u $(id -u ${USER}):$(id -g ${USER}) -v .:/workspace --rm \
-  -e INPUT_CONFIG_FILE="$file" \
-  ghcr.io/altinn/altinn-platform/k6-action-image:v0.0.42
-done
+if [ ${#failed[@]} -gt 0 ]; then
+  printf 'Could not make the manifests for %s\n' "${failed[@]}"
+  exit 1
+fi

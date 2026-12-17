@@ -1,16 +1,39 @@
 name: "Generate and Apply K6 CronJobs"
+
+# Makes a CronJob for each K6 config file with `testudo k6 generate
+# --cronjobs-only`, and applies them to the k6 cluster. A CronJob runs the
+# tests in its config file on the schedule: in the file, or on testudo's
+# default for its test type; a breakpoint file only gets one with a schedule:.
+# See Schedules in helpers/testudo/README.md. The CronJobs run testudo in the
+# k6-action image that helpers/testudo/internal/k6manifest/cronjob.go pins.
+#
+# testudo is built from the same commit, so the CronJobs are the ones its code
+# makes. The workflow runs when a config file or that code changes, so a new
+# config file gets its CronJob and a changed schedule: takes effect.
+
 on:
   workflow_dispatch:
   push:
     branches:
       - main
     paths:
-      - "hack/create_cronjobs.sh"
-      - "hack/cronjob.jsonnet"
+      - "K6/**/functional.yaml"
+      - "K6/**/healthcheck.yaml"
+      - "K6/**/smoke.yaml"
+      - "K6/**/browser.yaml"
+      - "K6/**/breakpoint.yaml"
+      - "helpers/testudo/internal/k6manifest/*.go"
+      - ".github/workflows/apply-cronjobs.yaml"
 run-name: "cronjobs"
 permissions:
   contents: "read"
   id-token: write
+
+# Runs wait for each other, so the newest commit is applied last.
+concurrency:
+  group: "apply-cronjobs"
+  cancel-in-progress: false
+
 jobs:
   cronjobs:
     runs-on: "ubuntu-latest"
@@ -19,22 +42,23 @@ jobs:
       - name: "Checkout code"
         uses: "actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10"
 
-      - name: Install jsonnet
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y jsonnet
+      - name: "Set up Go"
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: helpers/testudo/go.mod
+          cache-dependency-path: helpers/testudo/go.sum
 
-      - name: Install yq
+      - name: "Build testudo"
+        working-directory: helpers/testudo
         run: |
-          mkdir -p "$HOME/bin"
-          wget -qO "$HOME/bin/yq" \
-            https://github.com/mikefarah/yq/releases/download/v4.53.6/yq_linux_amd64
-          chmod +x "$HOME/bin/yq"
-          echo "$HOME/bin" >> "$GITHUB_PATH"
+          go build -o "$RUNNER_TEMP/bin/testudo" .
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      - name: "Generate Cronjobs"
-        run: "hack/create_cronjobs.sh"
+      - name: "Generate CronJobs"
         shell: "bash"
+        run: |
+          shopt -s globstar nullglob
+          testudo k6 generate --cronjobs-only K6/**/{functional,healthcheck,smoke,browser,breakpoint}.yaml
 
       - name: "Setup k8s client"
         uses: "./.github/actions/setup-k8s"
@@ -44,5 +68,5 @@ jobs:
           azure-tenant-id: "${{ secrets.AZURE_TENANT_ID }}"
 
       - name: "Apply CronJobs"
-        run: "kubectl apply -f .dist/ -R || true"
         shell: "bash"
+        run: "kubectl apply -f .cronjobs/"

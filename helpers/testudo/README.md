@@ -991,10 +991,9 @@ code was moved here from
 in altinn-platform, and the manifests hold the same values, except that the `generated-by`
 label on the ConfigMaps, TestRuns, runner pods and CronJobs is `testudo`. The
 generator in altinn-platform wrote `k6-action-image`, and `github-action` on the
-CronJobs. The ad-hoc workflows still use
-the action from altinn-platform, and the CronJobs still run the generator in
-the altinn-platform image. The CronJobs themselves are still made by
-`hack/create_cronjobs.sh`, see [Schedules](#schedules).
+CronJobs. The CronJobs are made and applied with testudo, and run testudo, see
+[Schedules](#schedules). The ad-hoc breakpoint workflows still use the action
+from altinn-platform.
 
 Run it from the root of the repository, since the paths in the config files are
 relative to it. `k6` must be on PATH, since it makes the k6 archives. testudo
@@ -1037,9 +1036,9 @@ name.
 
 A test runs in an environment unless its context says `enabled: false` under
 `test_type:`. Leaving out `enabled:` means enabled, also when `test_type:` is
-there. The generator in the altinn-platform image, which the CronJobs and the
-ad-hoc workflows still use, skips a `test_type:` without `enabled:`, so write
-`enabled: true` until they use testudo.
+there. The generator in altinn-platform, which the ad-hoc breakpoint workflows
+still use, skips a `test_type:` without `enabled:`, so write `enabled: true` in
+the files they run until they use testudo.
 
 ### Schedules
 
@@ -1058,24 +1057,33 @@ Without `schedule:`, functional, healthcheck and browser tests run every 15
 minutes (`*/15 * * * *`), and smoke tests every hour (`0 * * * *`). Breakpoint
 tests only get a CronJob when their file has a `schedule:`.
 
-testudo's CronJobs are not applied yet. The
-[Generate and Apply K6 CronJobs](../../.github/workflows/apply-cronjobs.yaml)
-workflow still makes them with `hack/create_cronjobs.sh` and
-`hack/cronjob.jsonnet`: functional, healthcheck and browser tests every 10 to 20
-minutes, smoke tests once an hour at a random minute, and no breakpoint tests.
-It does not read `schedule:`, so `schedule:` has no effect in the cluster until
-the workflow uses testudo.
-
 `--cronjobs-only` makes only the CronJobs, which do not need k6:
 
 ```bash
 testudo k6 generate --cronjobs-only K6/api/tests/portaler/smoke.yaml K6/api/tests/portaler/functional.yaml
 ```
 
+The [Generate and Apply K6 CronJobs](../../.github/workflows/apply-cronjobs.yaml)
+workflow makes the CronJobs for all the config files this way, with testudo
+built from the same commit, and applies them. It runs on main when a config file
+or testudo's CronJob code changes, so a new config file gets its CronJob and a
+new `schedule:` takes effect once it is merged. A CronJob for a config file that
+was deleted is not deleted from the cluster.
+
+Each run of a CronJob clones main and runs
+`testudo k6 generate --slack test <config file>` in the `k6-action` image from
+[infra/images/k6-action](../../infra/images/k6-action/Dockerfile), and applies
+`.dist/`. The image is pinned to the commit tag of one build, in
+`cronJobImage` in
+[internal/k6manifest/cronjob.go](internal/k6manifest/cronjob.go), so a change to
+testudo reaches the CronJobs only when that tag is moved to a newer build. If
+testudo fails for a test, the tests it made are still applied, and the Job
+fails, without retries, since a retry would start those tests again.
+
 The CronJob names and files are made from the path of the config file, the
-same way `hack/cronjob.jsonnet` makes them, so applying testudo's CronJobs will
-replace the ones in the cluster. A name longer than 52 characters loses its
-vowels.
+same way the `hack/cronjob.jsonnet` that testudo replaced made them, so
+testudo's CronJobs replaced the old ones in the cluster. A name longer than 52
+characters loses its vowels.
 
 Arguments after `--` are given to k6 in the TestRun. Each `-e` or
 `--env KEY=VALUE` among them is also set as an environment variable for the
