@@ -20,6 +20,8 @@ jobs:
   build-and-push:
     runs-on: ubuntu-latest
     environment: test
+    outputs:
+      tag: "${{ steps.vars.outputs.sha_short }}"
 
     steps:
       - name: Checkout code
@@ -54,3 +56,16 @@ jobs:
         run: |
           make docker-push IMG=${{ steps.vars.outputs.img }}
         working-directory: ./operators/cleaner
+
+  # Only images from main are deployed, also when the workflow is started by
+  # hand from another branch.
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/cleaner-operator-deploy.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      image_tag: "${{ needs.build-and-push.outputs.tag }}"
+    secrets: inherit

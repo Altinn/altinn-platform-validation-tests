@@ -1,6 +1,17 @@
 name: Deploy Cleanup Operator
 
+# Called by Cleanup Operator - Build and Push after each image it pushes from
+# main, so the cluster runs the operator on main. Start it by hand to deploy
+# another image, such as an earlier one to roll back.
 on:
+  workflow_call:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy"
+        required: true
+        type: string
+  # The Azure secrets are the test environment's, read by the job itself, so
+  # the caller passes them with secrets: inherit and they are not declared here.
   workflow_dispatch:
     inputs:
       image_tag:
@@ -20,6 +31,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: test
+    # One deploy at a time, also when this workflow is called, so an older
+    # image never ends up deployed last.
+    concurrency:
+      group: cleaner-operator-deploy
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: ./operators/cleaner
