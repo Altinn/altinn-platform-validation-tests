@@ -3,14 +3,12 @@ package controller
 import (
 	"context"
 	"strconv"
-	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	k6iov1alpha1 "github.com/grafana/k6-operator/api/v1alpha1"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -164,43 +162,6 @@ var _ = Describe("ConfigMap Controller and TestRuns", func() {
 	It("keeps a new ConfigMap whose TestRun is not there yet", func() {
 		kept, _ := reconcile(archive(time.Minute))
 		Expect(kept).To(BeTrue())
-	})
-})
-
-var _ = Describe("FailedResourcesCollector", func() {
-	It("counts the failed TestRuns, Jobs and Pods of the k6 tests by namespace", func() {
-		labels := map[string]string{"app": "k6"}
-		objs := []client.Object{
-			testRunInStage("failed", "error"),
-			testRunInStage("ok", "finished"),
-			&batchv1.Job{
-				ObjectMeta: metav1.ObjectMeta{Name: "failed-job", Namespace: "other", Labels: labels},
-				Status: batchv1.JobStatus{Conditions: []batchv1.JobCondition{
-					{Type: batchv1.JobFailed, Status: corev1.ConditionTrue},
-				}},
-			},
-			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "failed-pod", Namespace: "default", Labels: labels},
-				Status:     corev1.PodStatus{Phase: corev1.PodFailed},
-			},
-			&corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "not-ours", Namespace: "default"},
-				Status:     corev1.PodStatus{Phase: corev1.PodFailed},
-			},
-		}
-		c := fake.NewClientBuilder().WithScheme(orphanScheme()).WithObjects(objs...).Build()
-
-		expected := `
-# HELP cleaneroperator_failed_resources Number of TestRuns, Jobs and Pods of the k6 tests in a failed state, by namespace and kind.
-# TYPE cleaneroperator_failed_resources gauge
-cleaneroperator_failed_resources{k8s_namespace="default",kind="job"} 0
-cleaneroperator_failed_resources{k8s_namespace="default",kind="pod"} 1
-cleaneroperator_failed_resources{k8s_namespace="default",kind="testrun"} 1
-cleaneroperator_failed_resources{k8s_namespace="other",kind="job"} 1
-cleaneroperator_failed_resources{k8s_namespace="other",kind="pod"} 0
-cleaneroperator_failed_resources{k8s_namespace="other",kind="testrun"} 0
-`
-		Expect(testutil.CollectAndCompare(FailedResourcesCollector{Reader: c}, strings.NewReader(expected))).To(Succeed())
 	})
 })
 

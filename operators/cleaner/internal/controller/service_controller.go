@@ -20,7 +20,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/Altinn/altinn-platform-validation-tests/operators/cleaner/internal/metrics"
 	k6iov1alpha1 "github.com/grafana/k6-operator/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -93,8 +92,6 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		log.Error(err, "Unable to delete Service", "name", svc.Name)
 		return ctrl.Result{}, err
 	}
-
-	metrics.DeletionsTotal.WithLabelValues(svc.Namespace, "service").Inc()
 
 	return ctrl.Result{}, nil
 }

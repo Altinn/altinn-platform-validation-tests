@@ -16,14 +16,6 @@ Objects that are still running are looked at again every 5 minutes, and never
 deleted. When the cleaner starts, it goes through every object it watches, so
 what piled up before is deleted then too.
 
-### Metrics
-
-| Metric | |
-| --- | --- |
-| `cleaneroperator_failed_resources{k8s_namespace, kind}` | Gauge: TestRuns in stage `error`, Jobs with the Failed condition and Pods in phase Failed, now. `kind` is `testrun`, `job` or `pod`. Failed objects are deleted after 15 minutes, so this shows the failures of about the last 15 minutes. |
-| `cleaneroperator_testrun_deletions_total{k8s_namespace}` | Counter: TestRuns deleted. |
-| `cleaneroperator_orphan_deletions_total{k8s_namespace, kind}` | Counter: Services and ConfigMaps of finished or deleted TestRuns deleted. `kind` is `service` or `configmap`. |
-
 ## Description
 
 See above.

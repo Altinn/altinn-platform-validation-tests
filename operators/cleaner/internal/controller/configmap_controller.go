@@ -22,7 +22,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Altinn/altinn-platform-validation-tests/operators/cleaner/internal/metrics"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -91,7 +90,6 @@ func (r *ConfigMapReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 					log.Error(err, "Unable to delete ConfigMap", "name", cm.Name)
 					return ctrl.Result{}, err
 				}
-				metrics.DeletionsTotal.WithLabelValues(cm.Namespace, "configmap").Inc()
 				return ctrl.Result{}, nil
 			}
 			// The TestRun is still going, so it is looked at again later.
