@@ -203,3 +203,39 @@ cleaneroperator_failed_resources{k8s_namespace="other",kind="testrun"} 0
 		Expect(testutil.CollectAndCompare(FailedResourcesCollector{Reader: c}, strings.NewReader(expected))).To(Succeed())
 	})
 })
+
+var _ = Describe("TestRun Controller and stuck TestRuns", func() {
+	reconcile := func(stage string, age time.Duration) bool {
+		ctx := context.Background()
+		tr := testRunInStage("tr", stage)
+		tr.CreationTimestamp = metav1.NewTime(time.Now().Add(-age))
+		c := fake.NewClientBuilder().WithScheme(orphanScheme()).WithObjects(tr).Build()
+		r := &TestRunReconciler{Client: c, Scheme: c.Scheme()}
+		_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "tr"}})
+		Expect(err).NotTo(HaveOccurred())
+		err = c.Get(ctx, types.NamespacedName{Namespace: "default", Name: "tr"}, &k6iov1alpha1.TestRun{})
+		if apierrors.IsNotFound(err) {
+			return false
+		}
+		Expect(err).NotTo(HaveOccurred())
+		return true
+	}
+
+	DescribeTable("deletes a TestRun that has not started after StuckTestRunThreshold",
+		func(stage string) {
+			Expect(reconcile(stage, StuckTestRunThreshold+time.Minute)).To(BeFalse())
+		},
+		Entry("no stage", ""),
+		Entry("initialization", "initialization"),
+		Entry("initialized", "initialized"),
+		Entry("created", "created"),
+	)
+
+	It("keeps a TestRun that has not started, before StuckTestRunThreshold", func() {
+		Expect(reconcile("initialization", StuckTestRunThreshold-time.Minute)).To(BeTrue())
+	})
+
+	It("keeps a TestRun that has started, however old", func() {
+		Expect(reconcile("started", 48*time.Hour)).To(BeTrue())
+	})
+})

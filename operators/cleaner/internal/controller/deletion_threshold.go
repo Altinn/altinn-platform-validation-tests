@@ -17,4 +17,8 @@ var (
 	// status triggers a reconcile too, so this only makes sure they are not
 	// forgotten.
 	NotFinishedRequeueInterval = 5 * time.Minute
+	// StuckTestRunThreshold is how old a TestRun the k6 operator has not
+	// started may get before it is deleted: it no longer waits for a
+	// slot, it is stuck.
+	StuckTestRunThreshold = time.Hour
 )

@@ -6,7 +6,7 @@ Deletes what the K6 tests leave behind in the k6 cluster: objects labelled
 
 | Kind | Deleted when |
 | --- | --- |
-| TestRun | Older than 15 minutes and in stage `finished` or `error`. |
+| TestRun | Older than 15 minutes and in stage `finished` or `error`. Also one that has not started after an hour (no stage, or `initialization`, `initialized` or `created`), for example because its initializer Pod could not start; its Jobs and Pods go with it. One that has started is never deleted before it ends. |
 | Job | Older than 15 minutes and Complete or Failed. `-initializer` and `-starter` Jobs 5 minutes after they completed. |
 | Pod | Older than 15 minutes and Succeeded or Failed. |
 | Service | Older than 15 minutes, and its TestRun (label `k6_cr`, or `uniq_name`) has finished or is gone. The k6 operator makes one for each runner and does not delete it with the TestRun. Each Service in a namespace adds environment variables to every new Pod there, so thousands of them made Pods fail with `exec /bin/sh: argument list too long`. |
