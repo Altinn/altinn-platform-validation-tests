@@ -16,6 +16,24 @@ Exit codes:
     1 = script error
     2 = change detected
 
+## Types for the K6 clients (prototype)
+
+`go run . types` writes the JSDoc typedefs of one OpenAPI 3.0 or 3.1 document, as the
+`.types.js` files of the K6 clients have them:
+
+```bash
+go run . types -o /tmp/broker.types.js .swagger/docs.altinn.studio-swagger-altinn-broker-v1.json
+```
+
+It writes a typedef for each schema in the components, one for the query parameters of each
+operation that has any (`<operation>Query`), and one for each request body that is not a
+schema of its own (`<operation>Body`). `nullable` and `"null"` in a list of types become
+`|null`, a property that is not in `required` is `[optional]`, and number enums, `allOf`,
+`oneOf` and `additionalProperties` have their types. An operation without an `operationId`,
+as most of the documents have, is named after its method and path, which it warns about.
+
+It is a prototype: nothing runs it yet, and the clients still have their own types.
+
 ## Access Management BFF
 
 The BFF in [altinn-access-management-frontend](https://github.com/Altinn/altinn-access-management-frontend)
