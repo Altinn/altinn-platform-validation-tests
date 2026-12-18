@@ -5,6 +5,8 @@ import { setup as setupLookup } from "./lookup.js";
 import runPostConsent from "./post-consent.js";
 import { setup as setupPostConsent } from "./post-consent.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs each test's own setup and keeps the results apart.
  *

@@ -8,6 +8,8 @@ import runGetFilterServiceResources from "./get-filter-service-resources.js";
 import runGetParties from "./get-parties.js";
 import runGetPartiesWorstCase, { setup as setupGetPartiesWorstCase } from "./get-parties-worst-case.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

@@ -8,6 +8,8 @@ import { setup as SetupForOrg } from "./for-orgs.js";
 import ForPersons from "./for-persons.js";
 import { setup as SetupForPersons } from "./for-persons.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export function setup() {
     return {
         "ForEmailAdddress": SetupForEmailAdddress(),

@@ -9,6 +9,8 @@ import PersonAFaarUnderenhetDIiAktoerlista from "./person-a-faar-underenhet-d-i-
 import PersonBFaarPersonAIiAktoerlista from "./person-b-faar-person-a-i-aktoerlista.js";
 import PersonCFaarHovedenhetAIiAktoerlista from "./person-c-faar-hovedenhet-a-i-aktoerlista.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 export function setup() {
     return CommonSetup();
 };

@@ -1,6 +1,8 @@
 import { setup } from "./commons.js";
 import runIntrospectToken from "./introspect-token.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup };
 
 /**

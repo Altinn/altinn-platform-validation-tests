@@ -5,6 +5,8 @@ import runCreateAndDeleteSystemUserRequest, { teardown as teardownCreateAndDelet
 import runGetAgentSystemUserRequestsBySystemId, { setup as setupGetAgentSystemUserRequestsBySystemId } from "./get-agent-system-user-requests-by-system-id.js";
 import runGetSystemUserRequestsBySystemId, { setup as setupGetSystemUserRequestsBySystemId } from "./get-system-user-requests-by-system-id.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

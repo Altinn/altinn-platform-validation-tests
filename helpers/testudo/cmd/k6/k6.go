@@ -12,8 +12,8 @@ func NewCmd() *cobra.Command {
 		Short: "Make and apply the manifests that run the K6 tests in the k6 cluster, and run test folders",
 		Long: `Make the Kubernetes manifests that run the K6 tests in the k6 cluster, from
 config files such as functional.yaml, smoke.yaml and breakpoint.yaml under K6/,
-and apply them. Run the run-all.js of test folders, on this machine or in the
-k6 cluster, and sum up the results.`,
+and apply them. Run the run-all.js of test folders in the k6 cluster, and sum
+up the results.`,
 	}
 	cmd.AddCommand(newK6GenerateCmd(), newK6ApplyCmd(), newK6RunAllCmd())
 	return cmd

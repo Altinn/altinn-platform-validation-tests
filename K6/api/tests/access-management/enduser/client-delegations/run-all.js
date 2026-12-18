@@ -1,5 +1,7 @@
 import runGetMyClients, { setup } from "./get-my-clients.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 export { setup };
 
 /**

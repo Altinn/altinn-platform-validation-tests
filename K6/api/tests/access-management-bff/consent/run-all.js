@@ -4,6 +4,8 @@ import runConsentLogWorstCase from "./consent-log-worst-case.js";
 import runConsentRequests from "./consent-requests.js";
 import runConsentRequestsWorstCase from "./consent-requests-worst-case.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

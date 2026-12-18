@@ -9,12 +9,11 @@ import (
 	"time"
 )
 
-// summaryMarker comes before the summary on the line the script prints it
-// on.
+// summaryMarker comes before the summary on the line K6/summary.js prints
+// it on. It must be the same as RUN_ALL_SUMMARY_MARKER there.
 const summaryMarker = "testudo-run-all-summary: "
 
-// Summary is what the script testudo writes prints when k6 is done, see
-// assets/entry.js.
+// Summary is what the handleSummary in K6/summary.js prints when k6 is done.
 type Summary struct {
 	DurationMs float64     `json:"duration_ms"`
 	Checks     []Check     `json:"checks"`
@@ -47,11 +46,6 @@ func (s Summary) Duration() time.Duration {
 	return time.Duration(s.DurationMs * float64(time.Millisecond))
 }
 
-// count is the count of a counter, or 0 when it has none.
-func (s Summary) count(metric string) int {
-	return int(s.Metrics[metric]["count"])
-}
-
 // ChecksPassed and ChecksFailed are how many times the checks passed and
 // failed.
 func (s Summary) ChecksPassed() int { return s.sumChecks(func(c Check) int { return c.Passes }) }
@@ -66,7 +60,7 @@ func (s Summary) sumChecks(f func(Check) int) int {
 }
 
 // Requests is how many HTTP requests the test sent.
-func (s Summary) Requests() int { return s.count("http_reqs") }
+func (s Summary) Requests() int { return int(s.Metrics["http_reqs"]["count"]) }
 
 // FailedRequests is how many of the HTTP requests k6 counts as failed in
 // http_req_failed: by default those that got no response, or a status that
@@ -74,20 +68,6 @@ func (s Summary) Requests() int { return s.count("http_reqs") }
 func (s Summary) FailedRequests() int {
 	// http_req_failed is a rate, where a failed request is a pass.
 	return int(s.Metrics["http_req_failed"]["passes"])
-}
-
-// Iterations is how many iterations k6 ran.
-func (s Summary) Iterations() int { return s.count("iterations") }
-
-// SetupErrors, IterationErrors and TeardownErrors are how many times an
-// error stopped setup, an iteration and teardown.
-func (s Summary) SetupErrors() int     { return s.count("testudo_setup_errors") }
-func (s Summary) IterationErrors() int { return s.count("testudo_iteration_errors") }
-func (s Summary) TeardownErrors() int  { return s.count("testudo_teardown_errors") }
-
-// Errors is how many times an error stopped setup, an iteration or teardown.
-func (s Summary) Errors() int {
-	return s.SetupErrors() + s.IterationErrors() + s.TeardownErrors()
 }
 
 // summaryWriter is the output of k6, or of the runner pods. It takes out
@@ -98,9 +78,6 @@ type summaryWriter struct {
 
 	mu      sync.Mutex
 	partial []byte
-	// blank is an empty line held back, since the script prints one
-	// before the summary, and it is left out with it.
-	blank   []byte
 	summary *Summary
 	err     error
 }
@@ -132,44 +109,24 @@ func (w *summaryWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Close handles a last line without a newline, and an empty line held back.
+// Close handles a last line without a newline.
 func (w *summaryWriter) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if len(w.partial) > 0 {
-		line := w.partial
-		w.partial = nil
-		if err := w.line(line); err != nil {
-			return err
-		}
-	}
-	return w.flushBlank()
-}
-
-func (w *summaryWriter) flushBlank() error {
-	if w.blank == nil {
+	if len(w.partial) == 0 {
 		return nil
 	}
-	blank := w.blank
-	w.blank = nil
-	_, err := w.out.Write(blank)
-	return err
+	line := w.partial
+	w.partial = nil
+	return w.line(line)
 }
 
 func (w *summaryWriter) line(line []byte) error {
 	i := bytes.Index(line, []byte(summaryMarker))
 	if i < 0 {
-		if err := w.flushBlank(); err != nil {
-			return err
-		}
-		if len(bytes.TrimRight(line, "\r\n")) == 0 {
-			w.blank = append([]byte{}, line...)
-			return nil
-		}
 		_, err := w.out.Write(line)
 		return err
 	}
-	w.blank = nil
 	var s Summary
 	if err := json.Unmarshal(bytes.TrimSpace(line[i+len(summaryMarker):]), &s); err != nil {
 		w.err = err

@@ -11,6 +11,8 @@ import runForUserIncludePartiesViaKeyRole from "./for-user-include-parties-via-k
 import runForUserIncludePartiesViaKeyRoleWithA2 from "./for-user-include-parties-via-key-role-with-a2.js";
 import runForUserWithA2 from "./for-user-with-a2.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

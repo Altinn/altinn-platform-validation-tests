@@ -12,35 +12,24 @@ import (
 // run-all.js, and why each one that failed failed.
 func WriteReport(w io.Writer, r Report) error {
 	ew := &errWriter{w: w}
-	var checks, checksFailed, requests, requestsFailed, errors int
+	var checks, checksFailed, requests, requestsFailed int
 	for _, res := range r.Results {
 		if s := res.Summary; s != nil {
 			checks += s.ChecksPassed() + s.ChecksFailed()
 			checksFailed += s.ChecksFailed()
 			requests += s.Requests()
 			requestsFailed += s.FailedRequests()
-			errors += s.Errors()
 		}
-	}
-	environment := r.Environment
-	if environment == "" {
-		environment = "unknown (ENVIRONMENT is not set)"
-	}
-	where := "on this machine"
-	if r.InKubernetes {
-		where = "in the k6 cluster"
 	}
 	failed := r.Failed()
 
 	ew.printf("\ntestudo k6 run-all summary\n")
 	tw := tabwriter.NewWriter(ew, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(tw, "  environment:\t%s\n", environment)
-	fmt.Fprintf(tw, "  ran:\t%s\n", where)
+	fmt.Fprintf(tw, "  environment:\t%s\n", r.Environment)
 	fmt.Fprintf(tw, "  duration:\t%s\n", formatDuration(r.Duration))
 	fmt.Fprintf(tw, "  run-all.js:\t%d ran, %d passed, %d failed\n", len(r.Results), len(r.Results)-failed, failed)
 	fmt.Fprintf(tw, "  checks:\t%d ran, %d passed, %d failed\n", checks, checks-checksFailed, checksFailed)
 	fmt.Fprintf(tw, "  HTTP requests:\t%d sent, %d failed\n", requests, requestsFailed)
-	fmt.Fprintf(tw, "  errors:\t%d\n", errors)
 	_ = tw.Flush()
 
 	if len(r.Results) == 0 {
@@ -48,13 +37,13 @@ func WriteReport(w io.Writer, r Report) error {
 	}
 	ew.printf("\n")
 	tw = tabwriter.NewWriter(ew, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "RESULT\tCHECKS\tFAILED\tREQUESTS\tFAILED\tERRORS\tDURATION\tFOLDER")
+	fmt.Fprintln(tw, "RESULT\tCHECKS\tFAILED\tREQUESTS\tFAILED\tDURATION\tFOLDER")
 	for _, res := range r.Results {
 		result := "passed"
 		if !res.Passed() {
 			result = "FAILED"
 		}
-		cols := []string{"-", "-", "-", "-", "-"}
+		cols := []string{"-", "-", "-", "-"}
 		duration := res.Duration
 		if s := res.Summary; s != nil {
 			cols = []string{
@@ -62,11 +51,10 @@ func WriteReport(w io.Writer, r Report) error {
 				strconv.Itoa(s.ChecksFailed()),
 				strconv.Itoa(s.Requests()),
 				strconv.Itoa(s.FailedRequests()),
-				strconv.Itoa(s.Errors()),
 			}
 			duration = s.Duration()
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", result, cols[0], cols[1], cols[2], cols[3], cols[4], formatDuration(duration), res.Folder)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", result, cols[0], cols[1], cols[2], cols[3], formatDuration(duration), res.Folder)
 	}
 	_ = tw.Flush()
 

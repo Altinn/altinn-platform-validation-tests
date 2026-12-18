@@ -1,13 +1,11 @@
-// Package k6runall runs the run-all.js of one or more folders under K6/, on
-// this machine or in the k6 cluster, and makes a summary of the results, for
-// testudo k6 run-all.
+// Package k6runall runs the run-all.js of one or more folders under K6/ in
+// the k6 cluster, and makes a summary of the results, for testudo k6 run-all.
 //
-// A run-all.js runs every test in its folder once. testudo does not run it
-// directly, but a script it writes, assets/entry.js, which runs it as it is
-// and prints a summary in place of the k6 end-of-test summary: the checks,
-// the thresholds, the HTTP requests and the errors. testudo reads the summary
-// from the output of k6, or from the logs of the runner pod, and prints its
-// own report when all the folders have run.
+// A run-all.js runs every test in its folder once. Each one exports the
+// handleSummary in K6/summary.js, which prints the usual k6 summary and then
+// one line with the checks, the thresholds and the HTTP requests as JSON.
+// testudo reads that line from the logs of the runner pod, and prints its own
+// report when all the folders have run.
 package k6runall
 
 import (
@@ -16,7 +14,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -30,30 +27,14 @@ import (
 // RunAllFile is the script in each folder that runs every test in it.
 const RunAllFile = "run-all.js"
 
-// Runner runs the run-all.js of each of Folders, one after the other.
+// Runner runs the run-all.js of each of Folders in the k6 cluster, one after
+// the other.
 type Runner struct {
 	// Folders are the folders whose run-all.js is run, from the current
 	// folder. A path to a run-all.js is taken as its folder.
 	Folders []string
 	// K6Args are extra arguments for k6.
 	K6Args []string
-	// WorkDirectory gets a folder for each run, with the script testudo
-	// writes, and in the k6 cluster the k6 archive and the manifests. It is
-	// emptied first.
-	WorkDirectory string
-	// Kubernetes runs the tests in the k6 cluster. Nil runs them on this
-	// machine.
-	Kubernetes *Kubernetes
-	// Out gets the progress and the output of k6 or of the runner pods.
-	// ErrOut gets what k6 writes to stderr on this machine, such as the
-	// log. Nil means io.Discard.
-	Out, ErrOut io.Writer
-	// Now is the time, for the TestRun names. Nil means time.Now.
-	Now func() time.Time
-}
-
-// Kubernetes says how the tests run in the k6 cluster.
-type Kubernetes struct {
 	// Environment is one of k6manifest.Environments.
 	Environment string
 	// Namespace is the namespace of the tests. Empty means the namespace
@@ -63,21 +44,26 @@ type Kubernetes struct {
 	// files in each folder and the token generator credentials.
 	Secrets []string
 	Kubectl k6manifest.Kubectl
+	// WorkDirectory gets a folder for each run-all.js, with the k6 archive
+	// and the manifests. It is emptied first.
+	WorkDirectory string
 	// Timeout is how long to wait for each run-all.js. Zero means no limit.
 	Timeout time.Duration
 	// PollInterval is how often to ask for the stage of the TestRun. Zero
 	// means every 10 seconds.
 	PollInterval time.Duration
+	// Out gets the progress and the logs of the runner pods. Nil means
+	// io.Discard.
+	Out io.Writer
+	// Now is the time, for the TestRun names. Nil means time.Now.
+	Now func() time.Time
 }
 
 // Report is the result of a run of testudo k6 run-all.
 type Report struct {
-	// Environment is the environment the tests ran in: the one given for
-	// the k6 cluster, or ENVIRONMENT on this machine.
+	// Environment is the environment the tests ran in.
 	Environment string
-	// InKubernetes says the tests ran in the k6 cluster.
-	InKubernetes bool
-	Results      []Result
+	Results     []Result
 	// Duration is how long the whole run took.
 	Duration time.Duration
 }
@@ -97,21 +83,19 @@ func (r Report) Failed() int {
 type Result struct {
 	// Folder is the folder of the run-all.js, as it is shown.
 	Folder string
-	// Namespace and TestRun are where it ran in the k6 cluster.
+	// Namespace and TestRun are where it ran.
 	Namespace, TestRun string
-	// Summary is the summary the script printed, or nil when there is none.
+	// Summary is the summary the run-all.js printed, or nil when there is
+	// none.
 	Summary *Summary
-	// ExitCode is the exit code of k6 on this machine. In the k6 cluster it
-	// is not known, and 0.
-	ExitCode int
-	// Err is why k6 could not run, or why the TestRun failed.
+	// Err is why the TestRun could not be made, or why it failed.
 	Err error
 	// Duration is how long the run took, from start to end.
 	Duration time.Duration
 }
 
-// Passed reports whether the run-all.js ran, every check passed, every
-// threshold held and no error stopped it.
+// Passed reports whether the run-all.js ran, at least one check ran, every
+// check passed and every threshold held.
 func (r Result) Passed() bool { return len(r.Problems()) == 0 }
 
 // Problems are why the run-all.js failed, or nothing when it passed.
@@ -120,19 +104,13 @@ func (r Result) Problems() []string {
 	if r.Err != nil {
 		p = append(p, r.Err.Error())
 	}
-	if r.Summary == nil {
-		p = append(p, "k6 printed no summary; see its output above")
-	} else {
-		s := *r.Summary
-		if n := s.SetupErrors(); n > 0 {
-			p = append(p, "an error stopped setup, so no test ran; see the log above")
-		}
-		if n := s.IterationErrors(); n > 0 {
-			p = append(p, fmt.Sprintf("an error stopped %s, so the tests after it did not run; see the log above", plural(n, "iteration")))
-		}
-		if n := s.TeardownErrors(); n > 0 {
-			p = append(p, "an error stopped teardown; see the log above")
-		}
+	switch s := r.Summary; {
+	case s == nil:
+		p = append(p, fmt.Sprintf("k6 printed no summary; check that %s/%s exports handleSummary from K6/summary.js, and see the output above", r.Folder, RunAllFile))
+	case len(s.Checks) == 0:
+		// Setup failed, or the tests stopped before their first check.
+		p = append(p, "no check ran; see the log above")
+	default:
 		for _, c := range s.Checks {
 			if c.Fails > 0 {
 				p = append(p, fmt.Sprintf("check failed %d of %d times: %s", c.Fails, c.Passes+c.Fails, checkName(c)))
@@ -144,9 +122,6 @@ func (r Result) Problems() []string {
 			}
 		}
 	}
-	if r.ExitCode != 0 {
-		p = append(p, fmt.Sprintf("k6 exited with code %d", r.ExitCode))
-	}
 	return p
 }
 
@@ -154,24 +129,20 @@ func (r Result) Problems() []string {
 type folder struct {
 	// path is the folder as given, and display as it is shown.
 	path, display string
-	// id names its folder in WorkDirectory.
-	id string
-	// namespace and secrets are for the k6 cluster.
+	// id names its folder in the work directory.
+	id        string
 	namespace string
 	secrets   []string
 }
 
 // Run runs the run-all.js of each folder and returns the report. The
-// folders and, for the k6 cluster, their namespaces are checked before any
-// test runs, and an error there is returned without a report. A run-all.js
-// that fails does not stop the others. When ctx is done, the folders not run
-// yet are left out of the report.
+// folders and their namespaces are checked before any test runs, and an
+// error there is returned without a report. A run-all.js that fails does not
+// stop the others. When ctx is done, the folders not run yet are left out of
+// the report.
 func (r Runner) Run(ctx context.Context) (Report, error) {
 	if r.Out == nil {
 		r.Out = io.Discard
-	}
-	if r.ErrOut == nil {
-		r.ErrOut = io.Discard
 	}
 	if r.Now == nil {
 		r.Now = time.Now
@@ -179,39 +150,29 @@ func (r Runner) Run(ctx context.Context) (Report, error) {
 	if r.WorkDirectory == "" {
 		return Report{}, fmt.Errorf("%w: WorkDirectory must be set", errs.Invalid)
 	}
+	if !slices.Contains(k6manifest.Environments, r.Environment) {
+		return Report{}, fmt.Errorf("%w: the environment must be one of %s, got %q", errs.Invalid, strings.Join(k6manifest.Environments, ", "), r.Environment)
+	}
 	folders, err := r.folders()
 	if err != nil {
 		return Report{}, err
 	}
-	report := Report{InKubernetes: r.Kubernetes != nil, Environment: os.Getenv("ENVIRONMENT")}
-	if r.Kubernetes != nil {
-		report.Environment = r.Kubernetes.Environment
-		if err := r.Kubernetes.settings(folders); err != nil {
-			return Report{}, err
-		}
+	if err := r.settings(folders); err != nil {
+		return Report{}, err
 	}
 	if err := os.RemoveAll(r.WorkDirectory); err != nil {
 		return Report{}, err
 	}
 
+	report := Report{Environment: r.Environment}
 	start := time.Now()
 	for i, f := range folders {
 		if ctx.Err() != nil {
 			break
 		}
-		where := ""
-		if r.Kubernetes != nil {
-			where = fmt.Sprintf(" in %s, namespace %s", r.Kubernetes.Environment, f.namespace)
-		}
-		fmt.Fprintf(r.Out, "testudo: [%d/%d] %s/%s%s\n", i+1, len(folders), f.display, RunAllFile, where)
+		fmt.Fprintf(r.Out, "testudo: [%d/%d] %s/%s in %s, namespace %s\n", i+1, len(folders), f.display, RunAllFile, r.Environment, f.namespace)
 		begin := time.Now()
-		var res Result
-		if r.Kubernetes != nil {
-			res = r.runInKubernetes(ctx, f)
-		} else {
-			res = r.runLocally(ctx, f)
-		}
-		res.Folder = f.display
+		res := r.run(ctx, f)
 		res.Duration = time.Since(begin)
 		report.Results = append(report.Results, res)
 	}
@@ -220,7 +181,7 @@ func (r Runner) Run(ctx context.Context) (Report, error) {
 }
 
 // folders checks that each folder has a run-all.js, and names their folders
-// in WorkDirectory.
+// in the work directory.
 func (r Runner) folders() ([]folder, error) {
 	if len(r.Folders) == 0 {
 		return nil, fmt.Errorf("%w: no folders", errs.Invalid)
@@ -263,59 +224,26 @@ func sanitize(s string) string {
 	return s
 }
 
-// runLocally runs k6 on this machine, with the environment of testudo.
-func (r Runner) runLocally(ctx context.Context, f folder) Result {
-	dir := filepath.Join(r.WorkDirectory, f.id)
-	script, err := writeEntry(dir, filepath.Join(f.path, RunAllFile))
-	if err != nil {
-		return Result{Err: err}
-	}
-	out := newSummaryWriter(r.Out)
-	args := append(append([]string{"run"}, r.K6Args...), script)
-	cmd := exec.CommandContext(ctx, "k6", args...)
-	cmd.Stdout = out
-	cmd.Stderr = r.ErrOut
-	runErr := cmd.Run()
-	_ = out.Close()
-
-	res := Result{}
-	res.Summary, err = out.Summary()
-	if err != nil {
-		res.Err = fmt.Errorf("could not read the summary: %w", err)
-	}
-	var exitErr *exec.ExitError
-	switch {
-	case errors.As(runErr, &exitErr):
-		// Windows gives -1 as 4294967295.
-		res.ExitCode = int(int32(exitErr.ExitCode()))
-	case runErr != nil:
-		res.Err = errors.Join(res.Err, fmt.Errorf("k6: %w", runErr))
-	}
-	return res
-}
-
-// settings finds the namespace and the secrets of each folder.
-func (k *Kubernetes) settings(folders []folder) error {
-	if !slices.Contains(k6manifest.Environments, k.Environment) {
-		return fmt.Errorf("%w: the environment must be one of %s, got %q", errs.Invalid, strings.Join(k6manifest.Environments, ", "), k.Environment)
-	}
+// settings finds the namespace and the secrets of each folder, from the
+// config files in it.
+func (r Runner) settings(folders []folder) error {
 	var failed []error
 	for i := range folders {
 		f := &folders[i]
-		s, err := k6manifest.ReadFolderSettings(f.path, k.Environment)
+		s, err := k6manifest.ReadFolderSettings(f.path, r.Environment)
 		if err != nil {
 			failed = append(failed, err)
 			continue
 		}
 		f.secrets = s.Secrets
-		for _, secret := range k.Secrets {
+		for _, secret := range r.Secrets {
 			if !slices.Contains(f.secrets, secret) {
 				f.secrets = append(f.secrets, secret)
 			}
 		}
 		switch {
-		case k.Namespace != "":
-			f.namespace = k.Namespace
+		case r.Namespace != "":
+			f.namespace = r.Namespace
 		case len(s.Namespaces) == 1:
 			f.namespace = s.Namespaces[0]
 		case len(s.Namespaces) == 0:
@@ -327,24 +255,19 @@ func (k *Kubernetes) settings(folders []folder) error {
 	return errors.Join(failed...)
 }
 
-// runInKubernetes makes the manifests for the folder, applies them, waits
-// until the TestRun has finished and reads the summary from the logs of the
-// runner, which it prints while it runs.
-func (r Runner) runInKubernetes(ctx context.Context, f folder) Result {
-	k := r.Kubernetes
-	res := Result{Namespace: f.namespace}
+// run makes the manifests for the folder, applies them, waits until the
+// TestRun has finished and reads the summary from the logs of the runner,
+// which it prints while it runs.
+func (r Runner) run(ctx context.Context, f folder) Result {
+	res := Result{Folder: f.display, Namespace: f.namespace}
 	dir := filepath.Join(r.WorkDirectory, f.id)
-	script, err := writeEntry(dir, filepath.Join(f.path, RunAllFile))
-	if err != nil {
-		res.Err = err
-		return res
-	}
+	var err error
 	res.TestRun, err = k6manifest.WriteRunAll(k6manifest.RunAllTest{
-		ID:             k.Environment + "-run-all-" + sanitize(f.display),
+		ID:             r.Environment + "-run-all-" + sanitize(f.display),
 		Scope:          sanitize(filepath.Base(f.path)),
-		Script:         script,
+		Script:         filepath.Join(f.path, RunAllFile),
 		TestFile:       f.display + "/" + RunAllFile,
-		Environment:    k.Environment,
+		Environment:    r.Environment,
 		Namespace:      f.namespace,
 		Secrets:        f.secrets,
 		K6Args:         strings.Join(r.K6Args, " "),
@@ -358,36 +281,17 @@ func (r Runner) runInKubernetes(ctx context.Context, f folder) Result {
 
 	out := newSummaryWriter(r.Out)
 	a := k6manifest.Applier{
-		Kubectl:      k.Kubectl,
+		Kubectl:      r.Kubectl,
 		Out:          out,
 		Follow:       true,
-		Timeout:      k.Timeout,
-		PollInterval: k.PollInterval,
+		Timeout:      r.Timeout,
+		PollInterval: r.PollInterval,
 	}
 	res.Err = a.ApplyTest(ctx, dir)
 	_ = out.Close()
 	res.Summary, err = out.Summary()
-	if res.Summary == nil && err == nil && ctx.Err() == nil {
-		// Following the logs may have stopped early, or not started, so
-		// they are read once more, without printing them again.
-		logs := newSummaryWriter(nil)
-		logErr := k.Kubectl(ctx, logs, "logs", "--tail=-1", "--namespace", f.namespace,
-			"--selector", "uniq_name="+res.TestRun+",runner=true")
-		_ = logs.Close()
-		if logErr == nil {
-			res.Summary, err = logs.Summary()
-		}
-	}
 	if err != nil {
 		res.Err = errors.Join(res.Err, fmt.Errorf("could not read the summary: %w", err))
 	}
 	return res
-}
-
-// plural is n and the word, with an s when n is not 1.
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return fmt.Sprintf("%d %ss", n, word)
 }

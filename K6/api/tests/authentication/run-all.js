@@ -8,6 +8,8 @@ import runSystemUserRequest, { setup as setupSystemUserRequest, teardown as tear
 import runSystemUserToken, { setup as setupSystemUserToken, teardown as teardownSystemUserToken } from "./system-user-token/run-all.js";
 import runTokenExchange, { setup as setupTokenExchange } from "./token-exchange/run-all.js";
 
+export { handleSummary } from "../../../summary.js";
+
 /**
  * k6 setup stage. Runs every folder's setup, keeping the results apart so each
  * folder still gets exactly the data it declared.

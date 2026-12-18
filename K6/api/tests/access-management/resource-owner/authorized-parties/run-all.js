@@ -20,6 +20,8 @@ import { AccessInformationFlagsSetupData, AuthorizationBoundariesSetupData, Clie
 import SubjectLookupForms, { setup as SubjectLookupFormsSetup } from "./subject-lookup-forms.js";
 import UnitHierarchyDelegationDirections from "./unit-hierarchy-delegation-directions.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 /**
  * Fetches the fixtures once for every scenario in the run.
  *

@@ -1,6 +1,8 @@
 import runBeOmTilgang from "./be-om-tilgang.js";
 import { setup } from "./common-functions.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 export { setup };
 
 /**

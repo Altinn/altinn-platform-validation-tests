@@ -1,5 +1,7 @@
 import runInstanceDelegationCheck, { setup } from "./instance-delegation-check.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup };
 
 /**
