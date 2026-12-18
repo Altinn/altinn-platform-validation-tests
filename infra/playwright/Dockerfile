@@ -1,6 +1,6 @@
 FROM altinnplatformvalidationtests.azurecr.io/helpers-junitparser:1.0.1 AS builder
 
-FROM node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255
+FROM node:26.15.0-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255
 
 RUN apt update && \
     apt upgrade -y && \
