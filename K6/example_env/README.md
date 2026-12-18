@@ -15,6 +15,11 @@ Every test folder has a `run-all.js` that calls each test in the folder once, so
 whose test data only exists in one environment fails elsewhere, so point it at the
 environment its tests were written for.
 
+[`testudo k6 run-all`](../../helpers/testudo/README.md#k6-run-all) runs the
+`run-all.js` of one or more folders, here or in the k6 cluster, and ends with a
+summary of how many ran, passed and failed, the checks, the HTTP requests and the
+errors: `testudo k6 run-all K6/api/tests/portaler K6/api/tests/register`.
+
 
 ## Env vars available in K8s
 - The source of truth is [here](https://github.com/Altinn/altinn-platform/blob/main/infrastructure/adminservices-test/altinn-monitor-test-rg/k6_tests_rg_configs.tf).

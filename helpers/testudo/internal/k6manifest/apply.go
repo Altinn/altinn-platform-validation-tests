@@ -168,6 +168,26 @@ func (a Applier) Apply(ctx context.Context) error {
 	return errors.Join(failed...)
 }
 
+// ApplyTest applies the one test in dir, a folder with a testrun.json and a
+// configmap.json, and waits until its TestRun has finished, as Apply does
+// for each test when they are applied one at a time. DistDirectory and
+// Sequential are not used. With Follow, the logs of its runners are printed
+// to Out.
+func (a Applier) ApplyTest(ctx context.Context, dir string) error {
+	if a.Kubectl == nil {
+		return fmt.Errorf("%w: Kubectl must be set", errs.Invalid)
+	}
+	if a.Out == nil {
+		a.Out = io.Discard
+	}
+	t, err := readDistTest(filepath.Join(dir, "testrun.json"))
+	if err != nil {
+		return err
+	}
+	a.DistDirectory, t.id = filepath.Dir(dir), filepath.Base(dir)
+	return a.applyAndWait(ctx, t)
+}
+
 // readTests reads the TestRun of each test in DistDirectory, in the order
 // of their config file. Tests without an order annotation come last, by
 // test id.

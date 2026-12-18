@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,14 @@ import (
 // pods and CronJobs testudo makes. The generator in altinn-platform wrote
 // k6-action-image, and github-action on the CronJobs.
 const generatedBy = "testudo"
+
+// Environments are the environments the tests run in: the values of
+// environment: in a config file.
+var Environments = []string{"at22", "at23", "tt02", "yt01", "prod"}
+
+// runnerImage is the image of the runner pods of the TestRuns, except for
+// browser tests.
+const runnerImage = "ghcr.io/altinn/altinn-platform/k6-image:v2.2.0"
 
 // defaultScenarios has the load profile for each test type, used when the
 // test's own config file does not set one.
@@ -81,13 +90,7 @@ func ReadConfigFile(filePath string) (*ConfigFile, error) {
 	}
 
 	cf := ConfigFile{
-		ValidEnvironmentValues: []string{
-			"at22",
-			"at23",
-			"tt02",
-			"yt01",
-			"prod",
-		},
+		ValidEnvironmentValues: slices.Clone(Environments),
 		ValidTestTypes: []string{
 			"functional",
 			"smoke",
@@ -240,7 +243,7 @@ func (r K8sManifestGenerator) generate(td *TestDefinition, c *TestContext, cf Co
 	}
 	secretReferences = append(secretReferences, slack)
 
-	imageName := "ghcr.io/altinn/altinn-platform/k6-image:v2.2.0"
+	imageName := runnerImage
 	if *c.TestTypeDefinition.Type == "browser" {
 		imageName = "grafana/k6:2.2.0-with-browser"
 	}

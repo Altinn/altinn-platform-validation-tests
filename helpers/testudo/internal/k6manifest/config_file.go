@@ -204,7 +204,7 @@ func (cFile *ConfigFile) SetDefaults(filePath string) {
 				c.TestRun.Resources.Requests.Cpu = &defaultCpuRequests
 			}
 			found := false
-			tokenGeneratorCreds := "token-generator-creds"
+			tokenGeneratorCreds := tokenGeneratorSecret
 			for i := range c.TestRun.SecretReferences {
 				if *c.TestRun.SecretReferences[i] == tokenGeneratorCreds {
 					found = true
