@@ -88,7 +88,7 @@
                }
             }
          ],
-         "image": "ghcr.io/altinn/altinn-platform/k6-image:v2.2.0",
+         "image": "altinnplatformvalidationtests.azurecr.io/k6:2.4.0-279db4b",
          "metadata": {
             "annotations": {
                "k6-action-image/test_name": "get-deployments",
