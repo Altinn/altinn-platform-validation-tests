@@ -10,12 +10,12 @@
     "serve": "http-server . -p 8081 -a 127.0.0.1 -c-1"
   },
   "devDependencies": {
-    "@stylistic/eslint-plugin": "^6.0.0",
-    "eslint": "^10.0.0",
-    "eslint-plugin-jsdoc": "^65.0.0",
-    "eslint-plugin-simple-import-sort": "^14.0.0",
-    "eslint-plugin-unused-imports": "^4.4.1",
-    "globals": "^17.0.0",
-    "http-server": "^14.1.1"
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.8.3",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "eslint-plugin-unused-imports": "4.4.1",
+    "globals": "17.15.0",
+    "http-server": "14.1.1"
   }
 }
