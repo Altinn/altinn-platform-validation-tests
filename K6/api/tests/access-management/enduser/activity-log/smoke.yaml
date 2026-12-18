@@ -1,5 +1,6 @@
 # Runs on a schedule in yt01, at22 and at23. Set enabled: false under yt01 to pause it there.
 namespace: access-management
+run: sequential
 base_dir: K6/api/tests/access-management/enduser/activity-log
 test_definitions:
   - test_file: get-connections-activity-log-metadata.js

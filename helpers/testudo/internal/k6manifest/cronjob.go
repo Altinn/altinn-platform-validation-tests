@@ -16,7 +16,9 @@ const (
 )
 
 // The CronJob runs testudo in the cluster: it clones main, makes the
-// manifests for the config file with testudo k6 generate and applies them.
+// manifests for the config file with testudo k6 generate and starts the tests
+// with testudo k6 apply: all at once, or one at a time for a config file with
+// run: sequential. Then the Job runs until the last test has finished.
 //
 // The image is ours, from infra/images/k6-action, with testudo, k6, kubectl
 // and git. It is pinned to the commit tag of one build, a tag that is never
@@ -25,18 +27,19 @@ const (
 //
 // A test testudo cannot make is left out of .dist/, so the tests it made are
 // still applied, and the pod then fails with testudo's exit code, so the
-// failure shows on the Job. The Job is not retried (backoffLimit 0), since a
+// failure shows on the Job. So does a test that k6 apply reports as failed,
+// one at a time, such as a TestRun in stage error. The Job is not retried (backoffLimit 0), since a
 // retry would start the tests that were applied once more.
 //
 // --slack test is testudo's default, and what the generator in
 // altinn-platform picks without GITHUB_REF=refs/heads/main, which the
 // CronJobs do not set.
 const (
-	cronJobImage  = "altinnplatformvalidationtests.azurecr.io/k6-action:d493478"
+	cronJobImage  = "altinnplatformvalidationtests.azurecr.io/k6-action:78545f3"
 	cronJobScript = `git clone --depth 1 https://github.com/Altinn/altinn-platform-validation-tests.git && ` +
 		`cd altinn-platform-validation-tests && ` +
 		`{ testudo k6 generate --slack test "$INPUT_CONFIG_FILE"; generated=$?; ` +
-		`kubectl apply --server-side -f .dist/ -R && exit $generated; }`
+		`testudo k6 apply && exit $generated; }`
 )
 
 // maxCronJobNameLength is the longest name a CronJob can have, since

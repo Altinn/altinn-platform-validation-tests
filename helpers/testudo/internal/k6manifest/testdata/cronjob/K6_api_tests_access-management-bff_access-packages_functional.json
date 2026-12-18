@@ -19,7 +19,7 @@
                      {
                         "args": [
                            "-c",
-                           "git clone --depth 1 https://github.com/Altinn/altinn-platform-validation-tests.git && cd altinn-platform-validation-tests && { testudo k6 generate --slack test \"$INPUT_CONFIG_FILE\"; generated=$?; kubectl apply --server-side -f .dist/ -R && exit $generated; }"
+                           "git clone --depth 1 https://github.com/Altinn/altinn-platform-validation-tests.git && cd altinn-platform-validation-tests && { testudo k6 generate --slack test \"$INPUT_CONFIG_FILE\"; generated=$?; testudo k6 apply && exit $generated; }"
                         ],
                         "command": [
                            "/bin/sh"
@@ -30,7 +30,7 @@
                               "value": "./K6/api/tests/access-management-bff/access-packages/functional.yaml"
                            }
                         ],
-                        "image": "altinnplatformvalidationtests.azurecr.io/k6-action:d493478",
+                        "image": "altinnplatformvalidationtests.azurecr.io/k6-action:78545f3",
                         "name": "generate-manifests"
                      }
                   ],
