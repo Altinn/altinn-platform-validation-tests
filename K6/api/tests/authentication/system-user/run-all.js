@@ -4,6 +4,8 @@ import runGetSystemUsersBySystemId, { setup as setupGetSystemUsersBySystemId } f
 import runStreamSystemUsers, { setup as setupStreamSystemUsers } from "./stream-system-users.js";
 import runSystemUserDecision, { setup as setupSystemUserDecision } from "./system-user-decision.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the system user it arranged.

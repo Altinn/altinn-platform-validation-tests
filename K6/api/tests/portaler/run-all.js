@@ -5,6 +5,8 @@ import runGetInfoDotAltinnDotCloudStarteOgDrive from "./get-info-dot-altinn-dot-
 import runGetInfoportalApiWhenLoggedin, { setup as setupGetInfoportalApiWhenLoggedin } from "./get-infoportal-api-when-loggedin.js";
 import runGetInfoportalHealth from "./get-infoportal-health.js";
 
+export { handleSummary } from "../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

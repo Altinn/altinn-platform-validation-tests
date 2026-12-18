@@ -3,6 +3,8 @@ import runSystemRegisterAccessPackages, { setup as setupSystemRegisterAccessPack
 import runSystemRegisterCrud, { setup as setupSystemRegisterCrud, teardown as teardownSystemRegisterCrud } from "./system-register-crud.js";
 import runSystemRegisterRights, { setup as setupSystemRegisterRights, teardown as teardownSystemRegisterRights } from "./system-register-rights.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

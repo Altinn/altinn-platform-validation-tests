@@ -15,6 +15,8 @@ import runGetRequestActivityLogFrom from "./get-request-activity-log-from.js";
 import runGetRequestActivityLogMetadata from "./get-request-activity-log-metadata.js";
 import runGetRequestActivityLogTo from "./get-request-activity-log-to.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

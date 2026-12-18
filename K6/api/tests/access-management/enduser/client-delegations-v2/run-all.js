@@ -1,5 +1,7 @@
 import runDelegateAndRemoveResource, { setup as setupDelegateAndRemoveResource, teardown as teardownDelegateAndRemoveResource } from "./delegate-and-remove-resource.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 export { setupDelegateAndRemoveResource as setup };
 
 /**

@@ -2,6 +2,8 @@ import { setup } from "./common.js";
 import runToOrganization, { teardown as teardownOrganization } from "./resource-delegation-to-organization.js";
 import runToPerson, { teardown as teardownPerson } from "./resource-delegation-to-person.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 export { setup };
 
 /**

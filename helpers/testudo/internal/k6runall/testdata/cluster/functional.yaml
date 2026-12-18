@@ -1,0 +1,13 @@
+namespace: cluster-area
+base_dir: helpers/testudo/internal/k6runall/testdata/cluster
+test_definitions:
+  - test_file: run-all.js
+    contexts:
+      - environment: at23
+        test_run:
+          secrets:
+            - area-secret-at23
+      - environment: tt02
+        test_run:
+          secrets:
+            - area-secret-tt02

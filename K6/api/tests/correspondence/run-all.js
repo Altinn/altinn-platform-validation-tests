@@ -4,6 +4,8 @@ import runGetCorrespondence, { setup as setupGetCorrespondence } from "./get-cor
 import runGetCorrespondenceOverview, { setup as setupGetCorrespondenceOverview } from "./get-correspondence-overview.js";
 import runInitializeCorrespondence, { setup as setupInitializeCorrespondence } from "./initialize-correspondence.js";
 
+export { handleSummary } from "../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

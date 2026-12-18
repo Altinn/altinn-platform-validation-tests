@@ -3,6 +3,8 @@ import runExchangeSystemUserToken from "./exchange-system-user-token.js";
 import runGetAuthorizedPartiesWithSystemUserToken from "./get-authorized-parties-with-system-user-token.js";
 import runGetSystemUserToken from "./get-system-user-token.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup, teardown };
 
 /**

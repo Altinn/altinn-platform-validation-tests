@@ -1,6 +1,7 @@
 import runAccessListDelegationCheck from "./access-list-delegation-check.js";
 import runAccessListPerson from "./access-list-person.js";
 
+export { handleSummary } from "../../../../../summary.js";
 export { setup } from "../commons.js";
 
 /**

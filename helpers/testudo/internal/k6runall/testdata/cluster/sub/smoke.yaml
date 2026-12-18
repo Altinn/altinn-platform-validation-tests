@@ -1,0 +1,8 @@
+namespace: cluster-area
+test_definitions:
+  - test_file: run-all.js
+    contexts:
+      - environment: at23
+        test_run:
+          secrets:
+            - sub-secret-at23

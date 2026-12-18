@@ -7,6 +7,8 @@ import runEnduser from "./enduser.js";
 import runEnduserEnduserInstances, { setup as setupEnduserEnduserInstances } from "./enduser-enduser-instances.js";
 import runOrgEnduserInstances, { setup as setupOrgEnduserInstances } from "./org-enduser-instances.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

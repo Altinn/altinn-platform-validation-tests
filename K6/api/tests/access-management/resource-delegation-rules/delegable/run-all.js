@@ -6,6 +6,7 @@ import runServiceOwnerConnectionsNotDelegable from "./service-owner-connections-
 import runServiceOwnerRequestDelegable from "./service-owner-request-delegable.js";
 import runServiceOwnerRequestNotDelegable from "./service-owner-request-not-delegable.js";
 
+export { handleSummary } from "../../../../../summary.js";
 export { setup } from "../commons.js";
 
 /**
