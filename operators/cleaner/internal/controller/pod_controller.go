@@ -69,9 +69,16 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		}, nil
 	}
 
-	// Only successfully completed Pods should be deleted.
-	if pod.Status.Phase != corev1.PodSucceeded {
-		return ctrl.Result{}, nil
+	// Only Pods that have stopped, successfully or not, are deleted. A Pod
+	// that is waiting to be scheduled or still running is checked again
+	// later.
+	if !podFinished(pod) {
+		log.V(1).Info("Pod has not finished yet, checking it again later",
+			"name", pod.Name,
+			"phase", pod.Status.Phase,
+		)
+
+		return ctrl.Result{RequeueAfter: NotFinishedRequeueInterval}, nil
 	}
 
 	log.Info("Pod should be deleted", "name", pod.Name)
@@ -86,6 +93,14 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	}
 
 	return ctrl.Result{}, nil
+}
+
+// podFinished reports whether the Pod is in a terminal phase: Succeeded or
+// Failed. Pending (also while waiting to be scheduled), Running and Unknown
+// are not.
+func podFinished(pod corev1.Pod) bool {
+	return pod.Status.Phase == corev1.PodSucceeded ||
+		pod.Status.Phase == corev1.PodFailed
 }
 
 // SetupWithManager sets up the controller with the Manager.

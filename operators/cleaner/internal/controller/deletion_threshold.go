@@ -10,4 +10,11 @@ As we add more and more tests, we might need to be a bit more aggressive with cl
 var (
 	DeletionThreshold               = 15 * time.Minute
 	SupportingPodsDeletionThreshold = 5 * time.Minute // -initializer and -starter from the k6 operator
+	// NotFinishedRequeueInterval is how long a reconciler waits before it
+	// looks again at a Job, Pod or TestRun that is older than
+	// DeletionThreshold but has not finished: one that is waiting to be
+	// scheduled or still running. Those are never deleted. A change to their
+	// status triggers a reconcile too, so this only makes sure they are not
+	// forgotten.
+	NotFinishedRequeueInterval = 5 * time.Minute
 )

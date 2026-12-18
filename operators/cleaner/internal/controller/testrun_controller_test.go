@@ -79,48 +79,52 @@ var _ = Describe("TestRun Controller", func() {
 		})
 	})
 
-	When("the TestRun is older than the deletion threshold", func() {
-		It("should delete the TestRun", func() {
-			testRun := &k6iov1alpha1.TestRun{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "old-test-run",
-					Namespace: "default",
-				},
-				Status: k6iov1alpha1.TestRunStatus{
-					Stage: "finished",
-				},
-			}
+	When("the TestRun is older than the deletion threshold and has ended", func() {
+		DescribeTable("should delete the TestRun",
+			func(stage k6iov1alpha1.Stage) {
+				testRun := &k6iov1alpha1.TestRun{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "old-test-run",
+						Namespace: "default",
+					},
+					Status: k6iov1alpha1.TestRunStatus{
+						Stage: stage,
+					},
+				}
 
-			testRun.CreationTimestamp = metav1.Time{
-				Time: time.Now().UTC().Add(
-					-(DeletionThreshold + time.Minute),
-				),
-			}
+				testRun.CreationTimestamp = metav1.Time{
+					Time: time.Now().UTC().Add(
+						-(DeletionThreshold + time.Minute),
+					),
+				}
 
-			Expect(k8sClient.Create(ctx, testRun)).To(Succeed())
+				Expect(k8sClient.Create(ctx, testRun)).To(Succeed())
 
-			result, err := reconciler.Reconcile(ctx, ctrl.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: testRun.Namespace,
-					Name:      testRun.Name,
-				},
-			})
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: testRun.Namespace,
+						Name:      testRun.Name,
+					},
+				})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result).To(Equal(ctrl.Result{}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{}))
 
-			var deletedTestRun k6iov1alpha1.TestRun
-			err = k8sClient.Get(
-				ctx,
-				types.NamespacedName{
-					Namespace: testRun.Namespace,
-					Name:      testRun.Name,
-				},
-				&deletedTestRun,
-			)
+				var deletedTestRun k6iov1alpha1.TestRun
+				err = k8sClient.Get(
+					ctx,
+					types.NamespacedName{
+						Namespace: testRun.Namespace,
+						Name:      testRun.Name,
+					},
+					&deletedTestRun,
+				)
 
-			Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		})
+				Expect(apierrors.IsNotFound(err)).To(BeTrue())
+			},
+			Entry("finished", k6iov1alpha1.Stage("finished")),
+			Entry("in stage error", k6iov1alpha1.Stage("error")),
+		)
 	})
 
 	When("the TestRun is younger than the deletion threshold", func() {
@@ -213,46 +217,56 @@ var _ = Describe("TestRun Controller", func() {
 		})
 	})
 
-	When("the TestRun is older than the deletion threshold but not finished", func() {
-		It("should not delete the TestRun", func() {
-			testRun := &k6iov1alpha1.TestRun{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "old-running-test-run",
-					Namespace: "default",
-				},
-				Status: k6iov1alpha1.TestRunStatus{
-					Stage: "started",
-				},
-			}
+	When("the TestRun is older than the deletion threshold but has not ended", func() {
+		DescribeTable("should keep the TestRun and check it again later",
+			func(stage k6iov1alpha1.Stage) {
+				testRun := &k6iov1alpha1.TestRun{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "old-running-test-run",
+						Namespace: "default",
+					},
+					Status: k6iov1alpha1.TestRunStatus{
+						Stage: stage,
+					},
+				}
 
-			testRun.CreationTimestamp = metav1.Time{
-				Time: time.Now().UTC().Add(
-					-(DeletionThreshold + time.Minute),
-				),
-			}
+				testRun.CreationTimestamp = metav1.Time{
+					Time: time.Now().UTC().Add(
+						-(DeletionThreshold + time.Minute),
+					),
+				}
 
-			Expect(k8sClient.Create(ctx, testRun)).To(Succeed())
+				Expect(k8sClient.Create(ctx, testRun)).To(Succeed())
 
-			result, err := reconciler.Reconcile(ctx, ctrl.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: testRun.Namespace,
-					Name:      testRun.Name,
-				},
-			})
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: testRun.Namespace,
+						Name:      testRun.Name,
+					},
+				})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result).To(Equal(ctrl.Result{}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{
+					RequeueAfter: NotFinishedRequeueInterval,
+				}))
 
-			var existingTestRun k6iov1alpha1.TestRun
-			Expect(k8sClient.Get(
-				ctx,
-				types.NamespacedName{
-					Namespace: testRun.Namespace,
-					Name:      testRun.Name,
-				},
-				&existingTestRun,
-			)).To(Succeed())
-		})
+				var existingTestRun k6iov1alpha1.TestRun
+				Expect(k8sClient.Get(
+					ctx,
+					types.NamespacedName{
+						Namespace: testRun.Namespace,
+						Name:      testRun.Name,
+					},
+					&existingTestRun,
+				)).To(Succeed())
+			},
+			Entry("not picked up by the k6 operator yet", k6iov1alpha1.Stage("")),
+			Entry("initialization", k6iov1alpha1.Stage("initialization")),
+			Entry("initialized", k6iov1alpha1.Stage("initialized")),
+			Entry("created", k6iov1alpha1.Stage("created")),
+			Entry("started", k6iov1alpha1.Stage("started")),
+			Entry("stopped", k6iov1alpha1.Stage("stopped")),
+		)
 	})
 
 })
