@@ -24,6 +24,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -71,44 +72,92 @@ var _ = Describe("Job Controller", func() {
 		})
 	})
 
-	When("the Job is older than the deletion threshold", func() {
-		It("should delete the Job", func() {
-			job := &batchv1.Job{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "old-job",
-					Namespace: "default",
-					CreationTimestamp: metav1.NewTime(
-						time.Now().UTC().Add(
-							-(DeletionThreshold + time.Minute),
-						),
-					),
+	When("the Job is older than the deletion threshold and has finished", func() {
+		DescribeTable("should delete the Job",
+			func(conditionType batchv1.JobConditionType) {
+				job := agedJob(
+					"old-job",
+					DeletionThreshold+time.Minute,
+					trueJobCondition(conditionType),
+				)
+
+				Expect(k8sClient.Create(ctx, job)).To(Succeed())
+
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: job.Namespace,
+						Name:      job.Name,
+					},
+				})
+
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{}))
+
+				var deletedJob batchv1.Job
+				err = k8sClient.Get(
+					ctx,
+					types.NamespacedName{
+						Namespace: job.Namespace,
+						Name:      job.Name,
+					},
+					&deletedJob,
+				)
+
+				Expect(apierrors.IsNotFound(err)).To(BeTrue())
+			},
+			Entry("successfully", batchv1.JobComplete),
+			Entry("with a failure", batchv1.JobFailed),
+		)
+	})
+
+	// A Job that is waiting to be scheduled or still running must survive
+	// the age threshold: deleting it would delete its Pods, and so stop a
+	// test that runs longer than the threshold.
+	When("the Job is older than the deletion threshold but has not finished", func() {
+		DescribeTable("should keep the Job and check it again later",
+			func(conditions ...batchv1.JobCondition) {
+				job := agedJob(
+					"old-running-job",
+					DeletionThreshold+time.Hour,
+					conditions...,
+				)
+
+				Expect(k8sClient.Create(ctx, job)).To(Succeed())
+
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: job.Namespace,
+						Name:      job.Name,
+					},
+				})
+
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{
+					RequeueAfter: NotFinishedRequeueInterval,
+				}))
+				Expect(exists(k8sClient, job)).To(BeTrue())
+			},
+			Entry("waiting to be scheduled or running, without conditions"),
+			Entry(
+				"with Complete and Failed conditions that are not true",
+				batchv1.JobCondition{
+					Type:   batchv1.JobComplete,
+					Status: corev1.ConditionFalse,
 				},
-			}
-
-			Expect(k8sClient.Create(ctx, job)).To(Succeed())
-
-			result, err := reconciler.Reconcile(ctx, ctrl.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: job.Namespace,
-					Name:      job.Name,
+				batchv1.JobCondition{
+					Type:   batchv1.JobFailed,
+					Status: corev1.ConditionUnknown,
 				},
-			})
-
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result).To(Equal(ctrl.Result{}))
-
-			var deletedJob batchv1.Job
-			err = k8sClient.Get(
-				ctx,
-				types.NamespacedName{
-					Namespace: job.Namespace,
-					Name:      job.Name,
-				},
-				&deletedJob,
-			)
-
-			Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		})
+			),
+			Entry(
+				"about to fail, but still stopping its Pods",
+				trueJobCondition(batchv1.JobFailureTarget),
+			),
+			Entry(
+				"suspended",
+				trueJobCondition(batchv1.JobSuspended),
+			),
+		)
 	})
 
 	When("the Job is younger than the deletion threshold", func() {
@@ -160,19 +209,13 @@ var _ = Describe("Job Controller", func() {
 		})
 	})
 
-	When("the Job is exactly at the deletion threshold", func() {
+	When("the Job is exactly at the deletion threshold and has finished", func() {
 		It("should delete the Job and not requeue", func() {
-			job := &batchv1.Job{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "threshold-job",
-					Namespace: "default",
-					CreationTimestamp: metav1.NewTime(
-						time.Now().UTC().Add(
-							-DeletionThreshold,
-						),
-					),
-				},
-			}
+			job := agedJob(
+				"threshold-job",
+				DeletionThreshold,
+				trueJobCondition(batchv1.JobComplete),
+			)
 
 			Expect(k8sClient.Create(ctx, job)).To(Succeed())
 
@@ -317,6 +360,27 @@ var _ = Describe("Job Controller", func() {
 		)
 	})
 })
+
+// agedJob is a Job in the default namespace that was created age ago, with
+// the given status conditions.
+func agedJob(name string, age time.Duration, conditions ...batchv1.JobCondition) *batchv1.Job {
+	return &batchv1.Job{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              name,
+			Namespace:         "default",
+			CreationTimestamp: metav1.NewTime(time.Now().UTC().Add(-age)),
+		},
+		Status: batchv1.JobStatus{Conditions: conditions},
+	}
+}
+
+// trueJobCondition is a Job condition of the given type that is true.
+func trueJobCondition(conditionType batchv1.JobConditionType) batchv1.JobCondition {
+	return batchv1.JobCondition{
+		Type:   conditionType,
+		Status: corev1.ConditionTrue,
+	}
+}
 
 func exists(k8sClient client.Client, job *batchv1.Job) bool {
 	var fetched batchv1.Job

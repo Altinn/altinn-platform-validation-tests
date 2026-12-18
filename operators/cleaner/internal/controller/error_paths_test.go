@@ -98,7 +98,17 @@ var errorPathCases = []errorPathCase{
 		name:        "JobReconciler",
 		addToScheme: batchv1.AddToScheme,
 		expired: func() client.Object {
-			return &batchv1.Job{ObjectMeta: expiredMeta("expired-job")}
+			return &batchv1.Job{
+				ObjectMeta: expiredMeta("expired-job"),
+				Status: batchv1.JobStatus{
+					Conditions: []batchv1.JobCondition{
+						{
+							Type:   batchv1.JobComplete,
+							Status: corev1.ConditionTrue,
+						},
+					},
+				},
+			}
 		},
 		reconcile: func(
 			ctx context.Context,

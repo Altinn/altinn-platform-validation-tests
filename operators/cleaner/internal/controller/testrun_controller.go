@@ -69,8 +69,16 @@ func (r *TestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		}, nil
 	}
 
-	if testRun.Status.Stage != k6iov1alpha1.Stage("finished") {
-		return ctrl.Result{}, nil
+	// Only TestRuns that have ended, successfully or not, are deleted. One
+	// that the k6 operator has not started yet, or that is still running, is
+	// checked again later.
+	if !testRunFinished(testRun) {
+		log.V(1).Info("TestRun has not finished yet, checking it again later",
+			"name", testRun.Name,
+			"stage", testRun.Status.Stage,
+		)
+
+		return ctrl.Result{RequeueAfter: NotFinishedRequeueInterval}, nil
 	}
 
 	log.Info("Test run should be deleted", "name", testRun.Name)
@@ -89,6 +97,15 @@ func (r *TestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		Inc()
 
 	return ctrl.Result{}, nil
+}
+
+// testRunFinished reports whether the k6 operator has ended the TestRun:
+// its stage is finished, or error when the test could not run. The stages
+// before those (none yet, initialization, initialized, created, started and
+// stopped) are not terminal.
+func testRunFinished(testRun k6iov1alpha1.TestRun) bool {
+	return testRun.Status.Stage == k6iov1alpha1.Stage("finished") ||
+		testRun.Status.Stage == k6iov1alpha1.Stage("error")
 }
 
 // SetupWithManager sets up the controller with the Manager.

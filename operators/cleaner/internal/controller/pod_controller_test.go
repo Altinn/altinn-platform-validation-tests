@@ -71,47 +71,51 @@ var _ = Describe("Pod Controller", func() {
 		})
 	})
 
-	When("the Pod is older than the deletion threshold", func() {
-		It("should delete the Pod", func() {
-			pod := &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "old-pod",
-					Namespace: "default",
-					CreationTimestamp: metav1.Time{
-						Time: time.Now().UTC().Add(
-							-(DeletionThreshold + time.Minute),
-						),
+	When("the Pod is older than the deletion threshold and has finished", func() {
+		DescribeTable("should delete the Pod",
+			func(phase corev1.PodPhase) {
+				pod := &corev1.Pod{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "old-pod",
+						Namespace: "default",
+						CreationTimestamp: metav1.Time{
+							Time: time.Now().UTC().Add(
+								-(DeletionThreshold + time.Minute),
+							),
+						},
 					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodSucceeded,
-				},
-			}
+					Status: corev1.PodStatus{
+						Phase: phase,
+					},
+				}
 
-			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
+				Expect(k8sClient.Create(ctx, pod)).To(Succeed())
 
-			result, err := reconciler.Reconcile(ctx, ctrl.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: pod.Namespace,
-					Name:      pod.Name,
-				},
-			})
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: pod.Namespace,
+						Name:      pod.Name,
+					},
+				})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result).To(Equal(ctrl.Result{}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{}))
 
-			var deletedPod corev1.Pod
-			err = k8sClient.Get(
-				ctx,
-				types.NamespacedName{
-					Namespace: pod.Namespace,
-					Name:      pod.Name,
-				},
-				&deletedPod,
-			)
+				var deletedPod corev1.Pod
+				err = k8sClient.Get(
+					ctx,
+					types.NamespacedName{
+						Namespace: pod.Namespace,
+						Name:      pod.Name,
+					},
+					&deletedPod,
+				)
 
-			Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		})
+				Expect(apierrors.IsNotFound(err)).To(BeTrue())
+			},
+			Entry("successfully", corev1.PodSucceeded),
+			Entry("with a failure", corev1.PodFailed),
+		)
 	})
 
 	When("the Pod is younger than the deletion threshold", func() {
@@ -206,45 +210,53 @@ var _ = Describe("Pod Controller", func() {
 		})
 	})
 
-	When("the Pod is older than the deletion threshold but did not succeed", func() {
-		It("should not delete the Pod", func() {
-			pod := &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "old-running-pod",
-					Namespace: "default",
-					CreationTimestamp: metav1.Time{
-						Time: time.Now().UTC().Add(
-							-(DeletionThreshold + time.Minute),
-						),
+	When("the Pod is older than the deletion threshold but has not finished", func() {
+		DescribeTable("should keep the Pod and check it again later",
+			func(phase corev1.PodPhase) {
+				pod := &corev1.Pod{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "old-running-pod",
+						Namespace: "default",
+						CreationTimestamp: metav1.Time{
+							Time: time.Now().UTC().Add(
+								-(DeletionThreshold + time.Minute),
+							),
+						},
 					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
-			}
+					Status: corev1.PodStatus{
+						Phase: phase,
+					},
+				}
 
-			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
+				Expect(k8sClient.Create(ctx, pod)).To(Succeed())
 
-			result, err := reconciler.Reconcile(ctx, ctrl.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: pod.Namespace,
-					Name:      pod.Name,
-				},
-			})
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: pod.Namespace,
+						Name:      pod.Name,
+					},
+				})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result).To(Equal(ctrl.Result{}))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{
+					RequeueAfter: NotFinishedRequeueInterval,
+				}))
 
-			var existingPod corev1.Pod
-			Expect(k8sClient.Get(
-				ctx,
-				types.NamespacedName{
-					Namespace: pod.Namespace,
-					Name:      pod.Name,
-				},
-				&existingPod,
-			)).To(Succeed())
-		})
+				var existingPod corev1.Pod
+				Expect(k8sClient.Get(
+					ctx,
+					types.NamespacedName{
+						Namespace: pod.Namespace,
+						Name:      pod.Name,
+					},
+					&existingPod,
+				)).To(Succeed())
+			},
+			Entry("without a phase yet", corev1.PodPhase("")),
+			Entry("waiting to be scheduled or started", corev1.PodPending),
+			Entry("running", corev1.PodRunning),
+			Entry("in an unknown state", corev1.PodUnknown),
+		)
 	})
 
 })

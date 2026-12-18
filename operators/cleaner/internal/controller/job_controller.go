@@ -22,6 +22,7 @@ import (
 	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -69,12 +70,15 @@ func (r *JobReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	shouldDelete := false
 	deleteReason := ""
 
-	// Delete jobs older than the configured threshold.
+	// Delete jobs older than the configured threshold once they have
+	// finished. A Job that is waiting to be scheduled or still running is
+	// left alone, since its Pods would be deleted with it.
 	elapsedTime := time.Since(job.CreationTimestamp.Time)
+	expired := elapsedTime >= DeletionThreshold
 
-	if elapsedTime >= DeletionThreshold {
+	if expired && jobFinished(job) {
 		shouldDelete = true
-		deleteReason = "exceeded age threshold"
+		deleteReason = "finished and exceeded age threshold"
 	}
 
 	// Delete completed jobs ending in -initializer or -starter.
@@ -124,9 +128,31 @@ func (r *JobReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		return ctrl.Result{}, nil
 	}
 
+	if expired {
+		log.V(1).Info("Job has not finished yet, checking it again later",
+			"name", job.Name,
+		)
+
+		return ctrl.Result{RequeueAfter: NotFinishedRequeueInterval}, nil
+	}
+
 	return ctrl.Result{
 		RequeueAfter: DeletionThreshold - elapsedTime + time.Minute,
 	}, nil
+}
+
+// jobFinished reports whether the Job has finished, successfully or not: its
+// Complete or Failed condition is true. A Job that is waiting to be scheduled
+// or still running has neither.
+func jobFinished(job batchv1.Job) bool {
+	for _, c := range job.Status.Conditions {
+		if (c.Type == batchv1.JobComplete || c.Type == batchv1.JobFailed) &&
+			c.Status == corev1.ConditionTrue {
+			return true
+		}
+	}
+
+	return false
 }
 
 // SetupWithManager sets up the controller with the Manager.
