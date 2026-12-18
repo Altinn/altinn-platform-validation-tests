@@ -45,7 +45,7 @@ local utils = import './utils.libsonnet';
     },
   },
 
-  generate_apply_manifests(path=null, one_by_one=false):
+  generate_apply_manifests(path=null):
     {
       name: 'Apply k8s manifests',
       shell: 'bash',
@@ -54,9 +54,6 @@ local utils = import './utils.libsonnet';
       run: std.format('kubectl apply --server-side -f .dist/%s', path),
     }
     else {
-      run: if one_by_one then
-        './hack/apply-one-by-one.sh'
-      else
-        'kubectl apply --server-side -f .dist/ -R || true',
+      run: 'kubectl apply --server-side -f .dist/ -R || true',
     },
 }

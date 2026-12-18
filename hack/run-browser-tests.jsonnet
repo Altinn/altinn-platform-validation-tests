@@ -8,7 +8,7 @@ local config_files = std.split(input_config_files, '\n');
 local interleaved_tasks = [
   [
     basic_workflow.generate_manifests_job(c),
-    basic_workflow.generate_apply_manifests(one_by_one=false),
+    basic_workflow.generate_apply_manifests(),
   ]
   for c in config_files
 ];

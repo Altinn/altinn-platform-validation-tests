@@ -18,7 +18,8 @@ Use it to make the CSV files that K6 tests read in `setup()` with
 recipe for each file that is made with testudo today.
 
 testudo also makes the Kubernetes manifests that run the K6 tests in the k6
-cluster, see [k6 generate](#k6-generate). `k6 generate`, [serve](#api) and
+cluster and starts them, see [k6 generate](#k6-generate) and
+[k6 apply](#k6-apply). `k6 generate`, `k6 apply`, [serve](#api) and
 [notify playwright](#notify-playwright) are used in automation. The slim
 build, which is the one to use on your own machine, leaves them out, see
 [Download](#download). The server build, in the testudo-server image, has
@@ -35,6 +36,7 @@ only `serve` and `version`, see [API](#api).
 - [notify playwright](#notify-playwright)
 - [Recipes for K6 setup](#recipes-for-k6-setup)
 - [k6 generate](#k6-generate)
+- [k6 apply](#k6-apply)
 - [version](#version)
 - [What testudo does not do](#what-testudo-does-not-do)
 - [Development](#development)
@@ -52,8 +54,8 @@ and arm64) and published as two releases:
   Use this one on your own machine.
 - [testudo-latest](https://github.com/Altinn/altinn-platform-validation-tests/releases/tag/testudo-latest):
   the full build, which also has the commands used in automation:
-  [serve](#api), [notify playwright](#notify-playwright) and
-  [k6 generate](#k6-generate).
+  [serve](#api), [notify playwright](#notify-playwright),
+  [k6 generate](#k6-generate) and [k6 apply](#k6-apply).
 
 They have no version number: the release notes name the commit they were built
 from, and the next change replaces the files. `testudo version` shows the
@@ -1002,12 +1004,12 @@ nothing to a cluster.
 
 ```bash
 testudo k6 generate K6/api/tests/portaler/smoke.yaml
-kubectl apply --server-side -f .dist/ -R
+testudo k6 apply
 ```
 
 | Folder | Contents |
 | --- | --- |
-| `.dist/<test id>/` | `configmap.json` with the k6 archive, and `testrun.json` for the k6 operator. This is what you apply. |
+| `.dist/<test id>/` | `configmap.json` with the k6 archive, and `testrun.json` for the k6 operator. This is what you apply, with [k6 apply](#k6-apply). |
 | `.conf/` | `expanded-configfile.yaml`, the config file with all defaults filled in, and `<test id>/tweaked-testconfig.json`, the k6 options for each test. |
 | `.build/<test id>/` | `archive.tar`, the k6 archive. |
 | `.cronjobs/` | The CronJob for the config file, e.g. `K6_api_tests_portaler_smoke.json`. It is kept apart from `.dist/`, so applying the tests never changes a schedule. |
@@ -1105,6 +1107,82 @@ testudo k6 generate --slack environment K6/api/tests/portaler/smoke.yaml
 A key the config file format does not have, for example a typo such as
 `enviroment:`, is an error, so it is not silently ignored.
 
+## k6 apply
+
+Only in the full build, see [Download](#download).
+
+Applies the manifests that [k6 generate](#k6-generate) wrote to `.dist/`, and so
+starts the tests in the k6 cluster. Run it in the folder `k6 generate` ran in.
+`kubectl` must be on PATH, with access to the cluster. `--context` picks the
+kubeconfig context, as it does for kubectl.
+
+```bash
+testudo k6 generate K6/api/tests/portaler/smoke.yaml
+testudo k6 apply --context k6tests-cluster
+```
+
+By default the tests are applied all at once, the same as
+`kubectl apply --server-side -f .dist/ -R`, and `apply` returns as soon as they
+are applied.
+
+### One test at a time
+
+With `run: sequential` at the top of the config file, the tests are applied one
+at a time, in the order of the file:
+
+```yaml
+namespace: access-management
+run: sequential # parallel (the default) or sequential
+base_dir: K6/api/tests/access-management/enduser/activity-log
+test_definitions:
+  ...
+```
+
+Each enabled test in each environment is one TestRun: the contexts of the first
+test in the file, then those of the next, and so on. `apply` applies one, asks
+for the stage of its TestRun every 10 seconds, and applies the next when the
+stage is `finished`. `--sequential` does the same for a file without
+`run: sequential`.
+
+A test that fails does not stop the others. A test fails when its TestRun ends
+in stage `error`, is deleted before it has finished, or has not finished within
+`--timeout` (30 minutes by default). A test that runs out of time is left
+running while the next one starts. Asking for the stage may fail now and then,
+but a test fails when it fails three times in a row. When `apply` is done, it
+lists every failed test with its test id and exits with a non-zero code.
+
+`--follow` prints the logs of the runners of each test while it runs. It only
+works when the tests are applied one at a time. It replaces
+`hack/apply-one-by-one.sh`:
+
+```bash
+testudo k6 apply --sequential --follow --context k6tests-cluster
+```
+
+And this replaces `hack/run_all.sh`, which ran every test in the repository
+that way:
+
+```bash
+shopt -s globstar
+for f in K6/**/{smoke,functional,healthcheck,browser}.yaml; do
+  testudo k6 generate "$f" && testudo k6 apply --sequential --follow --context k6tests-cluster
+done
+```
+
+`k6 generate` writes two annotations on the TestRuns of a file with
+`run: sequential`: `testudo/run: sequential`, and `testudo/order` with the
+place of the test in the file, counted from 1. So `apply` needs nothing but
+`.dist/`, and one TestRun that says sequential makes `apply` take all of them
+one at a time. The TestRuns of other files do not get them and are the same as
+before, and the runner pods never get them.
+
+**`run:` does not reach the CronJobs yet.** The CronJobs still apply `.dist/`
+with kubectl, all at once, with the testudo in the `k6-action` image that
+`cronJobImage` pins (see [Schedules](#schedules)). That testudo does not know
+`run:`, and fails for a config file with it as an unknown key. Do not use
+`run:` in `K6/` until `cronJobImage` has been moved to a build with
+`k6 apply`, and the CronJobs run it.
+
 ## version
 
 Shows which build of testudo you have: the variant, the release it is from,
@@ -1156,7 +1234,7 @@ make fmt      # formats the code
 | `cmd/` | The root command and `version`. `commands_full.go`, `commands_slim.go` and `commands_server.go` say which commands each build has, and are the only files with a build constraint. |
 | `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
 | `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
-| `cmd/notify/`, `cmd/k6/` | `notify playwright` and `k6 generate`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
+| `cmd/notify/`, `cmd/k6/` | `notify playwright`, `k6 generate` and `k6 apply`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
 | `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
 | `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
 | `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
@@ -1167,8 +1245,8 @@ make fmt      # formats the code
 | `internal/maskinporten/`, `internal/platformtoken/` | Tokens for Tenor and Register. |
 | `internal/config/` | Reads `~/.testudo.yaml` and environment variables. |
 | `internal/playwright/`, `internal/slack/` | Reading the Playwright report and sending to Slack, for `notify playwright`. |
-| `internal/k6manifest/` | Reads the K6 config files and makes the manifests for `k6 generate`. `testrun.go` makes the TestRun. `assets/` has the default load profile for each test type and the k6 cluster config. `testdata/` has example config files and the expected output, made at a fixed time (1700000000000 in Unix milliseconds) so the timestamps and TestRun names in it are as they are. The expected TestRun and CronJob files were made with jsonnet, so the tests compare them as JSON values, not as text. |
-| `internal/tools/` | Checks that the programs a command runs, such as k6, are on PATH. A command calls `tools.Require` before it starts. |
+| `internal/k6manifest/` | Reads the K6 config files and makes the manifests for `k6 generate`. `testrun.go` makes the TestRun. `apply.go` applies them for `k6 apply`, with kubectl; its tests use a fake kubectl, so they need no cluster. `assets/` has the default load profile for each test type and the k6 cluster config. `testdata/` has example config files and the expected output, made at a fixed time (1700000000000 in Unix milliseconds) so the timestamps and TestRun names in it are as they are. The expected TestRun and CronJob files were made with jsonnet, so the tests compare them as JSON values, not as text. |
+| `internal/tools/` | Checks that the programs a command runs, such as k6 and kubectl, are on PATH. A command calls `tools.Require` before it starts. |
 | `internal/buildinfo/` | The commit, commit time and Go version Go recorded in the binary, for `version`. |
 
 `TestGenerate` in `internal/k6manifest/` runs k6, and fails when it is not on

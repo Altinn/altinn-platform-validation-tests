@@ -14,7 +14,11 @@ type ConfigFile struct {
 	// Schedule is when the CronJob runs the tests in the file, as a cron
 	// expression. Without it the default for the test type is used, see
 	// cronJobSchedule.
-	Schedule               string            `yaml:"schedule,omitempty"`
+	Schedule string `yaml:"schedule,omitempty"`
+	// Run is how testudo k6 apply starts the tests in the file: all at once
+	// (parallel, also when it is left out) or one after the other, in the
+	// order of the file (sequential).
+	Run                    RunMode           `yaml:"run,omitempty"`
 	TestDefinitions        []*TestDefinition `yaml:"test_definitions"`
 	ValidEnvironmentValues []string          `yaml:"-"`
 	ValidTestTypes         []string          `yaml:"-"`

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	yaml "gopkg.in/yaml.v3"
@@ -75,6 +76,11 @@ type testRunParameters struct {
 	testFilename                string
 	// extraCLIArgs are given to k6 after the arguments we set.
 	extraCLIArgs string
+	// run is the run: of the config file, and order the place of the test
+	// among the enabled tests in it, counted from 1. They are only written to
+	// the TestRun for run: sequential, see runAnnotation.
+	run   RunMode
+	order int
 }
 
 // testRun is the TestRun resource (k6.io/v1alpha1) of the k6 operator, with
@@ -181,6 +187,13 @@ func newTestRun(p testRunParameters, cluster k6Cluster) (testRun, error) {
 			Labels:      labels,
 			Annotations: annotations,
 		},
+	}
+	// Only the TestRun says how it is applied, not its runner pods.
+	if p.run == RunSequential {
+		trAnnotations := maps.Clone(annotations)
+		trAnnotations[runAnnotation] = string(RunSequential)
+		trAnnotations[orderAnnotation] = strconv.Itoa(p.order)
+		tr.Metadata.Annotations = trAnnotations
 	}
 	// cleanup: 'post' is not set. It seemed a bit too aggressive; some metrics
 	// did not have time to be flushed.
