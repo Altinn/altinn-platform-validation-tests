@@ -1074,13 +1074,16 @@ was deleted is not deleted from the cluster.
 
 Each run of a CronJob clones main and runs
 `testudo k6 generate --slack test <config file>` in the `k6-action` image from
-[infra/images/k6-action](../../infra/images/k6-action/Dockerfile), and applies
-`.dist/`. The image is pinned to the commit tag of one build, in
-`cronJobImage` in
+[infra/images/k6-action](../../infra/images/k6-action/Dockerfile), and then
+[`testudo k6 apply`](#k6-apply), which starts the tests all at once, or one at a
+time for a file with `run: sequential`. The image is pinned to the commit tag of
+one build, in `cronJobImage` in
 [internal/k6manifest/cronjob.go](internal/k6manifest/cronjob.go), so a change to
 testudo reaches the CronJobs only when that tag is moved to a newer build. If
 testudo fails for a test, the tests it made are still applied, and the Job
-fails, without retries, since a retry would start those tests again.
+fails, without retries, since a retry would start those tests again. The Job
+also fails when `k6 apply` reports a failed test, which it can only do one at a
+time.
 
 The CronJob names and files are made from the path of the config file, the
 same way the `hack/cronjob.jsonnet` that testudo replaced made them, so
@@ -1176,12 +1179,11 @@ place of the test in the file, counted from 1. So `apply` needs nothing but
 one at a time. The TestRuns of other files do not get them and are the same as
 before, and the runner pods never get them.
 
-**`run:` does not reach the CronJobs yet.** The CronJobs still apply `.dist/`
-with kubectl, all at once, with the testudo in the `k6-action` image that
-`cronJobImage` pins (see [Schedules](#schedules)). That testudo does not know
-`run:`, and fails for a config file with it as an unknown key. Do not use
-`run:` in `K6/` until `cronJobImage` has been moved to a build with
-`k6 apply`, and the CronJobs run it.
+The CronJobs run `k6 apply` too (see [Schedules](#schedules)), so with
+`run: sequential` a CronJob's Job runs until the last test of its file has
+finished. Keep the whole run shorter than the schedule of the file: the
+CronJobs do not start a run while the one before is still going, so the next
+one is skipped. `apply` waits up to `--timeout` for each test.
 
 ## version
 
