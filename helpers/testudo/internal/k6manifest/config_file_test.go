@@ -69,6 +69,7 @@ func TestKnownKeysAreAccepted(t *testing.T) {
 namespace: platform
 base_dir: k6
 schedule: "0 8 * * 1"
+run: sequential
 test_definitions:
   - test_file: first_test.js
     test_scope: first
@@ -98,6 +99,20 @@ test_definitions:
 	} {
 		if _, err := ReadConfigFile(writeConfig(t, content)); err != nil {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestRunMustBeParallelOrSequential(t *testing.T) {
+	for _, run := range []string{"parallel", "sequential"} {
+		if _, err := ReadConfigFile(writeConfig(t, "namespace: platform\nrun: "+run+"\n")); err != nil {
+			t.Errorf("run: %s: %v", run, err)
+		}
+	}
+	for _, run := range []string{"serial", "Sequential", "true"} {
+		_, err := ReadConfigFile(writeConfig(t, "namespace: platform\nrun: "+run+"\n"))
+		if !errors.Is(err, errs.Invalid) || !strings.Contains(err.Error(), "run must be parallel or sequential") {
+			t.Errorf("run: %s: expected errs.Invalid about run, got %v", run, err)
 		}
 	}
 }

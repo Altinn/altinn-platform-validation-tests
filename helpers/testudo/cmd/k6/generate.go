@@ -36,8 +36,9 @@ a schedule.
 Run it from the root of the repository, since the paths in the config file are
 relative to it. k6 must be on PATH.
 
-Each test gets .dist/<test id>/ with configmap.json and testrun.json, which can
-be applied with kubectl apply --server-side -f .dist/ -R. .conf/ gets the config
+Each test gets .dist/<test id>/ with configmap.json and testrun.json, which
+testudo k6 apply applies: all at once, or one at a time when the config file
+says run: sequential. .conf/ gets the config
 file with all defaults filled in and the k6 config for each test, and .build/
 the k6 archives.
 

@@ -2,7 +2,8 @@
 // k6 cluster. It reads a config file such as functional.yaml or smoke.yaml,
 // and for each test in it makes a k6 archive, a ConfigMap that holds the
 // archive and a TestRun for the k6 operator. WriteCronJob makes the CronJob
-// that runs the tests in the file on a schedule.
+// that runs the tests in the file on a schedule, and Applier applies the
+// manifests, all at once or one test at a time.
 //
 // The code was moved here from actions/generate-k6-manifests in
 // altinn-platform. It used kubectl for the ConfigMap and jsonnet for the
@@ -105,6 +106,9 @@ func ReadConfigFile(filePath string) (*ConfigFile, error) {
 	if err := dec.Decode(&cf); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%w: %s: %v", errs.Invalid, filePath, err)
 	}
+	if !cf.Run.Valid() {
+		return nil, fmt.Errorf("%w: %s: run must be %s or %s, got %q", errs.Invalid, filePath, RunParallel, RunSequential, cf.Run)
+	}
 
 	if !cf.IsValid() {
 		return nil, fmt.Errorf("%w: %s is not a valid config file", errs.Invalid, filePath)
@@ -148,7 +152,9 @@ func (r K8sManifestGenerator) Initialize(filePath string) (*ConfigFile, error) {
 	return cf, nil
 }
 
-func (r K8sManifestGenerator) generate(td *TestDefinition, c *TestContext, cf ConfigFile, envFileSlice []*Env, envOptions []*Env, cluster k6Cluster) error {
+// generate makes the manifests for one test. order is its place among the
+// enabled tests of the config file, counted from 1.
+func (r K8sManifestGenerator) generate(td *TestDefinition, c *TestContext, cf ConfigFile, envFileSlice []*Env, envOptions []*Env, cluster k6Cluster, order int) error {
 	manifestGenerationTimestamp := r.GenerationTime.UnixMilli()
 
 	mergedEnvs := handleExtraEnvVars(c.TestRun.Env, envFileSlice)
@@ -256,6 +262,8 @@ func (r K8sManifestGenerator) generate(td *TestDefinition, c *TestContext, cf Co
 		testid:                      *c.TestRun.Id,
 		testScope:                   testScope,
 		testFilename:                testFilename,
+		run:                         cf.Run,
+		order:                       order,
 	}, cluster)
 }
 
@@ -310,8 +318,9 @@ func (r K8sManifestGenerator) Generate(cf ConfigFile) error {
 				continue
 			}
 			ids = append(ids, *c.TestRun.Id)
+			order := len(ids)
 			jobs = append(jobs, func() error {
-				return r.generate(td, c, cf, envFiles[i], envOptions, cluster)
+				return r.generate(td, c, cf, envFiles[i], envOptions, cluster, order)
 			})
 		}
 	}
