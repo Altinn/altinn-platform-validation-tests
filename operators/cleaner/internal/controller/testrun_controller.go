@@ -72,7 +72,14 @@ func (r *TestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	// Only TestRuns that have ended, successfully or not, are deleted. One
 	// that the k6 operator has not started yet, or that is still running, is
 	// checked again later.
-	if !testRunFinished(testRun) {
+	// One that has not started after StuckTestRunThreshold never will, for
+	// example because its initializer Pod could not start, and is deleted
+	// too. One that has started is left to run, however long it takes.
+	stuck := testRunNotStarted(testRun) && elapsedTime >= StuckTestRunThreshold
+	if stuck {
+		log.Info("Deleting TestRun that did not start", "name", testRun.Name, "stage", testRun.Status.Stage, "age", elapsedTime.Round(time.Minute).String())
+	}
+	if !testRunFinished(testRun) && !stuck {
 		log.V(1).Info("TestRun has not finished yet, checking it again later",
 			"name", testRun.Name,
 			"stage", testRun.Status.Stage,
@@ -106,6 +113,17 @@ func (r *TestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 func testRunFinished(testRun k6iov1alpha1.TestRun) bool {
 	return testRun.Status.Stage == k6iov1alpha1.Stage("finished") ||
 		testRun.Status.Stage == k6iov1alpha1.Stage("error")
+}
+
+// testRunNotStarted reports whether the k6 operator has not started the
+// runners of the TestRun yet: it has no stage, or is in initialization,
+// initialized or created.
+func testRunNotStarted(testRun k6iov1alpha1.TestRun) bool {
+	switch testRun.Status.Stage {
+	case "", "initialization", "initialized", "created":
+		return true
+	}
+	return false
 }
 
 // SetupWithManager sets up the controller with the Manager.

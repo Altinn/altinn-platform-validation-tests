@@ -72,6 +72,30 @@ func (r *ConfigMapReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 			return ctrl.Result{}, nil
 		}
 
+		// The ConfigMap holds the k6 archive of its TestRun, which is not
+		// needed once the TestRun has finished or is gone.
+		if testRunName := cm.Labels["uniq_name"]; testRunName != "" {
+			elapsedTime := time.Since(cm.CreationTimestamp.Time)
+			if elapsedTime < DeletionThreshold {
+				return ctrl.Result{RequeueAfter: DeletionThreshold - elapsedTime + time.Minute}, nil
+			}
+			gone, finished, err := testRunState(ctx, r.Client, cm.Namespace, testRunName)
+			if err != nil {
+				log.Error(err, "Unable to fetch TestRun", "namespace", cm.Namespace, "name", testRunName)
+				return ctrl.Result{}, err
+			}
+			if gone || finished {
+				log.Info("Deleting ConfigMap", "name", cm.Name, "testrun", testRunName, "testrunGone", gone)
+				if err := r.Delete(ctx, &cm); err != nil && !apierrors.IsNotFound(err) {
+					log.Error(err, "Unable to delete ConfigMap", "name", cm.Name)
+					return ctrl.Result{}, err
+				}
+				return ctrl.Result{}, nil
+			}
+			// The TestRun is still going, so it is looked at again later.
+			return ctrl.Result{RequeueAfter: NotFinishedRequeueInterval}, nil
+		}
+
 		if ts.Before(time.Now().AddDate(0, -1, 0)) { // // 1 month ago
 			log.Info(fmt.Sprintf("ConfigMap %s should be deleted", cm.Name))
 			if err := r.Delete(ctx, &cm); err != nil {

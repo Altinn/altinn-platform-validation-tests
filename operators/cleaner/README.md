@@ -1,8 +1,24 @@
 # cleaner
-// TODO(user): Add simple overview of use/purpose
+
+Deletes what the K6 tests leave behind in the k6 cluster: objects labelled
+`app=k6` (the k6 operator) or `generated-by=testudo` / `generated-by=k6-action-image`
+(testudo and the old generator), in the namespaces listed in `cmd/main.go`.
+
+| Kind | Deleted when |
+| --- | --- |
+| TestRun | Older than 15 minutes and in stage `finished` or `error`. Also one that has not started after an hour (no stage, or `initialization`, `initialized` or `created`), for example because its initializer Pod could not start; its Jobs and Pods go with it. One that has started is never deleted before it ends. |
+| Job | Older than 15 minutes and Complete or Failed. `-initializer` and `-starter` Jobs 5 minutes after they completed. |
+| Pod | Older than 15 minutes and Succeeded or Failed. |
+| Service | Older than 15 minutes, and its TestRun (label `k6_cr`, or `uniq_name`) has finished or is gone. The k6 operator makes one for each runner and does not delete it with the TestRun. Each Service in a namespace adds environment variables to every new Pod there, so thousands of them made Pods fail with `exec /bin/sh: argument list too long`. |
+| ConfigMap | With a `uniq_name` label: older than 15 minutes, and its TestRun has finished or is gone. Without one: a month after its `generation_timestamp`. |
+
+Objects that are still running are looked at again every 5 minutes, and never
+deleted. When the cleaner starts, it goes through every object it watches, so
+what piled up before is deleted then too.
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+
+See above.
 
 ## Getting Started
 
