@@ -7,9 +7,33 @@
   "packageRules": [
     {
       "description": "Peer dependencies are pinned like the rest, so bump them instead of widening the range. e2e/felles/ has @playwright/test as one, at the version e2e/playwright/ and e2e/cucumber/ use.",
-      "matchManagers": ["npm"],
-      "matchDepTypes": ["peerDependencies"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "peerDependencies"
+      ],
       "rangeStrategy": "bump"
+    },
+    {
+      "description": "Each controller-runtime minor is built for one Kubernetes minor, and k6-operator is built on both, so the k8s.io modules, controller-runtime and k6-operator are updated in one PR. Kubernetes is 0.x, so Renovate counts a minor as major and keeps it out of the shared non-major group. Until controller-runtime has a release for a new Kubernetes minor, that PR fails to build. When the release comes, Renovate adds it to the same PR.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "k8s.io/**",
+        "sigs.k8s.io/controller-runtime",
+        "github.com/grafana/k6-operator"
+      ],
+      "groupName": "Kubernetes, controller-runtime and k6-operator"
+    },
+    {
+      "description": "The K6 tests are typechecked with @types/k6 for the k6 version in the grafana/k6 images, so both are updated in one PR.",
+      "matchPackageNames": [
+        "@types/k6",
+        "grafana/k6"
+      ],
+      "groupName": "k6"
     }
   ]
 }
