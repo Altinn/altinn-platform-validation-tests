@@ -1,5 +1,5 @@
 {
-    "name": "altinn-platform-validation-tests",
+    "name": "e2e",
     "private": true,
     "workspaces": [
         "felles",

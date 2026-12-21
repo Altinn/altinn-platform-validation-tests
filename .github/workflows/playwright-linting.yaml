@@ -4,12 +4,7 @@ on:
     branches:
       - "main"
     paths:
-      - "felles/**"
-      - "playwright/**"
-      - "cucumber/**"
-      - "package.json"
-      - "package-lock.json"
-      - "eslint.config.ts"
+      - "e2e/**"
 
 run-name: "linting"
 permissions:
@@ -28,7 +23,9 @@ jobs:
 
       # Lints and typechecks every workspace: felles, playwright and cucumber.
       - name: "Dependencies"
+        working-directory: "e2e"
         run: "npm ci"
 
       - name: "Lint Code"
+        working-directory: "e2e"
         run: "npm run validate"

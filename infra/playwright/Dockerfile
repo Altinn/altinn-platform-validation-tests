@@ -59,19 +59,20 @@ USER playwright
 
 # The tests are built into the image, so a run needs neither git clone nor
 # npm install. The build context is the root of the repository. The tests in
-# playwright/ use the npm workspace felles/, so /home/playwright is the root of
-# the workspaces, as the repository is, and npm ci installs only what the
-# playwright workspace needs. The package.json files and package-lock.json are
-# copied first so the npm ci layer is only rebuilt when they change. The
-# browsers come from playwright install above, through PLAYWRIGHT_BROWSERS_PATH.
-COPY --chown=playwright:playwright package.json package-lock.json ./
-COPY --chown=playwright:playwright felles/package.json felles/
-COPY --chown=playwright:playwright playwright/package.json playwright/
+# e2e/playwright/ use the npm workspace e2e/felles/, so /home/playwright is the
+# root of the workspaces, as e2e/ is in the repository, and npm ci installs only
+# what the playwright workspace needs. The package.json files and
+# package-lock.json are copied first so the npm ci layer is only rebuilt when
+# they change. The browsers come from playwright install above, through
+# PLAYWRIGHT_BROWSERS_PATH.
+COPY --chown=playwright:playwright e2e/package.json e2e/package-lock.json ./
+COPY --chown=playwright:playwright e2e/felles/package.json felles/
+COPY --chown=playwright:playwright e2e/playwright/package.json playwright/
 
 RUN npm ci --no-audit --no-fund --workspace playwright
 
-COPY --chown=playwright:playwright felles/ felles/
-COPY --chown=playwright:playwright playwright/ playwright/
+COPY --chown=playwright:playwright e2e/felles/ felles/
+COPY --chown=playwright:playwright e2e/playwright/ playwright/
 
 
 # TODO: try to cache this inside the image? Instead of having to download it every time

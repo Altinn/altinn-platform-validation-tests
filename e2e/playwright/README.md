@@ -6,7 +6,7 @@ infoportalen.
 ## Kom i gang
 
 ```bash
-cd ..                                    # npm install i roten, for alle arbeidsområdene
+cd ..                                    # npm install i e2e/, for alle arbeidsområdene
 npm install
 cp felles/.env.example felles/.env
 cd playwright

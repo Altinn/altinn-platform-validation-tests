@@ -7,7 +7,7 @@ Playwright-testene også bruker, så de finnes ett sted.
 ## Kom i gang
 
 ```bash
-cd .. && npm ci && cd cucumber           # npm ci i roten, for alle arbeidsområdene
+cd .. && npm ci && cd cucumber           # npm ci i e2e/, for alle arbeidsområdene
 npx playwright install chromium
 ```
 

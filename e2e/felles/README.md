@@ -10,7 +10,7 @@ import { lagSider } from "felles/pages/sider";
 
 ## Kom i gang
 
-`npm install` kjøres i roten av repoet, én gang for alle arbeidsområdene. Hemmelighetene
+`npm install` kjøres i [`e2e/`](../README.md), én gang for alle arbeidsområdene. Hemmelighetene
 leses fra `.env` her, eller fra shellet, som vinner:
 
 ```bash
@@ -22,7 +22,7 @@ cp .env.example .env
 kan sjekkes inn. `TEST_DATA_PATH` peker på en annen testdata-mappe med samme oppbygning,
 for eksempel en som er montert inn i poden.
 
-`npm run validate` i roten linter og typesjekker alle arbeidsområdene, og
+`npm run validate` i `e2e/` linter og typesjekker alle arbeidsområdene, og
 `npm run validate` her bare dette.
 
 ## Struktur
@@ -49,4 +49,4 @@ Koden her virker uten Playwrights test-runner, siden Cucumber-testene ikke har d
 - `expect` kommer fra `helpers/expect.ts`, som venter like lenge under begge
   runnerne. Lint sier fra i `pages/`.
 - `@playwright/test` er en peer dependency. Playwright nekter å bli lastet to ganger i
-  samme prosess, så pakken bruker den samme kopien som testene, som npm legger i roten.
+  samme prosess, så pakken bruker den samme kopien som testene, som npm legger i `e2e/node_modules`.

@@ -1,7 +1,7 @@
 name: Build and deploy the Playwright runner
 
 # Builds the Playwright runner image from the commit it runs on, with the tests
-# in playwright/ and their npm packages in it, and pushes it as
+# in e2e/playwright/ and their npm packages in it, and pushes it as
 # custom-playwright-runner:<commit>. It then makes the Playwright CronJobs from
 # hack/playwright-cronjobs.jsonnet with the image pinned to its digest and the
 # addresses of the reports, seals the deployment token of the Static Web App
@@ -15,10 +15,10 @@ on:
     branches:
       - main
     paths:
-      - "felles/**"
-      - "playwright/**"
-      - "package.json"
-      - "package-lock.json"
+      - "e2e/felles/**"
+      - "e2e/playwright/**"
+      - "e2e/package.json"
+      - "e2e/package-lock.json"
       - "infra/playwright/run-playwright-tests.sh"
       - "infra/playwright/Dockerfile"
       - "infra/playwright/Dockerfile.dockerignore"
@@ -47,10 +47,10 @@ jobs:
       - name: Get Playwright version
         id: playwright
         run: |
-          version=$(jq -r '.devDependencies."@playwright/test"' playwright/package.json)
+          version=$(jq -r '.devDependencies."@playwright/test"' e2e/playwright/package.json)
 
           if [ "$version" = "null" ]; then
-            echo "Could not find @playwright/test in playwright/package.json"
+            echo "Could not find @playwright/test in e2e/playwright/package.json"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
