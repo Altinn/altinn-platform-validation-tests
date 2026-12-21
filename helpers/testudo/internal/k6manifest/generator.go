@@ -43,6 +43,16 @@ import (
 // k6-action-image, and github-action on the CronJobs.
 const generatedBy = "testudo"
 
+// The images of the runner pods of the TestRuns: our k6 image for API tests,
+// and our k6-browser image for browser tests. They are built from
+// infra/images/k6 and infra/images/k6-browser and pushed by the "Build and
+// push k6 and testudo images" workflow, with a <k6 version>-<commit> tag that
+// is never moved.
+const (
+	runnerImage        = "altinnplatformvalidationtests.azurecr.io/k6:2.4.0-279db4b"
+	browserRunnerImage = "altinnplatformvalidationtests.azurecr.io/k6-browser:2.4.0-279db4b"
+)
+
 // defaultScenarios has the load profile for each test type, used when the
 // test's own config file does not set one.
 //
@@ -240,9 +250,9 @@ func (r K8sManifestGenerator) generate(td *TestDefinition, c *TestContext, cf Co
 	}
 	secretReferences = append(secretReferences, slack)
 
-	imageName := "ghcr.io/altinn/altinn-platform/k6-image:v2.2.0"
+	imageName := runnerImage
 	if *c.TestTypeDefinition.Type == "browser" {
-		imageName = "grafana/k6:2.2.0-with-browser"
+		imageName = browserRunnerImage
 	}
 
 	return r.writeTestRun(testRunParameters{
