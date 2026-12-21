@@ -1,5 +1,6 @@
 import { expect, test } from "../../fixtures/test";
-import { Melding, sendMelding, slettMelding } from "../../helpers/meldinger";
+import { sendMelding, slettMelding } from "../../helpers/meldinger";
+import { Melding } from "../../pages/arbeidsflate/forside";
 
 // Meldingen testen sender. Bare den slettes, så andre meldinger brukeren har, blir stående.
 let melding: Melding | undefined;

@@ -1,13 +1,12 @@
-import { expect, Page } from "@playwright/test";
+import { Page } from "@playwright/test";
 import { randomUUID } from "crypto";
 
 import { ApiClient } from "../clients";
 import { InitializedCorrespondences } from "../clients/correspondence";
 import { TestUser } from "../config/environment";
+import { Melding } from "../pages/arbeidsflate/forside";
+import { expect } from "./expect";
 import { aktivAktorUuid, innloggetBruker } from "./sesjonsdata";
-
-/** En melding en test har sendt. Tittelen er unik, så meldingen kan kjennes igjen i innboksen. */
-export type Melding = { id: string; tittel: string; tekst: string };
 
 // Meldingstjenesten og avsenderen K6-testene bruker i at23 og tt02, se K6/api/tests/correspondence/commons.js.
 const RESSURS = "bruno-correspondence";

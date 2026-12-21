@@ -1,8 +1,7 @@
-import { expect } from "@playwright/test";
-
 import { ApiClient } from "../clients";
 import { AuthorizedPartyDtoListPaginatedResult } from "../clients/access-management/authorized-parties";
 import { GroupResponse } from "../clients/profil/favorites";
+import { expect } from "./expect";
 
 /** Party UUID-ene til favorittaktørene brukeren `token` tilhører har, slik Profil har dem lagret. */
 export async function hentFavoritter(api: ApiClient, token: string): Promise<string[]> {

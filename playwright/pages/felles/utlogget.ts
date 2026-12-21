@@ -1,6 +1,7 @@
-import { expect, Page } from "@playwright/test";
+import { Page } from "@playwright/test";
 
 import { TestUser } from "../../config/environment";
+import { expect } from "../../helpers/expect";
 import { REDIRECT_TIMEOUT } from "./navigasjon";
 
 /**

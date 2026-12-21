@@ -1,13 +1,20 @@
-import { expect, Locator, Page } from "@playwright/test";
+import { Locator, Page } from "@playwright/test";
 
 import { TestUser } from "../../config/environment";
 import { Sprak } from "../../config/sprak";
-import { Melding } from "../../helpers/meldinger";
+import { expect } from "../../helpers/expect";
 import { Instans } from "../apps/app";
 import { CookiebannerPom } from "../felles/cookiebanner";
 import { MenyPom } from "../felles/meny";
 import { DIALOGPORTEN_INTERVALLER, DIALOGPORTEN_TIMEOUT } from "../felles/navigasjon";
 import { assertFlateUtlogget } from "../felles/utlogget";
+
+/**
+ * En melding en test har sendt, med `sendMelding` i helpers/meldinger.ts. Tittelen er unik, så
+ * meldingen kan kjennes igjen i innboksen. Typen står her, hos innboksen som viser meldingen,
+ * så page objectene ikke trenger API-klientene.
+ */
+export type Melding = { id: string; tittel: string; tekst: string };
 
 // Fra altinn-dialogporten-adapter (StorageDialogportenDataMerger), som lager dialogene for app-instansene.
 const GA_TIL_SKJEMAUTFYLLING: Record<Sprak, string> = {

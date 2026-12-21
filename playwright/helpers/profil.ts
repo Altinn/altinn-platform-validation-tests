@@ -1,7 +1,6 @@
-import { expect } from "@playwright/test";
-
 import { ApiClient } from "../clients";
 import { UserProfile } from "../clients/profil/users";
+import { expect } from "./expect";
 
 /** Postadressen Profil har for brukeren `token` tilhører, slik profilsiden skal vise den. */
 export async function hentPostadresse(api: ApiClient, token: string): Promise<string> {

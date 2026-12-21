@@ -1,7 +1,8 @@
-import { expect, Locator, Page } from "@playwright/test";
+import { Locator, Page } from "@playwright/test";
 
 import { requireEnv, TestUser, Urler } from "../../config/environment";
 import { Sprak } from "../../config/sprak";
+import { expect } from "../../helpers/expect";
 import { InfoportalForsidePom } from "../infoportal/forside";
 import { tilgangsstyringUrl } from "../tilgangsstyring/forside";
 import { AktorvelgerPom } from "./aktorvelger";

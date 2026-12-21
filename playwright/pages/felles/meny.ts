@@ -1,6 +1,7 @@
-import { expect, Locator, Page } from "@playwright/test";
+import { Locator, Page } from "@playwright/test";
 
 import { Sprak } from "../../config/sprak";
+import { expect } from "../../helpers/expect";
 
 /**
  * Headermenyen kommer fra altinn-components, og flatene tar i bruk den nye menyen hver for

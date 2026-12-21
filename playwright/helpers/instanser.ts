@@ -1,7 +1,8 @@
-import { expect, Page } from "@playwright/test";
+import { Page } from "@playwright/test";
 
 import { ApiClient } from "../clients";
 import { Instans } from "../pages/apps/app";
+import { expect } from "./expect";
 import { altinnToken } from "./sesjonsdata";
 
 /**

@@ -1,7 +1,6 @@
-import { expect } from "@playwright/test";
-
 import { ApiClient } from "../clients";
 import { Connection } from "../clients/access-management-bff/types";
+import { expect } from "./expect";
 
 /** Party UUID-en til rettighetshaveren `navn` hos `fra`, slått opp i BFF-en til Tilgangsstyring. */
 export async function rettighetshaverUuid(api: ApiClient, token: string, fra: string, navn: string): Promise<string> {

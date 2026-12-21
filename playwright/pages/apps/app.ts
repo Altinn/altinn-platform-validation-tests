@@ -1,7 +1,8 @@
-import { expect, Locator, Page } from "@playwright/test";
+import { Locator, Page } from "@playwright/test";
 
 import { TestAppConfig, TestUser } from "../../config/environment";
 import { Sprak } from "../../config/sprak";
+import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 
 // Appen legger instansen i urlen: #/instance/{partyId}/{instanceGuid}/...

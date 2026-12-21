@@ -37,9 +37,10 @@ I VS Code-utvidelsen velger du miljø under Projects.
 
 ## Miljøer
 
-Alt som skiller miljøene, står i `miljoer` i `playwright.config.ts`: URLene og om
-innloggingen går via Mockporten. Hvert miljø blir ett project per nettleser og
-språk, for eksempel `at23-chromium-bokmål`, og foreløpig er bare Chrome og bokmål med.
+Alt som skiller miljøene, står i `miljoer` i `config/miljoer.ts`: URLene og om
+innloggingen går via Mockporten. `playwright.config.ts` lager ett project per miljø,
+nettleser og språk, for eksempel `at23-chromium-bokmål`, og foreløpig er bare Chrome og
+bokmål med. Cucumber-testene i `../cucumber` bruker de samme miljøene.
 
 En test sier selv hvilke miljøer den er klar for, med en tag per miljø:
 
@@ -59,18 +60,27 @@ Ett hovedområde per mappe, med en page object per underside:
 tests/tilgangsstyring/               testene for området
 pages/tilgangsstyring/forside.ts     page objects, en fil per underside
 pages/felles/                        meny og innlogging, brukt av alle flatene
-config/                              miljøvariabler og språk
+pages/sider.ts                       alle page objectene for én side, utenom fixturene
+config/                              miljøene, nettleserne, miljøvariablene og språkene
+helpers/testbrukere.ts               testbrukerne fra testdata/
+helpers/expect.ts                    expect for page objectene og hjelperne
 fixtures/arbeidsflate.fixture.ts     én fixture per område: arbeidsflate,
 fixtures/tilgangsstyring.fixture.ts  tilgangsstyring, infoportal og innlogging
 fixtures/infoportal.fixture.ts
 fixtures/innlogging.fixture.ts
-fixtures/testbrukere.fixture.ts      testbrukerne fra testdata/
+fixtures/testbrukere.fixture.ts      én testbruker per test
 fixtures/test.ts                     slår dem sammen med mergeTests
 ```
 
 Hver fixture-fil har ett ansvar og extender `base` fra Playwright, aldri en annen
 fixture-fil. Testene importerer `test` fra `fixtures/test.ts` og ingen andre steder.
 Et nytt ansvar, for eksempel API-klienter, er en ny fil og én linje i `mergeTests`.
+
+Cucumber-testene i `../cucumber` bruker page objectene, `config/` og
+`helpers/testbrukere.ts` utenfor Playwrights test-runner, så de importerer verken
+fixturene eller `playwright.config.ts`, og de starter Chrome med `config/nettlesere.ts`.
+Page objectene og hjelperne tar derfor `expect` fra `helpers/expect.ts`, som venter like
+lenge under begge; lint sier fra i `pages/`.
 
 En test tar sidene den trenger som fixtures, og en ny side er en page object pluss
 ett felt i områdets fixture:

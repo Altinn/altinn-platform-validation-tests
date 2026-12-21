@@ -81,4 +81,19 @@ export default defineConfig(
             ],
         },
     },
+
+    // Cucumber-testene bruker page objectene utenfor test-runneren, der Playwrights expect
+    // venter fem sekunder og ikke det playwright.config.ts sier.
+    {
+        files: ["pages/**/*.ts"],
+        rules: {
+            "no-restricted-imports": ["error", {
+                paths: [{
+                    name: "@playwright/test",
+                    importNames: ["expect"],
+                    message: "Ta expect fra helpers/expect, så page objectet venter like lenge under Cucumber.",
+                }],
+            }],
+        },
+    },
 );
