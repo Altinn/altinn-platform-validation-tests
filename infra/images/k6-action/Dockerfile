@@ -19,7 +19,7 @@ RUN apk upgrade --no-cache && \
     apk add --no-cache git && \
     adduser -D -u 12345 k6-action && \
     install -d -o k6-action -g k6-action /workspace
-COPY --from=registry.k8s.io/kubectl:v1.37.3@sha256:82f06779a0dcd86225ffdb96c005418b9716093a39907a5ecf686d7a22e6b788 /bin/kubectl /usr/local/bin/kubectl
+COPY --from=registry.k8s.io/kubectl:v1.38.0@sha256:7e9c684fa950b451d3e0a1a70f58ed5896873280819abdf83987bddbac65e9c5 /bin/kubectl /usr/local/bin/kubectl
 COPY --from=k6 /usr/bin/k6 /usr/bin/k6
 COPY --from=testudo /usr/local/bin/testudo /usr/local/bin/testudo
 # uid 12345. A pod with runAsNonRoot: true must also set runAsUser: 12345,
