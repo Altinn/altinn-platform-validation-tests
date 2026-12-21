@@ -1,0 +1,97 @@
+name: "Cucumber TT02"
+
+# Runs the Cucumber scenarios in e2e/cucumber against tt02, every weekday
+# morning, and when it is run by hand, and deploys the HTML report to the
+# preview environment tt02 of the Static Web App cucumber-reports, made in
+# infra/cucumber-reports. Anyone in the tenant may read it there after signing
+# in with Entra. Each report replaces the last one, also when a scenario fails.
+#
+# The scenarios in tt02 log in with ID-porten's test users from
+# e2e/felles/testdata, so they need no secrets. The deploy signs in to Azure in
+# the GitHub environment test, which only main may use, so the workflow runs
+# only on main.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "cucumber-tt02"
+  cancel-in-progress: false
+
+jobs:
+  tt02:
+    runs-on: ubuntu-latest
+    environment: test
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: "24.x"
+
+      - name: Dependencies
+        working-directory: e2e
+        run: npm ci --workspace cucumber
+
+      - name: Install Chromium
+        working-directory: e2e/cucumber
+        run: npx playwright install --with-deps chromium
+
+      # The profile ci also writes the report as JSON and JUnit XML, for
+      # metrics later on. Only the HTML report is deployed.
+      - name: Run the scenarios
+        working-directory: e2e/cucumber
+        run: npm run test:tt02 -- -p ci
+
+      # The steps below run also when a scenario failed, as long as there is a
+      # report. The report is the page, with the sign-in configuration of every
+      # environment. The tenant goes into it here, so it is not in the
+      # repository.
+      - name: Put the page together
+        id: page
+        if: ${{ !cancelled() && hashFiles('e2e/cucumber/reports/cucumber.html') != '' }}
+        env:
+          TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          mkdir site
+          cp e2e/cucumber/reports/cucumber.html site/index.html
+          sed "s/__TENANT_ID__/$TENANT_ID/" infra/cucumber-reports/staticwebapp.config.json > site/staticwebapp.config.json
+
+      - name: Log in to Azure
+        id: login
+        if: ${{ !cancelled() && steps.page.outcome == 'success' }}
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The token is read when it is needed, so it is not kept in GitHub.
+      - name: Read the deployment token
+        id: token
+        if: ${{ !cancelled() && steps.login.outcome == 'success' }}
+        run: |
+          token=$(az staticwebapp secrets list --name cucumber-reports --resource-group cucumber-reports-rg --query properties.apiKey --output tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
+      # With the swa CLI, at the version the Static Web App module deploys its
+      # placeholder page with, since the Azure/static-web-apps-deploy action
+      # does not declare an input for a preview environment.
+      - name: Deploy the report to tt02
+        if: ${{ !cancelled() && steps.token.outcome == 'success' }}
+        env:
+          SWA_CLI_DEPLOYMENT_TOKEN: ${{ steps.token.outputs.token }}
+        run: npx --yes @azure/static-web-apps-cli@2.0.10 deploy site --env tt02 --swa-config-location site

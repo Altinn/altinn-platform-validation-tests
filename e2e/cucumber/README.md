@@ -24,6 +24,21 @@ Rapporten skrives til `reports/cucumber.html`, med et skjermbilde av siden når 
 scenario feiler. Et scenario som feiler, prøves én gang til, som i Playwright.
 `npm run validate` linter og typesjekker stegene og page objectene de bruker.
 
+Profilen `ci` skriver resultatet også som JSON og JUnit-XML, for automatisering:
+
+```bash
+npm run test:tt02 -- -p ci              # reports/cucumber.html, .json og .xml
+```
+
+## Kjøringen i GitHub
+
+Workflowen [Cucumber TT02](../../.github/workflows/cucumber-tt02.yml) kjører
+scenariene mot tt02 hver hverdagsmorgen, og kan startes for hånd fra main. Den
+laster opp HTML-rapporten til forhåndsvisningsmiljøet `tt02` i Static Web Appen
+`cucumber-reports`, der den som er i tenanten kan lese den etter å ha logget inn
+med Entra. Hver rapport erstatter den forrige. Infrastrukturen står i
+[infra/cucumber-reports](../../infra/cucumber-reports/README.md).
+
 ## Miljøer
 
 Profilene i `cucumber.json` velger miljø. Taggen, for eksempel `@at23`, bestemmer
