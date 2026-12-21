@@ -61,6 +61,9 @@ export class AltinnWorld extends World<{ miljo?: string }> {
     // Flaten brukeren står på, så stegene vet hvilke som er "de andre".
     navarendeFlate?: Flate;
 
+    // Fanen en lenke åpnet, for steget som sjekker den. Den lukkes med konteksten.
+    nyFane?: Page;
+
     async start(miljo: Miljo, testId: string) {
         this.context = await nyKontekst(browser);
         this.page = await this.context.newPage();
