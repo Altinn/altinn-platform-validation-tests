@@ -1,5 +1,7 @@
 import runTlsValid, { setup as setupTlsValid } from "./tls-valid.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage.
  *

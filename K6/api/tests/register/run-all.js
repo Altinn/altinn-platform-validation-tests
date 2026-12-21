@@ -4,6 +4,8 @@ import runLookUpOnIdportenEmail from "./look-up-on-idporten-email.js";
 import runLookUpOnUsername from "./look-up-on-username.js";
 import { setup as runLookUpOnUsernameSetup } from "./look-up-on-username.js";
 
+export { handleSummary } from "../../../summary.js";
+
 export function setup() {
     return {
         "runLookUpOnUsername": runLookUpOnUsernameSetup(),

@@ -19,11 +19,13 @@ recipe for each file that is made with testudo today.
 
 testudo also makes the Kubernetes manifests that run the K6 tests in the k6
 cluster and starts them, see [k6 generate](#k6-generate) and
-[k6 apply](#k6-apply). `k6 generate`, `k6 apply`, [serve](#api) and
+[k6 apply](#k6-apply), and runs the `run-all.js` of test folders in the k6
+cluster, with a summary of the results, see
+[k6 run-all](#k6-run-all). `k6 generate`, `k6 apply`, [serve](#api) and
 [notify playwright](#notify-playwright) are used in automation. The slim
-build, which is the one to use on your own machine, leaves them out, see
-[Download](#download). The server build, in the testudo-server image, has
-only `serve` and `version`, see [API](#api).
+build, which is the one to use on your own machine, leaves them out, and
+`k6 run-all` with them, see [Download](#download). The server build, in the
+testudo-server image, has only `serve` and `version`, see [API](#api).
 
 - [Install](#install)
 - [Configuration](#configuration)
@@ -37,6 +39,7 @@ only `serve` and `version`, see [API](#api).
 - [Recipes for K6 setup](#recipes-for-k6-setup)
 - [k6 generate](#k6-generate)
 - [k6 apply](#k6-apply)
+- [k6 run-all](#k6-run-all)
 - [version](#version)
 - [What testudo does not do](#what-testudo-does-not-do)
 - [Development](#development)
@@ -1185,6 +1188,103 @@ finished. Keep the whole run shorter than the schedule of the file: the
 CronJobs do not start a run while the one before is still going, so the next
 one is skipped. `apply` waits up to `--timeout` for each test.
 
+## k6 run-all
+
+Only in the full build, see [Download](#download).
+
+Runs the `run-all.js` of one or more test folders under `K6/` in the k6
+cluster, and sums up the results when all have run. Every test folder has a
+`run-all.js` that runs each test in the folder once, which is the quick way to
+see whether a change to something the tests share broke anything. The folders
+run one after the other, each as its own TestRun, and testudo exits with a
+non-zero code when one of them failed.
+
+Run it from the root of the repository. `k6` and `kubectl` must be on PATH,
+with access to the cluster. `--environment` is required, and `--context`
+picks the kubeconfig context:
+
+```bash
+testudo k6 run-all --environment at23 --context k6tests-cluster K6/api/tests/portaler K6/api/tests/access-management/enduser/activity-log
+```
+
+Arguments after `--` are given to k6, e.g. `-- --quiet` to leave out the
+progress, or `-- -e KEY=VALUE`. A path to a `run-all.js` is taken as its
+folder. To run one folder on your own machine, use
+`k6 run K6/api/tests/<folder>/run-all.js` with the env script of the
+environment loaded, see [K6/example_env](../../K6/example_env/README.md).
+
+For each folder, testudo makes the k6 archive of the `run-all.js`, a ConfigMap
+and a TestRun in `.run-all/<n>-<folder>/`, which is emptied first, applies
+them, and prints the logs of the runner while it runs, as
+[`k6 apply --follow`](#one-test-at-a-time) does. It waits up to `--timeout`
+(30 minutes by default) for each folder. A TestRun that ends in stage `error`
+or runs out of time fails the folder, and one that runs out of time is left
+running.
+
+Every `run-all.js` exports the `handleSummary` in
+[K6/summary.js](../../K6/summary.js), with
+`export { handleSummary } from "<path>/summary.js";`. It prints the usual k6
+summary, and after it one line with the checks, the thresholds and the HTTP
+requests as JSON, which testudo reads from the logs and leaves out of what it
+prints. A new `run-all.js` must export it too, or testudo fails it with
+`k6 printed no summary`.
+
+### Summary
+
+When all the folders have run, testudo prints:
+
+```text
+testudo k6 run-all summary
+  environment:    at23
+  duration:       1m23s
+  run-all.js:     2 ran, 1 passed, 1 failed
+  checks:         131 ran, 128 passed, 3 failed
+  HTTP requests:  88 sent, 4 failed
+
+RESULT  CHECKS  FAILED  REQUESTS  FAILED  DURATION  FOLDER
+passed  45      0       30        2       12.3s     K6/api/tests/portaler
+FAILED  86      3       58        2       51.7s     K6/api/tests/access-management/enduser/activity-log
+
+FAILED: K6/api/tests/access-management/enduser/activity-log (TestRun at23-1700000000000-abcde, namespace access-management)
+  - check failed 3 of 6 times: G > H > Status is 200
+  - threshold crossed: checks rate>0.99
+```
+
+| Line | What it counts |
+| --- | --- |
+| `run-all.js` | The folders that ran, and how many passed and failed. |
+| `checks` | Every time a `check()` ran, passed or failed, as k6 counts them. A check that runs in a loop counts once for each time. The failed checks are listed with their groups, outermost first. |
+| `HTTP requests` | The requests the tests sent, and those k6 counts in `http_req_failed`: no response, or a status that is not 2xx or 3xx. A test that expects a 4xx gets one, so a failed request alone does not fail the `run-all.js`. |
+
+A `run-all.js` passes when its TestRun finished, at least one check ran, every
+check passed and every threshold held. When setup fails, no check runs and the
+error is in the log of the runner above the summary.
+
+The summary counts checks, not tests: the tests in a `run-all.js` run in one
+k6 iteration, and k6 does not know which test a check belongs to. The
+duration in the table is how long k6 ran, and in the header how long the whole
+run took.
+
+### The TestRun
+
+The TestRun is made like the one [k6 generate](#k6-generate) makes for a
+functional test, with one runner in the default node pool, and with these
+differences:
+
+- The namespace is the one in the config files (`functional.yaml`,
+  `smoke.yaml` and so on) in the folder and the folders below it. `--namespace`
+  picks another, and must be given when they have none or more than one.
+- The runner gets the secrets those config files give their tests in the
+  environment, also for tests that are not enabled there, the token generator
+  credentials, and each secret given with `--secret`. The secrets are optional,
+  so a secret that does not exist in the namespace is left out and the test
+  still starts.
+- The metrics are not sent to Prometheus, so the run does not show in Grafana
+  or count in the SLOs, and nothing is posted to Slack.
+- The test id is `<environment>-run-all-<folder>`, the test name `run-all`, and
+  the ConfigMap is `run-all-<TestRun name>`, so two runs at the same time do
+  not overwrite each other. The cleaner deletes them as it deletes the others.
+
 ## version
 
 Shows which build of testudo you have: the variant, the release it is from,
@@ -1236,7 +1336,7 @@ make fmt      # formats the code
 | `cmd/` | The root command and `version`. `commands_full.go`, `commands_slim.go` and `commands_server.go` say which commands each build has, and are the only files with a build constraint. |
 | `cmd/find/` | `find persons`, `find organizations` and `find roles`: their flags and help. |
 | `cmd/serve/` | `serve`: the API, and in `metrics.go` its metrics. |
-| `cmd/notify/`, `cmd/k6/` | `notify playwright`, `k6 generate` and `k6 apply`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
+| `cmd/notify/`, `cmd/k6/` | `notify playwright`, `k6 generate`, `k6 apply` and `k6 run-all`. Only `commands_full.go` imports `notify` and `k6`. `find` is imported by it and `commands_slim.go`, and `serve` by it and `commands_server.go`, so each build contains only its own commands. |
 | `internal/finder/` | What `find` and `serve` share: the options of each find command, their checks, the CSV columns, and the run that fetches and prints the result. |
 | `internal/output/` | Text, JSON and CSV output, the columns as JSON paths, and `--out`. |
 | `internal/clients/` | Sets up the Tenor and Register clients from the configuration. |
@@ -1247,12 +1347,14 @@ make fmt      # formats the code
 | `internal/maskinporten/`, `internal/platformtoken/` | Tokens for Tenor and Register. |
 | `internal/config/` | Reads `~/.testudo.yaml` and environment variables. |
 | `internal/playwright/`, `internal/slack/` | Reading the Playwright report and sending to Slack, for `notify playwright`. |
-| `internal/k6manifest/` | Reads the K6 config files and makes the manifests for `k6 generate`. `testrun.go` makes the TestRun. `apply.go` applies them for `k6 apply`, with kubectl; its tests use a fake kubectl, so they need no cluster. `assets/` has the default load profile for each test type and the k6 cluster config. `testdata/` has example config files and the expected output, made at a fixed time (1700000000000 in Unix milliseconds) so the timestamps and TestRun names in it are as they are. The expected TestRun and CronJob files were made with jsonnet, so the tests compare them as JSON values, not as text. |
+| `internal/k6manifest/` | Reads the K6 config files and makes the manifests for `k6 generate`. `testrun.go` makes the TestRun. `apply.go` applies them for `k6 apply`, with kubectl; its tests use a fake kubectl, so they need no cluster. `runall.go` makes the TestRun for `k6 run-all`, and reads the namespace and secrets from the config files of a folder. `assets/` has the default load profile for each test type and the k6 cluster config. `testdata/` has example config files and the expected output, made at a fixed time (1700000000000 in Unix milliseconds) so the timestamps and TestRun names in it are as they are. The expected TestRun and CronJob files were made with jsonnet, so the tests compare them as JSON values, not as text. |
+| `internal/k6runall/` | Runs the `run-all.js` of folders in the k6 cluster for `k6 run-all`, and makes the summary from the line `K6/summary.js` prints. Its tests use a fake kubectl. `testdata/cluster/` is a folder with config files; `testdata/summary/` has a `run-all.js` that exports that `handleSummary`, which a test runs with k6, so it fetches the k6-summary jslib. |
 | `internal/tools/` | Checks that the programs a command runs, such as k6 and kubectl, are on PATH. A command calls `tools.Require` before it starts. |
 | `internal/buildinfo/` | The commit, commit time and Go version Go recorded in the binary, for `version`. |
 
-`TestGenerate` in `internal/k6manifest/` runs k6, and fails when it is not on
-PATH. Install k6 before you run the tests.
+`TestGenerate` and `TestWriteRunAll` in `internal/k6manifest/`, and the tests
+in `internal/k6runall/`, run k6, and fail when it is not on PATH. Install k6
+before you run the tests.
 
 `internal/parties/personroles_by_unit_type.go`, the roles persons have in each
 unit type, is made from Tenor. `--role` without `--unit-type` searches the

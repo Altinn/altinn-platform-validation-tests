@@ -2,6 +2,8 @@ import runExportContactPoints, { setup as setupExportContactPoints } from "./exp
 import runGetOrgs, { setup as setupGetOrgs } from "./get-orgs.js";
 import runGetUpdatedResources, { setup as setupGetUpdatedResources } from "./get-updated-resources.js";
 
+export { handleSummary } from "../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings.
  *

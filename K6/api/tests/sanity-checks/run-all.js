@@ -1,6 +1,8 @@
 import backendsReturn401 from "./backends-return-401.js";
 import runTokenGenerators, { setup } from "./token-generators.js";
 
+export { handleSummary } from "../../../summary.js";
+
 export { setup };
 
 /**

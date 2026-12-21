@@ -3,6 +3,8 @@ import runIpv4Test, { setup as setupIpv4Test } from "./ipv4-test.js";
 import runIpv6Test, { setup as setupIpv6Test } from "./ipv6-test.js";
 import runTlsValid, { setup as setupTlsValid } from "./tls-valid.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 /**
  * k6 setup stage. Runs the setup each test in the folder brings, keeping the
  * results apart so a test still gets exactly the data it declared.

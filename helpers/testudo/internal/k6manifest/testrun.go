@@ -81,6 +81,14 @@ type testRunParameters struct {
 	// the TestRun for run: sequential, see runAnnotation.
 	run   RunMode
 	order int
+	// noPrometheus leaves out the Prometheus output, so the metrics of the
+	// test do not reach Grafana. testudo k6 run-all sets it.
+	noPrometheus bool
+	// optionalSecrets lets the runners start when a secret in
+	// secretReferences does not exist in the namespace. testudo k6 run-all
+	// sets it, since it takes the secrets from all the config files of a
+	// folder.
+	optionalSecrets bool
 }
 
 // testRun is the TestRun resource (k6.io/v1alpha1) of the k6 operator, with
@@ -135,7 +143,8 @@ type envFromSource struct {
 }
 
 type nameRef struct {
-	Name string `json:"name"`
+	Name     string `json:"name"`
+	Optional bool   `json:"optional,omitempty"`
 }
 
 // newTestRun makes the TestRun for one test.
@@ -174,6 +183,10 @@ func newTestRun(p testRunParameters, cluster k6Cluster) (testRun, error) {
 		"TESTFILENAME":                  p.testFilename,
 		"TEST_SCOPE":                    p.testScope,
 	}
+	if p.noPrometheus {
+		delete(env, "K6_PROMETHEUS_RW_SERVER_URL")
+		delete(env, "K6_PROMETHEUS_RW_TREND_STATS")
+	}
 	for _, e := range p.extraEnvVars {
 		env[*e.Name] = *e.Value
 	}
@@ -197,9 +210,13 @@ func newTestRun(p testRunParameters, cluster k6Cluster) (testRun, error) {
 	}
 	// cleanup: 'post' is not set. It seemed a bit too aggressive; some metrics
 	// did not have time to be flushed.
+	output := "--out experimental-prometheus-rw "
+	if p.noPrometheus {
+		output = ""
+	}
 	tr.Spec.Arguments = strings.Trim(fmt.Sprintf(
-		"--tag testid=%s --tag namespace=%s --tag deploy_env=%s --tag test_name=%s --tag test_scope=%s --out experimental-prometheus-rw %s",
-		testid, p.namespace, p.environment, p.testName, p.testScope, p.extraCLIArgs,
+		"--tag testid=%s --tag namespace=%s --tag deploy_env=%s --tag test_name=%s --tag test_scope=%s %s%s",
+		testid, p.namespace, p.environment, p.testName, p.testScope, output, p.extraCLIArgs,
 	), " ")
 	tr.Spec.Parallelism = p.parallelism
 	tr.Spec.Script.ConfigMap.Name = p.configMapName
@@ -211,7 +228,7 @@ func newTestRun(p testRunParameters, cluster k6Cluster) (testRun, error) {
 	}
 	run.EnvFrom = []envFromSource{{ConfigMapRef: &nameRef{Name: "deploy-environments-" + p.environment}}}
 	for _, s := range p.secretReferences {
-		run.EnvFrom = append(run.EnvFrom, envFromSource{SecretRef: &nameRef{Name: s}})
+		run.EnvFrom = append(run.EnvFrom, envFromSource{SecretRef: &nameRef{Name: s, Optional: p.optionalSecrets}})
 	}
 	run.Image = p.imageName
 	run.Metadata.Labels = labels

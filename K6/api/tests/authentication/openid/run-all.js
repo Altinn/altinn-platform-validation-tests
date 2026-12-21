@@ -1,6 +1,8 @@
 import { setup } from "./commons.js";
 import runOpenidDiscovery from "./openid-discovery.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup };
 
 /**

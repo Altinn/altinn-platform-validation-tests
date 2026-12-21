@@ -1,5 +1,7 @@
 import runOpenClientAdmin, { setup } from "./open-client-admin.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup };
 
 /**

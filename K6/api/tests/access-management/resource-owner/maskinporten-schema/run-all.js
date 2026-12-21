@@ -1,5 +1,7 @@
 import runGetMaskinportenSchemaDelegations, { setup } from "./get-maskinporten-schema-delegations.js";
 
+export { handleSummary } from "../../../../../summary.js";
+
 export { setup };
 
 /**

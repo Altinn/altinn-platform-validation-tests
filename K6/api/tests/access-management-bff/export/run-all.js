@@ -1,5 +1,7 @@
 import runDelegationExport, { setup } from "./delegation-export.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup };
 
 /**

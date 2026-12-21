@@ -1,6 +1,8 @@
 import { setup } from "./commons.js";
 import runExchangeMaskinportenToken from "./exchange-maskinporten-token.js";
 
+export { handleSummary } from "../../../../summary.js";
+
 export { setup };
 
 /**
