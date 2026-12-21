@@ -1,0 +1,139 @@
+import "../../../playwright/config/dotenv";
+
+import { After, AfterAll, Before, BeforeAll, setDefaultTimeout, setWorldConstructor, Status, World } from "@cucumber/cucumber";
+import { rmSync } from "fs";
+import path from "path";
+
+import { TestUser } from "../../../playwright/config/environment";
+import { miljoer, MiljoNavn } from "../../../playwright/config/miljoer";
+import { Browser, BrowserContext, nyKontekst, Page, startChrome } from "../../../playwright/config/nettlesere";
+import { Sprak } from "../../../playwright/config/sprak";
+import { Testbrukere } from "../../../playwright/helpers/testbrukere";
+import { lagSider, SideOppsett, Sider } from "../../../playwright/pages/sider";
+import { Flate } from "./flater";
+
+// Cucumbers standard er fem sekunder per steg, og en innlogging via ID-porten eller en
+// runde innom alle flatene tar lengre tid enn det. Playwright-testene har 60 sekunder.
+setDefaultTimeout(60_000);
+
+// Reservasjonene til testbrukerne, slik Playwright har dem i output-mappa si. De slettes
+// ved start, så de gjelder én kjøring.
+const RESERVASJONER = path.join(__dirname, "..", "..", "test-results", ".testbrukere");
+
+// Bare Chrome og bokmål inntil videre, som i Playwright-testene.
+const SPRAK = Sprak.Bokmaal;
+
+type Miljo = SideOppsett & { navn: MiljoNavn };
+
+/** Miljøet profilen har valgt, fra de samme miljøene som Playwright-testene kjører mot. */
+function lesMiljo(navn: unknown): Miljo {
+    if (typeof navn !== "string" || !navn) {
+        throw new Error("Velg miljø med en profil, for eksempel npm run test:at23.");
+    }
+    if (!(navn in miljoer)) {
+        throw new Error(`Ukjent miljø ${navn}; miljøene står i playwright/config/miljoer.ts.`);
+    }
+
+    const { urler, mockporten, testAppConfig } = miljoer[navn as MiljoNavn];
+    return { navn: navn as MiljoNavn, urler, mockporten, testAppConfig: testAppConfig(SPRAK), sprak: SPRAK };
+}
+
+/** Det stegene kan gjøre med en flate. */
+export type FlateSteg = {
+    loggInn(): Promise<void>;
+    gaTilViaMenyen(): Promise<void>;
+    gaTilDirekte(): Promise<void>;
+    assertInnlogget(): Promise<void>;
+    assertUtlogget(): Promise<void>;
+};
+
+/**
+ * Ett scenario: en egen nettleserkontekst, en egen testbruker og page objectene fra
+ * Playwright-testene.
+ */
+export class AltinnWorld extends World<{ miljo?: string }> {
+    context!: BrowserContext;
+    page!: Page;
+    user!: TestUser;
+    sider!: Sider;
+    flater!: Record<Flate, FlateSteg>;
+
+    // Flaten brukeren står på, så stegene vet hvilke som er "de andre".
+    navarendeFlate?: Flate;
+
+    async start(miljo: Miljo, testId: string) {
+        this.context = await nyKontekst(browser);
+        this.page = await this.context.newPage();
+
+        [this.user] = new Testbrukere(miljo.navn, path.join(RESERVASJONER, miljo.navn), testId)
+            .reserver("privatPersonUtenVirksomhet", 1);
+        this.log(`Testbruker: ${this.user.name}`);
+
+        const { user } = this;
+        const sider = lagSider(this.page, miljo);
+        const { innlogging, meny } = sider;
+
+        this.sider = sider;
+        this.flater = {
+            arbeidsflaten: {
+                // Starter på infoportalens "Logg inn" og lander på arbeidsflaten.
+                loggInn: () => innlogging.loggInnViaArbeidsflate(user),
+                gaTilViaMenyen: () => meny.gaTilInnboks(),
+                gaTilDirekte: () => sider.arbeidsflate.navigateTo(),
+                assertInnlogget: () => sider.arbeidsflate.assertLoggedIn(),
+                assertUtlogget: () => sider.arbeidsflate.assertLoggedOut(user),
+            },
+            profilen: {
+                // Profilen har ingen egen innloggingsknapp, så den nås med en lenke, som fra et varsel.
+                loggInn: () => innlogging.loggInnFraDyplenke(sider.arbeidsflateProfil.url, user),
+                gaTilViaMenyen: () => meny.gaTilProfil(),
+                gaTilDirekte: () => sider.arbeidsflateProfil.navigateTo(),
+                assertInnlogget: () => sider.arbeidsflateProfil.assertLoggedIn(),
+                assertUtlogget: () => sider.arbeidsflateProfil.assertLoggedOut(user),
+            },
+            tilgangsstyring: {
+                loggInn: () => innlogging.loggInnViaTilgangsstyring(user),
+                gaTilViaMenyen: () => meny.gaTilTilgangsstyring(),
+                gaTilDirekte: () => sider.tilgangsstyring.navigateTo(),
+                assertInnlogget: () => sider.tilgangsstyring.assertLoggedIn(),
+                assertUtlogget: () => sider.tilgangsstyring.assertLoggedOut(user),
+            },
+            infoportalen: {
+                loggInn: () => {
+                    throw new Error("Innloggingen fra infoportalen lander på arbeidsflaten; bruk arbeidsflaten.");
+                },
+                // "Altinn"-logoen i headeren går til infoportalens forside på alle flatene.
+                gaTilViaMenyen: () => meny.gaTilForsiden(),
+                gaTilDirekte: () => sider.infoportal.navigateTo(),
+                assertInnlogget: () => sider.infoportal.assertLoggedIn(user),
+                assertUtlogget: () => sider.infoportal.assertLoggedOut(user),
+            },
+        };
+    }
+}
+
+setWorldConstructor(AltinnWorld);
+
+let miljo: Miljo;
+let browser: Browser;
+
+BeforeAll(async function () {
+    miljo = lesMiljo(this.parameters.miljo);
+    rmSync(RESERVASJONER, { recursive: true, force: true });
+    browser = await startChrome();
+});
+
+AfterAll(async function () {
+    await browser?.close();
+});
+
+Before(async function (this: AltinnWorld, { testCaseStartedId }) {
+    await this.start(miljo, testCaseStartedId);
+});
+
+After(async function (this: AltinnWorld, { result }) {
+    if (result?.status === Status.FAILED && this.page) {
+        this.attach(await this.page.screenshot({ fullPage: true }), "image/png");
+    }
+    await this.context?.close();
+});
