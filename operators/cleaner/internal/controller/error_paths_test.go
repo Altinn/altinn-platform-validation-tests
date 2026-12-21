@@ -63,7 +63,7 @@ type errorPathCase struct {
 func expiredMeta(name string) metav1.ObjectMeta {
 	return metav1.ObjectMeta{
 		Name:      name,
-		Namespace: "default",
+		Namespace: testNamespace,
 		CreationTimestamp: metav1.NewTime(
 			time.Now().UTC().Add(
 				-(DeletionThreshold + 10*time.Minute),
@@ -147,7 +147,7 @@ var errorPathCases = []errorPathCase{
 		expired: func() client.Object {
 			meta := expiredMeta("expired-configmap")
 			meta.Labels = map[string]string{
-				"generation_timestamp": strconv.FormatInt(
+				labelGenerationTimestamp: strconv.FormatInt(
 					time.Now().UTC().AddDate(0, -2, 0).UnixMilli(),
 					10,
 				),

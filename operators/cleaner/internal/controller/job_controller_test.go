@@ -62,8 +62,8 @@ var _ = Describe("Job Controller", func() {
 		It("should successfully reconcile without an error", func() {
 			result, err := reconciler.Reconcile(ctx, ctrl.Request{
 				NamespacedName: types.NamespacedName{
-					Namespace: "default",
-					Name:      "does-not-exist",
+					Namespace: testNamespace,
+					Name:      missingName,
 				},
 			})
 
@@ -167,7 +167,7 @@ var _ = Describe("Job Controller", func() {
 			job := &batchv1.Job{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "young-job",
-					Namespace: "default",
+					Namespace: testNamespace,
 					CreationTimestamp: metav1.NewTime(
 						time.Now().UTC().Add(
 							-(DeletionThreshold - minutesUntilDeletion),
@@ -253,7 +253,7 @@ var _ = Describe("Job Controller", func() {
 			job := &batchv1.Job{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      name,
-					Namespace: "default",
+					Namespace: testNamespace,
 					CreationTimestamp: metav1.NewTime(
 						time.Now().UTC().Add(
 							-(DeletionThreshold - minutesUntilDeletion),
@@ -367,7 +367,7 @@ func agedJob(name string, age time.Duration, conditions ...batchv1.JobCondition)
 	return &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              name,
-			Namespace:         "default",
+			Namespace:         testNamespace,
 			CreationTimestamp: metav1.NewTime(time.Now().UTC().Add(-age)),
 		},
 		Status: batchv1.JobStatus{Conditions: conditions},

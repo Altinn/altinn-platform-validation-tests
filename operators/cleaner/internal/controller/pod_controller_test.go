@@ -61,8 +61,8 @@ var _ = Describe("Pod Controller", func() {
 		It("should successfully reconcile without an error", func() {
 			result, err := reconciler.Reconcile(ctx, ctrl.Request{
 				NamespacedName: types.NamespacedName{
-					Namespace: "default",
-					Name:      "does-not-exist",
+					Namespace: testNamespace,
+					Name:      missingName,
 				},
 			})
 
@@ -77,7 +77,7 @@ var _ = Describe("Pod Controller", func() {
 				pod := &corev1.Pod{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "old-pod",
-						Namespace: "default",
+						Namespace: testNamespace,
 						CreationTimestamp: metav1.Time{
 							Time: time.Now().UTC().Add(
 								-(DeletionThreshold + time.Minute),
@@ -125,7 +125,7 @@ var _ = Describe("Pod Controller", func() {
 			pod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "young-pod",
-					Namespace: "default",
+					Namespace: testNamespace,
 					CreationTimestamp: metav1.Time{
 						Time: time.Now().UTC().Add(
 							-(DeletionThreshold - minutesUntilDeletion),
@@ -172,7 +172,7 @@ var _ = Describe("Pod Controller", func() {
 			pod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "threshold-pod",
-					Namespace: "default",
+					Namespace: testNamespace,
 					CreationTimestamp: metav1.Time{
 						Time: time.Now().UTC().Add(
 							-DeletionThreshold,
@@ -216,7 +216,7 @@ var _ = Describe("Pod Controller", func() {
 				pod := &corev1.Pod{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "old-running-pod",
-						Namespace: "default",
+						Namespace: testNamespace,
 						CreationTimestamp: metav1.Time{
 							Time: time.Now().UTC().Add(
 								-(DeletionThreshold + time.Minute),

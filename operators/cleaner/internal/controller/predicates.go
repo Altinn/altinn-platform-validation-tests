@@ -21,7 +21,15 @@ func hasTargetLabels(labels map[string]string) bool {
 	// label. testudo makes them, also in the CronJobs; the generator in
 	// altinn-platform, which the ad-hoc breakpoint workflows still run,
 	// writes k6-action-image.
-	return labels["app"] == "k6" ||
-		labels["generated-by"] == "testudo" ||
-		labels["generated-by"] == "k6-action-image"
+	return labels[labelApp] == "k6" ||
+		labels[labelGeneratedBy] == generatedByTestudo ||
+		labels[labelGeneratedBy] == "k6-action-image"
 }
+
+// Labels the cleaner reads, and the values it looks for.
+const (
+	labelApp                 = "app"
+	labelGeneratedBy         = "generated-by"
+	labelGenerationTimestamp = "generation_timestamp"
+	generatedByTestudo       = "testudo"
+)
