@@ -12,7 +12,7 @@ FROM grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c
 FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS xk6
 ARG TARGETARCH
 # renovate: datasource=github-releases depName=grafana/xk6 extractVersion=^v(?<version>.*)$
-ARG XK6_VERSION=1.5.1
+ARG XK6_VERSION=1.5.3
 # renovate: datasource=github-releases depName=grafana/xk6-dns extractVersion=^v(?<version>.*)$
 ARG XK6_DNS_VERSION=1.2.2
 # renovate: datasource=github-releases depName=grafana/xk6-tls extractVersion=^v(?<version>.*)$
