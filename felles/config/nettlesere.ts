@@ -16,8 +16,6 @@ export const nettlesere = {
 
 /**
  * Starter Chrome for tester som kjører utenfor Playwrights test-runner, som Cucumber-testene.
- * Da bruker de Playwright fra dette prosjektet og ikke en egen kopi, og det må de: Playwright
- * nekter å bli lastet to ganger i samme prosess.
  */
 export function startChrome(): Promise<Browser> {
     return chromium.launch();

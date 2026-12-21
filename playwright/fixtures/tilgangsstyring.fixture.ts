@@ -1,8 +1,7 @@
 import { test as base } from "@playwright/test";
-
-import { Urler } from "../config/environment";
-import { Sprak } from "../config/sprak";
-import { TilgangsstyringForsidePom } from "../pages/tilgangsstyring/forside";
+import { Urler } from "felles/config/environment";
+import { Sprak } from "felles/config/sprak";
+import { TilgangsstyringForsidePom } from "felles/pages/tilgangsstyring/forside";
 
 export const tilgangsstyringFixture = base.extend<{
     tilgangsstyring: TilgangsstyringForsidePom;

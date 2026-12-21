@@ -4,7 +4,12 @@ on:
     branches:
       - "main"
     paths:
+      - "felles/**"
       - "playwright/**"
+      - "cucumber/**"
+      - "package.json"
+      - "package-lock.json"
+      - "eslint.config.ts"
 
 run-name: "linting"
 permissions:
@@ -21,10 +26,9 @@ jobs:
         with:
           node-version: "24.x"
 
+      # Lints and typechecks every workspace: felles, playwright and cucumber.
       - name: "Dependencies"
-        working-directory: "playwright"
-        run: "npm install"
+        run: "npm ci"
 
       - name: "Lint Code"
-        working-directory: "playwright"
         run: "npm run validate"

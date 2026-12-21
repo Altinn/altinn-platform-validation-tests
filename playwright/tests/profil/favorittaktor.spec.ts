@@ -1,7 +1,8 @@
+import { fjernNyeFavoritter, hentFavoritter, hentPartyUuid } from "felles/helpers/favoritter";
+import { hentPostadresse } from "felles/helpers/profil";
+import { altinnToken } from "felles/helpers/sesjonsdata";
+
 import { expect, test } from "../../fixtures/test";
-import { fjernNyeFavoritter, hentFavoritter, hentPartyUuid } from "../../helpers/favoritter";
-import { hentPostadresse } from "../../helpers/profil";
-import { altinnToken } from "../../helpers/sesjonsdata";
 
 // Favorittene brukeren hadde før testen, og tokenet de ble lest med. Bare favoritten testen
 // legger til, fjernes etterpå, så favoritter brukeren hadde fra før, blir stående.

@@ -1,10 +1,9 @@
 import { test as base } from "@playwright/test";
-
-import { Urler } from "../config/environment";
-import { Sprak } from "../config/sprak";
-import { ArbeidsflateAktorerPom } from "../pages/arbeidsflate/aktorer";
-import { ArbeidsflateForsidePom } from "../pages/arbeidsflate/forside";
-import { ArbeidsflateProfilPom } from "../pages/arbeidsflate/profil";
+import { Urler } from "felles/config/environment";
+import { Sprak } from "felles/config/sprak";
+import { ArbeidsflateAktorerPom } from "felles/pages/arbeidsflate/aktorer";
+import { ArbeidsflateForsidePom } from "felles/pages/arbeidsflate/forside";
+import { ArbeidsflateProfilPom } from "felles/pages/arbeidsflate/profil";
 
 export const arbeidsflateFixture = base.extend<{
     arbeidsflate: ArbeidsflateForsidePom;

@@ -1,6 +1,7 @@
+import { slettInstans } from "felles/helpers/instanser";
+import { Instans } from "felles/pages/apps/app";
+
 import { expect, test } from "../../fixtures/test";
-import { slettInstans } from "../../helpers/instanser";
-import { Instans } from "../../pages/apps/app";
 
 // Instansen testen oppretter og sender inn. Bare den slettes, så andre instanser brukeren har, blir stående.
 let instans: Instans | undefined;

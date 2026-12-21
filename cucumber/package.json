@@ -7,15 +7,17 @@
     "test:at23": "cucumber-js -p default -p at23",
     "test:tt02": "cucumber-js -p default -p tt02",
     "test:prod": "cucumber-js -p default -p prod",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "validate": "npm run lint && npm run typecheck"
   },
   "author": "",
   "license": "ISC",
   "description": "",
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
-    "@types/node": "26.6.12",
-    "tsx": "4.23.16",
-    "typescript": "6.0.3"
+    "@playwright/test": "1.66.1",
+    "felles": "*",
+    "tsx": "4.23.16"
   }
 }

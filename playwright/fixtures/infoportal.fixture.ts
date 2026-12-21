@@ -1,8 +1,7 @@
 import { test as base } from "@playwright/test";
-
-import { Urler } from "../config/environment";
-import { Sprak } from "../config/sprak";
-import { InfoportalForsidePom } from "../pages/infoportal/forside";
+import { Urler } from "felles/config/environment";
+import { Sprak } from "felles/config/sprak";
+import { InfoportalForsidePom } from "felles/pages/infoportal/forside";
 
 export const infoportalFixture = base.extend<{
     infoportal: InfoportalForsidePom;

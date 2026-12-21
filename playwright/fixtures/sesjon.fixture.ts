@@ -1,8 +1,7 @@
 import { BrowserContext, Page, test as base } from "@playwright/test";
-
-import { TestAppConfig, Urler } from "../config/environment";
-import { Sprak } from "../config/sprak";
-import { lagSider, Sider } from "../pages/sider";
+import { TestAppConfig, Urler } from "felles/config/environment";
+import { Sprak } from "felles/config/sprak";
+import { lagSider, Sider } from "felles/pages/sider";
 
 /** En egen nettleserøkt, med sine egne cookies, ved siden av testens `page`. */
 export type Sesjon = Sider & { page: Page };

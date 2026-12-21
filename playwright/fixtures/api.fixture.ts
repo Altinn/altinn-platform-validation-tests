@@ -1,7 +1,6 @@
 import { test as base } from "@playwright/test";
-
-import { ApiClient } from "../clients";
-import { Urler } from "../config/environment";
+import { ApiClient } from "felles/clients";
+import { Urler } from "felles/config/environment";
 
 export const apiFixture = base.extend<{
     api: ApiClient;

@@ -6,19 +6,19 @@ infoportalen.
 ## Kom i gang
 
 ```bash
+cd ..                                    # npm install i roten, for alle arbeidsområdene
 npm install
+cp felles/.env.example felles/.env
+cd playwright
 npx playwright install
-cp .env.example .env
 ```
 
-`TEST_IDP_PASSWORD` trengs når innloggingen går via Mockporten: i prod, og for
-røyktesten `tests/innlogging/mockporten.spec.ts` i at23 og tt02. `.env` og
-`.env.local` er gitignorert.
+Page objectene, miljøene, testbrukerne og API-klientene ligger i [`../felles`](../felles/README.md),
+som Cucumber-testene også bruker. `TEST_IDP_PASSWORD` i `felles/.env` trengs når
+innloggingen går via Mockporten: i prod, og for røyktesten
+`tests/innlogging/mockporten.spec.ts` i at23 og tt02.
 
-Testbrukerne leses fra `testdata/<gruppe>/<miljø>.csv`, og hver worker får sin egen
-bruker. `prod.csv` er gitignorert, siden prod-brukerne ikke kan sjekkes inn.
-`TEST_DATA_PATH` peker på en annen testdata-mappe med samme oppbygning, for eksempel
-en som er montert inn i poden.
+Hver worker får sin egen testbruker fra `felles/testdata/`.
 
 ## Kjør
 
@@ -37,7 +37,7 @@ I VS Code-utvidelsen velger du miljø under Projects.
 
 ## Miljøer
 
-Alt som skiller miljøene, står i `miljoer` i `config/miljoer.ts`: URLene og om
+Alt som skiller miljøene, står i `miljoer` i `felles/config/miljoer.ts`: URLene og om
 innloggingen går via Mockporten. `playwright.config.ts` lager ett project per miljø,
 nettleser og språk, for eksempel `at23-chromium-bokmål`, og foreløpig er bare Chrome og
 bokmål med. Cucumber-testene i `../cucumber` bruker de samme miljøene.
@@ -54,16 +54,10 @@ verifisert i at23 og tt02, og ikke endrer data.
 
 ## Struktur
 
-Ett hovedområde per mappe, med en page object per underside:
+Ett hovedområde per mappe, med page objectene i `../felles/pages/`:
 
 ```
 tests/tilgangsstyring/               testene for området
-pages/tilgangsstyring/forside.ts     page objects, en fil per underside
-pages/felles/                        meny og innlogging, brukt av alle flatene
-pages/sider.ts                       alle page objectene for én side, utenom fixturene
-config/                              miljøene, nettleserne, miljøvariablene og språkene
-helpers/testbrukere.ts               testbrukerne fra testdata/
-helpers/expect.ts                    expect for page objectene og hjelperne
 fixtures/arbeidsflate.fixture.ts     én fixture per område: arbeidsflate,
 fixtures/tilgangsstyring.fixture.ts  tilgangsstyring, infoportal og innlogging
 fixtures/infoportal.fixture.ts
@@ -75,12 +69,6 @@ fixtures/test.ts                     slår dem sammen med mergeTests
 Hver fixture-fil har ett ansvar og extender `base` fra Playwright, aldri en annen
 fixture-fil. Testene importerer `test` fra `fixtures/test.ts` og ingen andre steder.
 Et nytt ansvar, for eksempel API-klienter, er en ny fil og én linje i `mergeTests`.
-
-Cucumber-testene i `../cucumber` bruker page objectene, `config/` og
-`helpers/testbrukere.ts` utenfor Playwrights test-runner, så de importerer verken
-fixturene eller `playwright.config.ts`, og de starter Chrome med `config/nettlesere.ts`.
-Page objectene og hjelperne tar derfor `expect` fra `helpers/expect.ts`, som venter like
-lenge under begge; lint sier fra i `pages/`.
 
 En test tar sidene den trenger som fixtures, og en ny side er en page object pluss
 ett felt i områdets fixture:

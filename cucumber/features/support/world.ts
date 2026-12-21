@@ -1,15 +1,15 @@
-import "../../../playwright/config/dotenv";
+import "felles/config/dotenv";
 
 import { After, AfterAll, Before, BeforeAll, setDefaultTimeout, setWorldConstructor, Status, World } from "@cucumber/cucumber";
+import { TestUser } from "felles/config/environment";
+import { miljoer, MiljoNavn } from "felles/config/miljoer";
+import { Browser, BrowserContext, nyKontekst, Page, startChrome } from "felles/config/nettlesere";
+import { Sprak } from "felles/config/sprak";
+import { Testbrukere } from "felles/helpers/testbrukere";
+import { lagSider, SideOppsett, Sider } from "felles/pages/sider";
 import { rmSync } from "fs";
 import path from "path";
 
-import { TestUser } from "../../../playwright/config/environment";
-import { miljoer, MiljoNavn } from "../../../playwright/config/miljoer";
-import { Browser, BrowserContext, nyKontekst, Page, startChrome } from "../../../playwright/config/nettlesere";
-import { Sprak } from "../../../playwright/config/sprak";
-import { Testbrukere } from "../../../playwright/helpers/testbrukere";
-import { lagSider, SideOppsett, Sider } from "../../../playwright/pages/sider";
 import { Flate } from "./flater";
 
 // Cucumbers standard er fem sekunder per steg, og en innlogging via ID-porten eller en
@@ -31,7 +31,7 @@ function lesMiljo(navn: unknown): Miljo {
         throw new Error("Velg miljø med en profil, for eksempel npm run test:at23.");
     }
     if (!(navn in miljoer)) {
-        throw new Error(`Ukjent miljø ${navn}; miljøene står i playwright/config/miljoer.ts.`);
+        throw new Error(`Ukjent miljø ${navn}; miljøene står i felles/config/miljoer.ts.`);
     }
 
     const { urler, mockporten, testAppConfig } = miljoer[navn as MiljoNavn];

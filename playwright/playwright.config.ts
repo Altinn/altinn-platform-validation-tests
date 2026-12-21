@@ -1,12 +1,11 @@
-import "./config/dotenv";
+import "felles/config/dotenv";
 
 import { defineConfig } from "@playwright/test";
-
-import { TestAppConfig, Urler } from "./config/environment";
-import { miljoer } from "./config/miljoer";
-import { nettlesere, skjerm } from "./config/nettlesere";
-import { Sprak } from "./config/sprak";
-import { EXPECT_TIMEOUT } from "./helpers/expect";
+import { TestAppConfig, Urler } from "felles/config/environment";
+import { miljoer } from "felles/config/miljoer";
+import { nettlesere, skjerm } from "felles/config/nettlesere";
+import { Sprak } from "felles/config/sprak";
+import { EXPECT_TIMEOUT } from "felles/helpers/expect";
 
 // Bare bokmål inntil appen slutter å mellomlagre språket, se #694.
 const sprakene = [Sprak.Bokmaal];

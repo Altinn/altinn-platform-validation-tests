@@ -1,8 +1,7 @@
 import { test as base } from "@playwright/test";
-
-import { TestAppConfig, Urler } from "../config/environment";
-import { Sprak } from "../config/sprak";
-import { AppPom } from "../pages/apps/app";
+import { TestAppConfig, Urler } from "felles/config/environment";
+import { Sprak } from "felles/config/sprak";
+import { AppPom } from "felles/pages/apps/app";
 
 export const appFixture = base.extend<{
     app: AppPom;

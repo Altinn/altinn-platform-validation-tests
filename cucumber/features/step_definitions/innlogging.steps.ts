@@ -1,6 +1,6 @@
 import { Given, Then, When } from "@cucumber/cucumber";
+import { expect } from "felles/helpers/expect";
 
-import { expect } from "../../../playwright/helpers/expect";
 import { Flate, FLATER } from "../support/flater";
 import { AltinnWorld } from "../support/world";
 

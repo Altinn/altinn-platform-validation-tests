@@ -7,15 +7,16 @@ import stylistic from "@stylistic/eslint-plugin";
 import unusedImports from "eslint-plugin-unused-imports";
 import tseslint from "typescript-eslint";
 
+// Lint for arbeidsområdene felles/, playwright/ og cucumber/. K6 og testudo-web har sine egne.
 export default defineConfig(
     {
         ignores: [
-            "node_modules/",
-            "playwright-report/",
-            "test-results/",
-            "blob-report/",
-            "playwright/.cache/",
-            "dist/",
+            "**/playwright-report/",
+            "**/test-results/",
+            "**/blob-report/",
+            "**/playwright/.cache/",
+            "**/dist/",
+            "cucumber/reports/",
         ],
     },
 
@@ -24,11 +25,12 @@ export default defineConfig(
 
     {
         files: [
-            "tests/**/*.ts",
-            "fixtures/**/*.ts",
-            "pages/**/*.ts",
-            "config/**/*.ts",
-            "playwright.config.ts",
+            "felles/pages/**/*.ts",
+            "felles/config/**/*.ts",
+            "playwright/tests/**/*.ts",
+            "playwright/fixtures/**/*.ts",
+            "playwright/playwright.config.ts",
+            "cucumber/features/**/*.ts",
         ],
 
         plugins: {
@@ -82,10 +84,18 @@ export default defineConfig(
         },
     },
 
+    // Cucumber-stegene har ingen test-blokk rundt seg.
+    {
+        files: ["cucumber/features/**/*.ts"],
+        rules: {
+            "playwright/no-standalone-expect": "off",
+        },
+    },
+
     // Cucumber-testene bruker page objectene utenfor test-runneren, der Playwrights expect
     // venter fem sekunder og ikke det playwright.config.ts sier.
     {
-        files: ["pages/**/*.ts"],
+        files: ["felles/pages/**/*.ts"],
         rules: {
             "no-restricted-imports": ["error", {
                 paths: [{

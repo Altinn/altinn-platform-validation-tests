@@ -15,7 +15,10 @@ on:
     branches:
       - main
     paths:
+      - "felles/**"
       - "playwright/**"
+      - "package.json"
+      - "package-lock.json"
       - "infra/playwright/run-playwright-tests.sh"
       - "infra/playwright/Dockerfile"
       - "infra/playwright/Dockerfile.dockerignore"

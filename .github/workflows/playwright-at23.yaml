@@ -5,7 +5,10 @@ on:
     branches:
       - "main"
     paths:
+      - "felles/**"
       - "playwright/**"
+      - "package.json"
+      - "package-lock.json"
 
 run-name: "AT23 tests"
 
@@ -31,8 +34,7 @@ jobs:
           node-version: "24.x"
 
       - name: "Dependencies"
-        working-directory: "playwright"
-        run: "npm install"
+        run: "npm ci --workspace playwright"
 
       - name: "Install Playwright browsers"
         working-directory: "playwright"

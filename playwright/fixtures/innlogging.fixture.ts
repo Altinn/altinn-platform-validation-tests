@@ -1,9 +1,8 @@
 import { test as base } from "@playwright/test";
-
-import { Urler } from "../config/environment";
-import { Sprak } from "../config/sprak";
-import { AktorvelgerPom } from "../pages/felles/aktorvelger";
-import { InnloggingPom } from "../pages/felles/innlogging";
+import { Urler } from "felles/config/environment";
+import { Sprak } from "felles/config/sprak";
+import { AktorvelgerPom } from "felles/pages/felles/aktorvelger";
+import { InnloggingPom } from "felles/pages/felles/innlogging";
 
 export const innloggingFixture = base.extend<{
     innlogging: InnloggingPom;

@@ -1,8 +1,7 @@
 import { test as base } from "@playwright/test";
+import { TestUser } from "felles/config/environment";
+import { Testbrukere } from "felles/helpers/testbrukere";
 import path from "path";
-
-import { TestUser } from "../config/environment";
-import { Testbrukere } from "../helpers/testbrukere";
 
 export const testbrukereFixture = base.extend<{
     testbrukere: Testbrukere;

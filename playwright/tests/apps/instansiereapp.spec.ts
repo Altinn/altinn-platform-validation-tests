@@ -1,8 +1,9 @@
+import { slettInstans } from "felles/helpers/instanser";
+import { rettighetshaverUuid } from "felles/helpers/rettighetshavere";
+import { aktivAktorUuid, altinnToken } from "felles/helpers/sesjonsdata";
+import { Instans } from "felles/pages/apps/app";
+
 import { expect, test } from "../../fixtures/test";
-import { slettInstans } from "../../helpers/instanser";
-import { rettighetshaverUuid } from "../../helpers/rettighetshavere";
-import { aktivAktorUuid, altinnToken } from "../../helpers/sesjonsdata";
-import { Instans } from "../../pages/apps/app";
 
 // Instansen person-A oppretter. Bare den slettes, så andre instanser person-A har, blir stående.
 let instans: Instans | undefined;
