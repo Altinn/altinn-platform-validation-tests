@@ -59,8 +59,10 @@ Chrome-projectene i Playwright-testene.
 ## Struktur
 
 ```
-features/innlogging/sso.feature         scenariene
+features/innlogging/*.feature           scenariene for innlogging og utlogging
+features/tilgangsstyring/*.feature      scenariene for tilgangsstyring
 features/step_definitions/*.steps.ts    stegene
 features/support/world.ts               ett scenario: nettleserkontekst, testbruker, page objects
 features/support/flater.ts              flatene stegene kan nevne, som {flate}
+features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
 ```

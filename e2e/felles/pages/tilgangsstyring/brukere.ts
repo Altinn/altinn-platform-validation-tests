@@ -37,6 +37,56 @@ const LUKK: Record<Sprak, string> = {
     [Sprak.Nynorsk]: "Lukk",
     [Sprak.Engelsk]: "Close",
 };
+
+// Søket, lista og dialogen for ny bruker. Bokmål er verifisert mot AT23 og TT02
+// (21. desember 2026); nynorsk og engelsk er fra oversettelsene i
+// altinn-access-management-frontend.
+const SOK_ETTER_BRUKER: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Søk etter person eller virksomhet",
+    [Sprak.Nynorsk]: "Søk etter brukarar eller verksemder",
+    [Sprak.Engelsk]: "Search for users",
+};
+const ANDRE_MED_FULLMAKT: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Andre med fullmakt",
+    [Sprak.Nynorsk]: "Andre med fullmakt",
+    [Sprak.Engelsk]: "Other users with power of attorney",
+};
+const NY_BRUKER_DIALOG: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Legg til ny person eller virksomhet",
+    [Sprak.Nynorsk]: "Legg til ny person eller verksemd",
+    [Sprak.Engelsk]: "Add new person or organization",
+};
+const PERSON: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Person",
+    [Sprak.Nynorsk]: "Person",
+    [Sprak.Engelsk]: "Person",
+};
+const VIRKSOMHET: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Virksomhet",
+    [Sprak.Nynorsk]: "Verksemd",
+    [Sprak.Engelsk]: "Organization",
+};
+const ORGANISASJONSNUMMER: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Organisasjonsnummer",
+    [Sprak.Nynorsk]: "Organisasjonsnummer",
+    [Sprak.Engelsk]: "Organization number",
+};
+const LEGG_TIL_VIRKSOMHET: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Legg til virksomhet",
+    [Sprak.Nynorsk]: "Legg til verksemd",
+    [Sprak.Engelsk]: "Add organization",
+};
+// Overskriften over virksomheten som er funnet på organisasjonsnummeret.
+const DU_LEGGER_TIL: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Du legger til:",
+    [Sprak.Nynorsk]: "Du legg til:",
+    [Sprak.Engelsk]: "You will add:",
+};
+const FODSELSNUMMER_11_SIFFER: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Fødselsnummer må bestå av 11 siffer",
+    [Sprak.Nynorsk]: "Fødselsnummer må innahalde 11 siffer",
+    [Sprak.Engelsk]: "Social security number must consist of 11 digits",
+};
 // Søkefeltet fikk nytt navn i altinn-access-management-frontend#2648, i AT23
 // først (18. november 2026): "Søk etter tilgangspakker" ble "Søk i
 // tilgangspakker", og "Search for access packages" ble "Search packages".
@@ -71,18 +121,62 @@ function dialogTittel(sprak: Sprak, navn: string): string {
 }
 
 export class TilgangsstyringBrukerePom {
+    readonly sokefelt: Locator;
+    readonly andreMedFullmaktHeading: Locator;
     readonly nyBrukerButton: Locator;
+
+    // Dialogen for ny bruker, med en fane for person og en for virksomhet.
+    readonly nyBrukerDialog: Locator;
+    readonly personTab: Locator;
+    readonly virksomhetTab: Locator;
     readonly fodselsnummerInput: Locator;
     readonly etternavnInput: Locator;
     readonly leggTilPersonButton: Locator;
+    readonly organisasjonsnummerInput: Locator;
+    readonly virksomhetFunnet: Locator;
+    readonly leggTilVirksomhetButton: Locator;
+
     readonly giFullmaktButton: Locator;
 
     constructor(private page: Page, private sprak: Sprak) {
+        this.sokefelt = page.getByRole("searchbox", { name: SOK_ETTER_BRUKER[sprak] });
+        this.andreMedFullmaktHeading = page.getByRole("heading", { name: ANDRE_MED_FULLMAKT[sprak] });
         this.nyBrukerButton = page.getByRole("button", { name: NY_BRUKER[sprak] });
+
+        this.nyBrukerDialog = page.getByRole("dialog", { name: NY_BRUKER_DIALOG[sprak] });
+        this.personTab = this.nyBrukerDialog.getByRole("tab", { name: PERSON[sprak] });
+        this.virksomhetTab = this.nyBrukerDialog.getByRole("tab", { name: VIRKSOMHET[sprak] });
         this.fodselsnummerInput = page.getByRole("textbox", { name: FODSELSNUMMER[sprak] });
         this.etternavnInput = page.getByRole("textbox", { name: ETTERNAVN[sprak] });
         this.leggTilPersonButton = page.getByRole("button", { name: LEGG_TIL_PERSON[sprak] });
+        this.organisasjonsnummerInput = this.nyBrukerDialog.getByRole("textbox", { name: ORGANISASJONSNUMMER[sprak] });
+        this.virksomhetFunnet = this.nyBrukerDialog.getByRole("heading", { name: DU_LEGGER_TIL[sprak] });
+        this.leggTilVirksomhetButton = this.nyBrukerDialog.getByRole("button", { name: LEGG_TIL_VIRKSOMHET[sprak] });
+
         this.giFullmaktButton = page.getByRole("button", { name: GI_FULLMAKT[sprak] });
+    }
+
+    async apneNyBrukerDialog() {
+        await this.nyBrukerButton.click();
+        await expect(this.nyBrukerDialog, "Dialogen for ny bruker er åpen").toBeVisible();
+    }
+
+    /**
+     * Sjekker at fødselsnummeret er avvist fordi det ikke har 11 siffer. Dialogen sjekker
+     * bare lengden: 11 siffer med feil kontrollsiffer godtas til personen slås opp.
+     */
+    async assertFodselsnummerHarFeilLengde() {
+        await expect(this.fodselsnummerInput, "Fødselsnummeret er markert som ugyldig").toHaveAttribute("aria-invalid", "true");
+        await expect(
+            this.nyBrukerDialog.getByText(FODSELSNUMMER_11_SIFFER[this.sprak]),
+            "Dialogen sier at fødselsnummeret må ha 11 siffer",
+        ).toBeVisible();
+    }
+
+    /** Sjekker at organisasjonsnummeret er slått opp, og at dialogen viser `navn`. */
+    async assertVirksomhetFunnet(navn: string) {
+        await expect(this.virksomhetFunnet, "Dialogen viser virksomheten som legges til").toBeVisible();
+        await expect(this.nyBrukerDialog, `Virksomheten er ${navn}`).toContainText(navn);
     }
 
     async leggTilNyBruker(fodselsnummer: string, etternavn: string) {
