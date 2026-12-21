@@ -1,0 +1,17 @@
+{
+    "compilerOptions": {
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "strict": true,
+        "noEmit": true,
+        "types": [
+            "node"
+        ]
+    },
+    "include": [
+        "clients/**/*.ts",
+        "config/**/*.ts",
+        "helpers/**/*.ts",
+        "pages/**/*.ts"
+    ]
+}

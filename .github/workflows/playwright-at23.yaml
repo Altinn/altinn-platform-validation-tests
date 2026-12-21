@@ -5,7 +5,10 @@ on:
     branches:
       - "main"
     paths:
-      - "playwright/**"
+      - "e2e/felles/**"
+      - "e2e/playwright/**"
+      - "e2e/package.json"
+      - "e2e/package-lock.json"
 
 run-name: "AT23 tests"
 
@@ -31,15 +34,15 @@ jobs:
           node-version: "24.x"
 
       - name: "Dependencies"
-        working-directory: "playwright"
-        run: "npm install"
+        working-directory: "e2e"
+        run: "npm ci --workspace playwright"
 
       - name: "Install Playwright browsers"
-        working-directory: "playwright"
+        working-directory: "e2e/playwright"
         run: "npx playwright install --with-deps"
 
       - name: "Run AT23 tests"
-        working-directory: "playwright"
+        working-directory: "e2e/playwright"
         env:
           TEST_IDP_PASSWORD: ${{ secrets.TEST_IDP_PASSWORD }}
           TOKEN_GENERATOR_USERNAME: ${{ secrets.TOKEN_GENERATOR_USERNAME }}

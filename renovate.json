@@ -3,5 +3,13 @@
   "extends": [
     "local>Altinn/renovate-config",
     "customManagers:dockerfileVersions"
+  ],
+  "packageRules": [
+    {
+      "description": "Peer dependencies are pinned like the rest, so bump them instead of widening the range. e2e/felles/ has @playwright/test as one, at the version e2e/playwright/ and e2e/cucumber/ use.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["peerDependencies"],
+      "rangeStrategy": "bump"
+    }
   ]
 }

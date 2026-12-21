@@ -1,0 +1,23 @@
+{
+    "default": {
+        "requireModule": ["tsx/cjs"],
+        "require": ["features/**/*.ts"],
+        "format": ["progress", "html:reports/cucumber.html"],
+        "formatOptions": {
+            "snippetInterface": "async-await"
+        },
+        "retry": 1
+    },
+    "at23": {
+        "tags": "@at23",
+        "worldParameters": { "miljo": "at23" }
+    },
+    "tt02": {
+        "tags": "@tt02",
+        "worldParameters": { "miljo": "tt02" }
+    },
+    "prod": {
+        "tags": "@prod",
+        "worldParameters": { "miljo": "prod" }
+    }
+}

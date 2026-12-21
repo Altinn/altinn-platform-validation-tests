@@ -1,0 +1,25 @@
+{
+    "name": "e2e",
+    "private": true,
+    "workspaces": [
+        "felles",
+        "playwright",
+        "cucumber"
+    ],
+    "scripts": {
+        "validate": "npm run validate --workspaces"
+    },
+    "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "@stylistic/eslint-plugin": "6.1.0",
+        "@types/node": "26.6.12",
+        "eslint": "10.17.0",
+        "eslint-plugin-jsdoc": "65.8.6",
+        "eslint-plugin-playwright": "2.12.3",
+        "eslint-plugin-simple-import-sort": "14.0.0",
+        "eslint-plugin-unused-imports": "4.4.1",
+        "jiti": "2.7.0",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.76.0"
+    }
+}
