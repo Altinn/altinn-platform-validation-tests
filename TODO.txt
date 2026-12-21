@@ -1,0 +1,15 @@
+Hey Claude,
+
+We should finish the work we are doing in the cucumber branch first.
+
+Once that's done we want to deploy the infra for cucumber.
+
+For this first iteration, we run only against tt02 via a Github workflow file, we can run it in k8s like the others later on.
+
+We should support json, xml and html when running as part of automation.
+
+We can generate metrics like we are already doing for Playwright. Do not do it now, just an FYI.
+
+On this branch we will focus on deploying an Azure Static WebApp for the HTML report. We should use the standard Terraform module we have been using.
+
+Don't commit anything, let's iterate as usual.
