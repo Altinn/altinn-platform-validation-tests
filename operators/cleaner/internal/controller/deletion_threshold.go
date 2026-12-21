@@ -21,4 +21,9 @@ var (
 	// started may get before it is deleted: it no longer waits for a
 	// slot, it is stuck.
 	StuckTestRunThreshold = time.Hour
+	// MaxTestRunAge is how old a TestRun that has not ended may get before
+	// it is deleted, whatever its stage. No test runs this long: the k6
+	// operator left some in stage started for more than 100 days after
+	// their runners were gone.
+	MaxTestRunAge = 24 * time.Hour
 )

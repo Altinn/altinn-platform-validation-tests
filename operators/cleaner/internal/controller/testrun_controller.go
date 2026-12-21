@@ -74,10 +74,15 @@ func (r *TestRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	// checked again later.
 	// One that has not started after StuckTestRunThreshold never will, for
 	// example because its initializer Pod could not start, and is deleted
-	// too. One that has started is left to run, however long it takes.
+	// too. One that has started but not ended after MaxTestRunAge will not
+	// end either: its runners are gone, but the k6 operator left it in
+	// stage started or stopped.
 	stuck := testRunNotStarted(testRun) && elapsedTime >= StuckTestRunThreshold
 	if stuck {
 		log.Info("Deleting TestRun that did not start", "name", testRun.Name, "stage", testRun.Status.Stage, "age", elapsedTime.Round(time.Minute).String())
+	} else if !testRunFinished(testRun) && elapsedTime >= MaxTestRunAge {
+		stuck = true
+		log.Info("Deleting TestRun that did not end", "name", testRun.Name, "stage", testRun.Status.Stage, "age", elapsedTime.Round(time.Minute).String())
 	}
 	if !testRunFinished(testRun) && !stuck {
 		log.V(1).Info("TestRun has not finished yet, checking it again later",
