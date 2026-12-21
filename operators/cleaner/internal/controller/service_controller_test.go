@@ -37,8 +37,8 @@ func testRunInStage(stage string) *k6iov1alpha1.TestRun {
 	return &k6iov1alpha1.TestRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      testRun,
-			Namespace: "default",
-			Labels:    map[string]string{"generated-by": "testudo"},
+			Namespace: testNamespace,
+			Labels:    map[string]string{labelGeneratedBy: generatedByTestudo},
 		},
 		Status: k6iov1alpha1.TestRunStatus{Stage: k6iov1alpha1.Stage(stage)},
 	}
@@ -48,9 +48,9 @@ func runnerService(age time.Duration) *corev1.Service {
 	return &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              testRun + "-service-1",
-			Namespace:         "default",
+			Namespace:         testNamespace,
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-age)),
-			Labels:            map[string]string{"app": "k6", "runner": "true", "k6_cr": testRun},
+			Labels:            map[string]string{labelApp: "k6", "runner": "true", "k6_cr": testRun},
 		},
 		Spec: corev1.ServiceSpec{Ports: []corev1.ServicePort{{Port: 6565}}},
 	}
@@ -62,11 +62,11 @@ var _ = Describe("Service Controller", func() {
 	reconcile := func(objs ...client.Object) (client.Client, ctrl.Result, error) {
 		c := fake.NewClientBuilder().WithScheme(orphanScheme()).WithObjects(objs...).Build()
 		r := &ServiceReconciler{Client: c, Scheme: c.Scheme()}
-		res, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "tr-service-1"}})
+		res, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "tr-service-1"}})
 		return c, res, err
 	}
 	exists := func(c client.Client) bool {
-		err := c.Get(ctx, types.NamespacedName{Namespace: "default", Name: "tr-service-1"}, &corev1.Service{})
+		err := c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "tr-service-1"}, &corev1.Service{})
 		if apierrors.IsNotFound(err) {
 			return false
 		}
@@ -108,7 +108,7 @@ var _ = Describe("Service Controller", func() {
 
 	It("keeps a Service that names no TestRun", func() {
 		svc := runnerService(time.Hour)
-		svc.Labels = map[string]string{"app": "k6"}
+		svc.Labels = map[string]string{labelApp: "k6"}
 		c, _, err := reconcile(svc)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(exists(c)).To(BeTrue())
@@ -121,22 +121,22 @@ var _ = Describe("ConfigMap Controller and TestRuns", func() {
 	archive := func(age time.Duration) *corev1.ConfigMap {
 		created := time.Now().Add(-age)
 		return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{
-			Name:              "run-all-tr",
-			Namespace:         "default",
+			Name:              runAllTestRun,
+			Namespace:         testNamespace,
 			CreationTimestamp: metav1.NewTime(created),
 			Labels: map[string]string{
-				"generated-by":         "testudo",
-				"uniq_name":            "tr",
-				"generation_timestamp": strconv.FormatInt(created.UnixMilli(), 10),
+				labelGeneratedBy:         generatedByTestudo,
+				"uniq_name":              "tr",
+				labelGenerationTimestamp: strconv.FormatInt(created.UnixMilli(), 10),
 			},
 		}}
 	}
 	reconcile := func(objs ...client.Object) (bool, ctrl.Result) {
 		c := fake.NewClientBuilder().WithScheme(orphanScheme()).WithObjects(objs...).Build()
 		r := &ConfigMapReconciler{Client: c, Scheme: c.Scheme()}
-		res, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "run-all-tr"}})
+		res, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: runAllTestRun}})
 		Expect(err).NotTo(HaveOccurred())
-		err = c.Get(ctx, types.NamespacedName{Namespace: "default", Name: "run-all-tr"}, &corev1.ConfigMap{})
+		err = c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: runAllTestRun}, &corev1.ConfigMap{})
 		if apierrors.IsNotFound(err) {
 			return false, res
 		}
@@ -175,9 +175,9 @@ var _ = Describe("TestRun Controller and stuck TestRuns", func() {
 		tr.CreationTimestamp = metav1.NewTime(time.Now().Add(-age))
 		c := fake.NewClientBuilder().WithScheme(orphanScheme()).WithObjects(tr).Build()
 		r := &TestRunReconciler{Client: c, Scheme: c.Scheme()}
-		_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "tr"}})
+		_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "tr"}})
 		Expect(err).NotTo(HaveOccurred())
-		err = c.Get(ctx, types.NamespacedName{Namespace: "default", Name: "tr"}, &k6iov1alpha1.TestRun{})
+		err = c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "tr"}, &k6iov1alpha1.TestRun{})
 		if apierrors.IsNotFound(err) {
 			return false
 		}

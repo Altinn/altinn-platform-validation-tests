@@ -38,42 +38,42 @@ var _ = Describe("hasTargetLabels", func() {
 		},
 		Entry("nil labels", nil, false),
 		Entry("no labels", map[string]string{}, false),
-		Entry("app=k6", map[string]string{"app": "k6"}, true),
+		Entry("app=k6", map[string]string{labelApp: "k6"}, true),
 		Entry(
 			"generated-by=k6-action-image",
-			map[string]string{"generated-by": "k6-action-image"},
+			map[string]string{labelGeneratedBy: "k6-action-image"},
 			true,
 		),
 		Entry(
 			"generated-by=testudo",
-			map[string]string{"generated-by": "testudo"},
+			map[string]string{labelGeneratedBy: generatedByTestudo},
 			true,
 		),
 		Entry(
 			"both target labels",
 			map[string]string{
-				"app":          "k6",
-				"generated-by": "k6-action-image",
+				labelApp:         "k6",
+				labelGeneratedBy: "k6-action-image",
 			},
 			true,
 		),
 		Entry(
 			"target label alongside unrelated labels",
 			map[string]string{
-				"app":                    "k6",
+				labelApp:                 "k6",
 				"app.kubernetes.io/name": "something-else",
 			},
 			true,
 		),
-		Entry("a different app", map[string]string{"app": "grafana"}, false),
+		Entry("a different app", map[string]string{labelApp: "grafana"}, false),
 		Entry(
 			"app label with an empty value",
-			map[string]string{"app": ""},
+			map[string]string{labelApp: ""},
 			false,
 		),
 		Entry(
 			"a different generator",
-			map[string]string{"generated-by": "helm"},
+			map[string]string{labelGeneratedBy: "helm"},
 			false,
 		),
 		Entry(
@@ -89,14 +89,14 @@ var _ = Describe("CleanupPredicate", func() {
 		return &corev1.Pod{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "some-pod",
-				Namespace: "default",
+				Namespace: testNamespace,
 				Labels:    labels,
 			},
 		}
 	}
 
-	targeted := podWithLabels(map[string]string{"app": "k6"})
-	unrelated := podWithLabels(map[string]string{"app": "grafana"})
+	targeted := podWithLabels(map[string]string{labelApp: "k6"})
+	unrelated := podWithLabels(map[string]string{labelApp: "grafana"})
 
 	It("admits create events for targeted objects only", func() {
 		pred := CleanupPredicate()

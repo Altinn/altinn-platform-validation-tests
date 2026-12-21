@@ -69,8 +69,8 @@ var _ = Describe("TestRun Controller", func() {
 		It("should successfully reconcile without an error", func() {
 			result, err := reconciler.Reconcile(ctx, ctrl.Request{
 				NamespacedName: types.NamespacedName{
-					Namespace: "default",
-					Name:      "does-not-exist",
+					Namespace: testNamespace,
+					Name:      missingName,
 				},
 			})
 
@@ -85,7 +85,7 @@ var _ = Describe("TestRun Controller", func() {
 				testRun := &k6iov1alpha1.TestRun{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "old-test-run",
-						Namespace: "default",
+						Namespace: testNamespace,
 					},
 					Status: k6iov1alpha1.TestRunStatus{
 						Stage: stage,
@@ -134,7 +134,7 @@ var _ = Describe("TestRun Controller", func() {
 			testRun := &k6iov1alpha1.TestRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "young-test-run",
-					Namespace: "default",
+					Namespace: testNamespace,
 				},
 			}
 
@@ -178,7 +178,7 @@ var _ = Describe("TestRun Controller", func() {
 			testRun := &k6iov1alpha1.TestRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "threshold-test-run",
-					Namespace: "default",
+					Namespace: testNamespace,
 				},
 				Status: k6iov1alpha1.TestRunStatus{
 					Stage: "finished",
@@ -223,7 +223,7 @@ var _ = Describe("TestRun Controller", func() {
 				testRun := &k6iov1alpha1.TestRun{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "old-running-test-run",
-						Namespace: "default",
+						Namespace: testNamespace,
 					},
 					Status: k6iov1alpha1.TestRunStatus{
 						Stage: stage,

@@ -37,7 +37,7 @@ type ConfigMapReconciler struct {
 }
 
 func getGenerationTime(cm corev1.ConfigMap) (time.Time, bool) {
-	val, ok := cm.Labels["generation_timestamp"]
+	val, ok := cm.Labels[labelGenerationTimestamp]
 	if !ok || val == "" {
 		return time.Time{}, false
 	}

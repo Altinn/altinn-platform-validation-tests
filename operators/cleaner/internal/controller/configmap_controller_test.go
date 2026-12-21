@@ -62,8 +62,8 @@ var _ = Describe("ConfigMap Controller", func() {
 		It("should successfully reconcile without an error", func() {
 			result, err := reconciler.Reconcile(ctx, ctrl.Request{
 				NamespacedName: types.NamespacedName{
-					Namespace: "default",
-					Name:      "does-not-exist",
+					Namespace: testNamespace,
+					Name:      missingName,
 				},
 			})
 
@@ -77,7 +77,7 @@ var _ = Describe("ConfigMap Controller", func() {
 			cm := &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "no-timestamp",
-					Namespace: "default",
+					Namespace: testNamespace,
 				},
 			}
 
@@ -110,9 +110,9 @@ var _ = Describe("ConfigMap Controller", func() {
 			cm := &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "empty-timestamp",
-					Namespace: "default",
+					Namespace: testNamespace,
 					Labels: map[string]string{
-						"generation_timestamp": "",
+						labelGenerationTimestamp: "",
 					},
 				},
 			}
@@ -146,9 +146,9 @@ var _ = Describe("ConfigMap Controller", func() {
 			cm := &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "invalid-timestamp",
-					Namespace: "default",
+					Namespace: testNamespace,
 					Labels: map[string]string{
-						"generation_timestamp": "not-a-timestamp",
+						labelGenerationTimestamp: "not-a-timestamp",
 					},
 				},
 			}
@@ -184,9 +184,9 @@ var _ = Describe("ConfigMap Controller", func() {
 			cm := &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "young-configmap",
-					Namespace: "default",
+					Namespace: testNamespace,
 					Labels: map[string]string{
-						"generation_timestamp": strconv.FormatInt(
+						labelGenerationTimestamp: strconv.FormatInt(
 							generationTime.UnixMilli(),
 							10,
 						),
@@ -232,9 +232,9 @@ var _ = Describe("ConfigMap Controller", func() {
 			cm := &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "old-configmap",
-					Namespace: "default",
+					Namespace: testNamespace,
 					Labels: map[string]string{
-						"generation_timestamp": strconv.FormatInt(
+						labelGenerationTimestamp: strconv.FormatInt(
 							generationTime.UnixMilli(),
 							10,
 						),
@@ -285,7 +285,7 @@ var _ = Describe("getGenerationTime", func() {
 		cm := corev1.ConfigMap{
 			ObjectMeta: metav1.ObjectMeta{
 				Labels: map[string]string{
-					"generation_timestamp": strconv.FormatInt(
+					labelGenerationTimestamp: strconv.FormatInt(
 						expected.UnixMilli(),
 						10,
 					),
@@ -312,7 +312,7 @@ var _ = Describe("getGenerationTime", func() {
 		cm := corev1.ConfigMap{
 			ObjectMeta: metav1.ObjectMeta{
 				Labels: map[string]string{
-					"generation_timestamp": "",
+					labelGenerationTimestamp: "",
 				},
 			},
 		}
@@ -327,7 +327,7 @@ var _ = Describe("getGenerationTime", func() {
 		cm := corev1.ConfigMap{
 			ObjectMeta: metav1.ObjectMeta{
 				Labels: map[string]string{
-					"generation_timestamp": "invalid",
+					labelGenerationTimestamp: "invalid",
 				},
 			},
 		}
