@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "resource_group_name" {
-  description = "Resource group of the Static Web App, the container apps and their identity"
+  description = "Resource group of the Static Web App, and of the container apps and their identity when api_name is set"
   type        = string
 }
 
@@ -26,7 +26,7 @@ variable "app_registration_name" {
 }
 
 variable "preview_environments" {
-  description = "Named preview environments of the Static Web App, each with a container app of its own. An environment is made by the first deploy to it, so without staticwebapp_config it must exist before it is added here."
+  description = "Named preview environments of the Static Web App, each with a container app of its own when api_name is set. An environment is made by the first deploy to it, so without staticwebapp_config it must exist before it is added here."
   type        = set(string)
   default     = []
 
@@ -43,18 +43,25 @@ variable "staticwebapp_config" {
 }
 
 variable "api_name" {
-  description = "Name of the container app behind /api in production, and of its identity. The one in a preview environment has -<environment> after it."
+  description = "Name of the container app behind /api in production, and of its identity. The one in a preview environment has -<environment> after it. Null for a Static Web App with only static pages: no container apps and no identity, and the other api_* and container_* variables are not used."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{0,30}[a-z0-9]$", var.api_name))
+    condition     = var.api_name == null || can(regex("^[a-z][a-z0-9-]{0,30}[a-z0-9]$", var.api_name))
     error_message = "A container app name is 2 to 32 lowercase letters, digits and dashes, starting with a letter and not ending with a dash."
   }
 }
 
 variable "api_image" {
-  description = "Repository of the image of the container apps in the registry, such as testudo. Terraform starts them on its latest tag, and the deploy workflow moves them to the image it built after that."
+  description = "Repository of the image of the container apps in the registry, such as testudo. Terraform starts them on its latest tag, and the deploy workflow moves them to the image it built after that. Required with api_name."
   type        = string
+  default     = null
+
+  validation {
+    condition     = var.api_name == null || var.api_image != null
+    error_message = "api_image is required with api_name."
+  }
 }
 
 variable "api_args" {
@@ -149,16 +156,23 @@ variable "container_registry_name" {
 }
 
 variable "container_registry_resource_group_name" {
-  description = "Resource group of the registry"
+  description = "Resource group of the registry. Required with api_name."
   type        = string
+  default     = null
+
+  validation {
+    condition     = var.api_name == null || var.container_registry_resource_group_name != null
+    error_message = "container_registry_resource_group_name is required with api_name."
+  }
 }
 
 variable "container_registry_subscription_id" {
-  description = "Subscription of the registry, which may be another than the one of the resources"
+  description = "Subscription of the registry, which may be another than the one of the resources. Required with api_name."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.container_registry_subscription_id))
-    error_message = "container_registry_subscription_id must be a subscription ID, a GUID."
+    condition     = var.api_name == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.container_registry_subscription_id))
+    error_message = "container_registry_subscription_id must be a subscription ID, a GUID, when api_name is set."
   }
 }

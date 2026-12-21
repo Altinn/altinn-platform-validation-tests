@@ -3,8 +3,8 @@
 # environment only exists after a first deploy to it, and until then linking
 # fails. The page is deployed with the app's staticwebapp.config.json, so the
 # environment requires sign-in from the start: without it, anyone could reach
-# the container app through /api until the app's own first deploy, which
-# replaces the page.
+# the container app through /api, or the pages of an app without one, until
+# the app's own first deploy, which replaces the page.
 #
 # It runs once for each environment, and again only if the Static Web App is
 # made anew. It needs bash and Node where Terraform applies. The deployment
@@ -24,7 +24,7 @@ locals {
 data "azurerm_client_config" "current" {}
 
 resource "terraform_data" "placeholder" {
-  for_each = var.staticwebapp_config == null ? toset([]) : toset(keys(local.api_names))
+  for_each = var.staticwebapp_config == null ? toset([]) : local.environments
 
   triggers_replace = [azurerm_static_web_app.this.id, each.key]
 

@@ -1,7 +1,10 @@
-# A Static Web App with Entra sign-in, and a container app behind /api in
-# production and in each of its preview environments (api.tf). See README.md.
+# A Static Web App with Entra sign-in, and with api_name a container app behind
+# /api in production and in each of its preview environments (api.tf). See
+# README.md.
 
 locals {
+  environments = toset(concat(["production"], tolist(var.preview_environments)))
+
   # A preview environment is served at <subdomain>-<environment>.<region>.<rest
   # of the default host name>, for example
   # jolly-plant-033965703-at23.westeurope.7.azurestaticapps.net.
