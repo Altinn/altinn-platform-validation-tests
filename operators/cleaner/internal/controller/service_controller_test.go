@@ -196,7 +196,15 @@ var _ = Describe("TestRun Controller and stuck TestRuns", func() {
 		Expect(reconcile("initialization", StuckTestRunThreshold-time.Minute)).To(BeTrue())
 	})
 
-	It("keeps a TestRun that has started, however old", func() {
-		Expect(reconcile("started", 48*time.Hour)).To(BeTrue())
+	It("keeps a TestRun that has started, before MaxTestRunAge", func() {
+		Expect(reconcile("started", MaxTestRunAge-time.Minute)).To(BeTrue())
 	})
+
+	DescribeTable("deletes a TestRun that has not ended after MaxTestRunAge",
+		func(stage string) {
+			Expect(reconcile(stage, MaxTestRunAge+time.Minute)).To(BeFalse())
+		},
+		Entry("started", "started"),
+		Entry("stopped", "stopped"),
+	)
 })
