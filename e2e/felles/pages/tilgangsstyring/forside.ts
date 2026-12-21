@@ -27,6 +27,41 @@ export const TILGANGSSTYRING_SIDER = {
 
 export type TilgangsstyringSide = keyof typeof TILGANGSSTYRING_SIDER;
 
+// Navnene på sidene, i sidemenyen og som tittel på snarveiene på forsiden. Bokmål er
+// verifisert mot AT23 og TT02; nynorsk og engelsk er fra oversettelsene i tilgangsstyring.
+const SIDENAVN: Record<TilgangsstyringSide, Record<Sprak, string>> = {
+    forside: {
+        [Sprak.Bokmaal]: "Tilgangsstyring",
+        [Sprak.Nynorsk]: "Tilgangsstyring",
+        [Sprak.Engelsk]: "Access management",
+    },
+    foresporsler: {
+        [Sprak.Bokmaal]: "Forespørsler",
+        [Sprak.Nynorsk]: "Førespurnader",
+        [Sprak.Engelsk]: "Requests",
+    },
+    brukere: {
+        [Sprak.Bokmaal]: "Brukere",
+        [Sprak.Nynorsk]: "Brukarar",
+        [Sprak.Engelsk]: "Users",
+    },
+    fullmakter: {
+        [Sprak.Bokmaal]: "Fullmakter",
+        [Sprak.Nynorsk]: "Fullmakter",
+        [Sprak.Engelsk]: "Powers of attorney",
+    },
+    fullmakterHosAndre: {
+        [Sprak.Bokmaal]: "Fullmakter hos andre",
+        [Sprak.Nynorsk]: "Fullmakter hos andre",
+        [Sprak.Engelsk]: "Powers of attorney from others",
+    },
+    samtykkeOgFullmaktsavtaler: {
+        [Sprak.Bokmaal]: "Samtykke- og fullmaktsavtaler",
+        [Sprak.Nynorsk]: "Samtykke- og fullmaktsavtaler",
+        [Sprak.Engelsk]: "Consent and power of attorney agreements",
+    },
+};
+
 const HJELPESIDER: Record<Sprak, string> = {
     [Sprak.Bokmaal]: "Hjelpesider",
     [Sprak.Nynorsk]: "Hjelpesider",
@@ -58,7 +93,7 @@ export class TilgangsstyringForsidePom {
     constructor(
         private page: Page,
         tilgangsstyring: string,
-        sprak: Sprak,
+        private sprak: Sprak,
         readonly meny = new MenyPom(page),
         readonly cookiebanner = new CookiebannerPom(page),
     ) {
@@ -84,11 +119,15 @@ export class TilgangsstyringForsidePom {
     }
 
     /**
-     * Snarveien til `side` på forsiden. Brødsmulestien på forsiden har bare Start og
-     * Tilgangsstyring, så for de andre sidene er snarveien den eneste lenken dit.
+     * Snarveien til `side` på forsiden, funnet på tittelen. Navnet på lenken er tittelen
+     * og beskrivelsen etter hverandre, så den finnes på tittelen alene, og "Fullmakter"
+     * treffer ikke "Fullmakter hos andre".
      */
     forsideLenke(side: TilgangsstyringSide): Locator {
-        return this.page.getByRole("main").locator(`a[href="/accessmanagement/ui${TILGANGSSTYRING_SIDER[side]}"]`);
+        return this.page
+            .getByRole("main")
+            .getByRole("link")
+            .filter({ has: this.page.getByText(SIDENAVN[side][this.sprak], { exact: true }) });
     }
 
     async navigateTo() {
