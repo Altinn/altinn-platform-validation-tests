@@ -30,10 +30,13 @@ func orphanScheme() *runtime.Scheme {
 	return s
 }
 
-func testRunInStage(name, stage string) *k6iov1alpha1.TestRun {
+// testRun is the name of the TestRun the runner Services in these tests belong to.
+const testRun = "tr"
+
+func testRunInStage(stage string) *k6iov1alpha1.TestRun {
 	return &k6iov1alpha1.TestRun{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
+			Name:      testRun,
 			Namespace: "default",
 			Labels:    map[string]string{"generated-by": "testudo"},
 		},
@@ -41,7 +44,7 @@ func testRunInStage(name, stage string) *k6iov1alpha1.TestRun {
 	}
 }
 
-func runnerService(testRun string, age time.Duration) *corev1.Service {
+func runnerService(age time.Duration) *corev1.Service {
 	return &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              testRun + "-service-1",
@@ -74,14 +77,14 @@ var _ = Describe("Service Controller", func() {
 	BeforeEach(func() { ctx = context.Background() })
 
 	It("deletes the Service of a TestRun that is gone", func() {
-		c, _, err := reconcile(runnerService("tr", time.Hour))
+		c, _, err := reconcile(runnerService(time.Hour))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(exists(c)).To(BeFalse())
 	})
 
 	DescribeTable("deletes the Service of a TestRun that has ended",
 		func(stage string) {
-			c, _, err := reconcile(runnerService("tr", time.Hour), testRunInStage("tr", stage))
+			c, _, err := reconcile(runnerService(time.Hour), testRunInStage(stage))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(exists(c)).To(BeFalse())
 		},
@@ -90,21 +93,21 @@ var _ = Describe("Service Controller", func() {
 	)
 
 	It("keeps the Service of a TestRun that is running, and looks again later", func() {
-		c, res, err := reconcile(runnerService("tr", time.Hour), testRunInStage("tr", "started"))
+		c, res, err := reconcile(runnerService(time.Hour), testRunInStage("started"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(exists(c)).To(BeTrue())
 		Expect(res.RequeueAfter).To(Equal(NotFinishedRequeueInterval))
 	})
 
 	It("keeps a Service younger than the deletion threshold", func() {
-		c, res, err := reconcile(runnerService("tr", time.Minute))
+		c, res, err := reconcile(runnerService(time.Minute))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(exists(c)).To(BeTrue())
 		Expect(res.RequeueAfter).To(BeNumerically(">", 0))
 	})
 
 	It("keeps a Service that names no TestRun", func() {
-		svc := runnerService("tr", time.Hour)
+		svc := runnerService(time.Hour)
 		svc.Labels = map[string]string{"app": "k6"}
 		c, _, err := reconcile(svc)
 		Expect(err).NotTo(HaveOccurred())
@@ -149,12 +152,12 @@ var _ = Describe("ConfigMap Controller and TestRuns", func() {
 	})
 
 	It("deletes the ConfigMap of a TestRun that has finished", func() {
-		kept, _ := reconcile(archive(time.Hour), testRunInStage("tr", "finished"))
+		kept, _ := reconcile(archive(time.Hour), testRunInStage("finished"))
 		Expect(kept).To(BeFalse())
 	})
 
 	It("keeps the ConfigMap of a TestRun that is running", func() {
-		kept, res := reconcile(archive(time.Hour), testRunInStage("tr", "started"))
+		kept, res := reconcile(archive(time.Hour), testRunInStage("started"))
 		Expect(kept).To(BeTrue())
 		Expect(res.RequeueAfter).To(Equal(NotFinishedRequeueInterval))
 	})
@@ -168,7 +171,7 @@ var _ = Describe("ConfigMap Controller and TestRuns", func() {
 var _ = Describe("TestRun Controller and stuck TestRuns", func() {
 	reconcile := func(stage string, age time.Duration) bool {
 		ctx := context.Background()
-		tr := testRunInStage("tr", stage)
+		tr := testRunInStage(stage)
 		tr.CreationTimestamp = metav1.NewTime(time.Now().Add(-age))
 		c := fake.NewClientBuilder().WithScheme(orphanScheme()).WithObjects(tr).Build()
 		r := &TestRunReconciler{Client: c, Scheme: c.Scheme()}
