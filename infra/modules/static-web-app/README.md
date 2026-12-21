@@ -1,11 +1,12 @@
 # Static Web App module
 
-A Static Web App with Entra sign-in, and an app in a container behind its
-`/api`, in production and in each preview environment. The container apps run
-in the Container Apps environment the apps of this repository share,
-[infra/container-apps](../../container-apps/README.md). The page of testudo,
-`infra/testudo-web`, and the Playwright reports, `infra/playwright-reports`, are made
-with it.
+A Static Web App with Entra sign-in, and with `api_name` an app in a container
+behind its `/api`, in production and in each preview environment. The
+container apps run in the Container Apps environment the apps of this
+repository share, [infra/container-apps](../../container-apps/README.md). The
+page of testudo, `infra/testudo-web`, and the Playwright reports,
+`infra/playwright-reports`, are made with it, and so are the Cucumber reports,
+`infra/cucumber-reports`, which are only pages and have no `/api`.
 
 ```text
 browser ──► Static Web App ──── /api/* ────► container app <api_name>
@@ -13,7 +14,8 @@ browser ──► Static Web App ──── /api/* ────► container a
             preview environment <env> ─────► container app <api_name>-<env>
 ```
 
-It makes:
+It makes the first two below, and with `api_name` the container apps, their
+identity and their secrets:
 
 - the Static Web App, on the Standard plan, with preview environments turned
   on when there are any
@@ -54,16 +56,31 @@ module "web" {
 }
 ```
 
+Without `api_name`, the Static Web App serves only the pages deployed to it,
+and none of the `api_*` and `container_*` variables are used:
+
+```hcl
+module "reports" {
+  source = "../modules/static-web-app"
+
+  name                 = "my-reports"
+  resource_group_name  = azurerm_resource_group.my_reports.name
+  location             = azurerm_resource_group.my_reports.location
+  preview_environments = ["tt02"]
+  staticwebapp_config  = file("${path.module}/staticwebapp.config.json")
+}
+```
+
 The root module must configure the `azurerm`, `azuread`, `azapi` and `time`
-providers. Outputs:
+providers, also without `api_name`. Outputs:
 
 | Output | What it is |
 | --- | --- |
 | `id`, `name` | The Static Web App. |
 | `url`, `default_host_name` | The address of production. |
 | `host_names` | The host name of each environment, `production` and the preview environments. |
-| `api` | For each environment, the name of its container app and the container app's own address, `fqdn`, which answers 401. |
-| `api_identity_principal_id` | The identity of the container apps, for giving them access to more. |
+| `api` | For each environment, the name of its container app and the container app's own address, `fqdn`, which answers 401. Empty without `api_name`. |
+| `api_identity_principal_id` | The identity of the container apps, for giving them access to more. Null without `api_name`. |
 | `client_id` | The app registration people sign in with. |
 
 ## The page
@@ -103,7 +120,7 @@ who has not signed in, `/api` included.
   works out for the redirect URIs and `host_names`.
 - **Sign-in from the start.** A Static Web App without a
   `staticwebapp.config.json` lets anyone in, so its `/api` leads anyone to
-  the container app. The page the module deploys with `staticwebapp_config`
+  the container app, and anyone may read the pages of one without `/api`. The page the module deploys with `staticwebapp_config`
   closes that gap until the app's own first deploy, which must bring the same
   config. Leave it null for an app whose environments already have its pages,
   such as testudo web, or the apply replaces them with the page. It runs once
@@ -168,6 +185,10 @@ who has not signed in, `/api` included.
   bash and Node.
 
 ## Add an app
+
+For an app with only pages, call the module without `api_name` in the app's
+own root, with `staticwebapp_config`, and deploy the pages with the deployment
+token, as the Cucumber TT02 workflow does. For an app with an `/api`:
 
 1. Add a Dockerfile in `infra/images/<app>` for the app behind `/api`, and a
    workflow that builds it, deploys it to its container apps, and deploys the

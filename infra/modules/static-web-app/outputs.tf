@@ -22,7 +22,7 @@ output "host_names" {
 }
 
 output "api" {
-  description = "The container app behind /api in each environment: its name, and its own address, which answers 401"
+  description = "The container app behind /api in each environment: its name, and its own address, which answers 401. Empty without api_name."
   value = {
     for env, app in azurerm_container_app.api : env => {
       name = app.name
@@ -32,8 +32,8 @@ output "api" {
 }
 
 output "api_identity_principal_id" {
-  description = "Object ID of the identity of the container apps, for giving them access to more"
-  value       = azurerm_user_assigned_identity.api.principal_id
+  description = "Object ID of the identity of the container apps, for giving them access to more. Null without api_name."
+  value       = one(azurerm_user_assigned_identity.api[*].principal_id)
 }
 
 output "client_id" {
