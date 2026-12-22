@@ -36,6 +36,15 @@ func DefaultPersonKQL(now time.Time) string {
 	)
 }
 
+// PersonWithoutRolesKQL gives the persons in DefaultPersonKQL who have no role
+// in any enhet in Enhetsregisteret, so they can only act for themselves there.
+func PersonWithoutRolesKQL(now time.Time) string {
+	return tenor.And(
+		DefaultPersonKQL(now),
+		tenor.Not(tenor.Nested(tenor.FregEnhetsregisteretRelasjoner, tenor.Exists(tenor.FregTenorRelasjonsnavn))),
+	)
+}
+
 // DeadPersonKQL gives persons with personstatus doed.
 func DeadPersonKQL() string {
 	return tenor.Eq(tenor.FregPersonstatus, tenor.PersonstatusDoed)

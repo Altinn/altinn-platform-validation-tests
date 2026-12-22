@@ -24,6 +24,10 @@ personstatus bosatt and are 18 or older. --personstatus doed fetches persons
 who are dead, in both Folkeregisteret and Register, of any age. --kql is your
 own Tenor query instead.
 
+--without-roles leaves out persons who have a role in Enhetsregisteret, such as
+daglig leder, styremedlem or innehaver of an ENK. It fetches private persons
+who represent no organization.
+
 --verge fetches verges: persons who have a vergemål or fremtidsfullmakt for
 another person, with the roles from Sivilrettsforvaltningen (source cra in
 Register) that Access Management imports, e.g. nav-pensjon. With several
@@ -33,6 +37,7 @@ from the person the verge has it for, and the externalRoles.from columns
 describe that person.`,
 		Example: `  testudo find persons --count 5
   testudo find persons --personstatus doed --count 5 --format csv --columns party.personIdentifier,party.user.userId,party.dateOfDeath
+  testudo find persons --without-roles --count 1000 --env tt02 --format json
   testudo find persons --verge nav-pensjon --count 5 --format csv --columns party.personIdentifier,party.user.userId,externalRoles.from.party.personIdentifier,externalRoles.from.party.partyUuid
   testudo find persons --verge skatteetaten-skatt,bank-representasjon-dagligbank --count 5 --name`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -70,6 +75,10 @@ describe that person.`,
 	cmd.Flags().StringVar(
 		&opts.Personstatus, "personstatus", "",
 		"personstatus in Folkeregisteret: bosatt, or doed for persons who are dead in Folkeregisteret and Register (default: bosatt)",
+	)
+	cmd.Flags().BoolVar(
+		&opts.WithoutRoles, "without-roles", false,
+		"Only persons without a role in Enhetsregisteret, who represent no organization",
 	)
 	cmd.Flags().StringSliceVar(
 		&opts.Verge, "verge", nil,

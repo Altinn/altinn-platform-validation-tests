@@ -217,6 +217,7 @@ Fetching 3 person(s) from Tenor with KQL: (personstatus:"bosatt") AND (foedselsd
 | `--count` | `1` | Number of persons, at most 1000. |
 | `--env` | `at23` | Environment: `at22`, `at23`, `tt02` or `yt01`. |
 | `--personstatus` | `bosatt` | The personstatus in Folkeregisteret: `bosatt`, or `doed` for persons who are dead instead, of any age, with a `dateOfDeath` in Register too. Cannot be used with `--kql`. |
+| `--without-roles` | | Only persons who have no role in Enhetsregisteret, such as daglig leder, styremedlem or innehaver of an `ENK`: private persons who represent no organization. They are still bosatt and 18 or older. Cannot be used with `--kql`, `--verge` or `--personstatus doed`. |
 | `--kql` | bosatt, 18 or older | Your own Tenor KQL for Folkeregisteret, for example `personstatus:"bosatt" AND sivilstand:"gift"`. |
 | `--verge` | | Finds verges instead, see [Verges](#verges). Comma-separated roles, for example `nav-pensjon`. Cannot be used with `--kql` or `--personstatus`. |
 | `--name` | | Prints the name next to the fødselsnummer in text output. |
@@ -633,7 +634,7 @@ an endpoint, and its flags are query parameters with the same names:
 
 | Endpoint | Same as | Query parameters |
 | --- | --- | --- |
-| `GET /find/persons` | `testudo find persons` | `count`, `kql`, `personstatus`, `verge`, `name`, `json`, `env`, `format`, `columns` |
+| `GET /find/persons` | `testudo find persons` | `count`, `kql`, `personstatus`, `without-roles`, `verge`, `name`, `json`, `env`, `format`, `columns` |
 | `GET /find/organizations` | `testudo find organizations` | `count`, `unit-type`, `min-subunits`, `subunits`, `organisasjonsnummer`, `rolleinnehaver`, `role`, `exact-roles`, `json`, `env`, `format`, `columns` |
 | `GET /find/roles` | `testudo find roles` | `organisasjonsnummer`, `json`, `env`, `format`, `columns` |
 
@@ -907,6 +908,13 @@ that the ones in a file still exist and have the same ids:
 ```bash
 testudo find organizations --organisasjonsnummer 313490114,312495333 --env at23 --format csv \
   --columns organisasjonsnummer,party.partyId,party.partyUuid,externalRoles.to.party.personIdentifier
+```
+
+**Private persons.** For tests with users who represent no organization, so
+they have no role in Enhetsregisteret:
+
+```bash
+testudo find persons --without-roles --count 1000 --env tt02 --format json --out persons-tt02.json
 ```
 
 **Dead persons.** For tests of what happens with a user who has died:
