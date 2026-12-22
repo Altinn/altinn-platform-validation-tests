@@ -12,6 +12,21 @@ import { TilgangsstyringBrukerePom } from "./brukere";
 // Brukes også av `InnloggingPom`, så stien står ett sted.
 export const tilgangsstyringUrl = (tilgangsstyring: string) => `${tilgangsstyring}/accessmanagement/ui`;
 
+// landing_page.phase_out_dialog_button på bokmål, nynorsk og engelsk. Dialogen kan komme før
+// brukeren har valgt språk, så knappen matches på alle.
+const OK_SKJONNER = /^(Ok, skjønner|Ok, skjønar|OK, got it)$/;
+
+/**
+ * Lukker dialogen om at Altinn-rollene fases ut når den står i veien. Forsiden i tilgangsstyring
+ * i tt02 viser den i desember 2026 til en bruker som står på en virksomhet, til den er lukket én
+ * gang i nettleseren. Den dukker opp etter at siden har lastet, så det er Playwright som lukker
+ * den før neste handling, slik en bruker ville gjort.
+ */
+export async function lukkDialogOmRolleutfasing(page: Page) {
+    const knapp = page.getByRole("dialog").getByRole("button", { name: OK_SKJONNER });
+    await page.addLocatorHandler(knapp, () => knapp.click());
+}
+
 /**
  * Sidene i sidemenyen, med stien etter /accessmanagement/ui. Stiene er fra amUIPath og
  * ConsentPath i tilgangsstyring, og forsiden har ingen.

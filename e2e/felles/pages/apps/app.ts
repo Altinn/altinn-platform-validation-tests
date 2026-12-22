@@ -4,6 +4,7 @@ import { TestAppConfig, TestUser } from "../../config/environment";
 import { Sprak } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
+import { Virksomhet } from "../arbeidsflate/aktorer";
 import { REDIRECT_TIMEOUT } from "../felles/navigasjon";
 
 // Appen legger instansen i urlen: #/instance/{partyId}/{instanceGuid}/...
@@ -217,12 +218,24 @@ export class AppPom {
     }
 
     /**
-     * Søker etter `bruker` i aktørvalget. Lista viser bare de første aktørene, så for en som
-     * representerer mange, kan brukeren selv stå bak "Last flere". Appen får bare de seks første
-     * sifrene i fødselsnummeret, fødselsdatoen, og søket på dem treffer også når navnet er forkortet.
+     * Søker etter `aktor` i aktørvalget, en virksomhet på org.nr. eller brukeren selv. Lista viser
+     * bare de første aktørene, så for en som representerer mange, kan brukeren selv stå bak
+     * "Last flere". Appen får bare de seks første sifrene i fødselsnummeret, fødselsdatoen, og søket
+     * på dem treffer også når navnet er forkortet.
      */
-    async sokIAktorvalg(bruker: TestUser) {
-        await this.page.getByRole("main").getByLabel(SOK_ETTER_AKTOR[this.sprak], { exact: true }).fill(bruker.pid.slice(0, 6));
+    async sokIAktorvalg(aktor: Virksomhet | TestUser) {
+        const nummer = "orgnr" in aktor ? aktor.orgnr : aktor.pid.slice(0, 6);
+        await this.page.getByRole("main").getByLabel(SOK_ETTER_AKTOR[this.sprak], { exact: true }).fill(nummer);
+    }
+
+    /** Appen spør hvem brukeren vil sende inn for, og `aktor` er et av valgene: en virksomhet, eller brukeren selv. */
+    async assertKanSendeInnFor(aktor: Virksomhet | TestUser) {
+        await this.assertAktorvalg();
+        await this.sokIAktorvalg(aktor);
+        const valg = "orgnr" in aktor
+            ? this.page.getByRole("main").getByRole("button", { name: aktor.orgnr }).first()
+            : this.aktorvalgForPerson(aktor);
+        await expect(valg, `Appen lar brukeren sende inn for ${"orgnr" in aktor ? aktor.navn : aktor.name}`).toBeVisible();
     }
 
     /**

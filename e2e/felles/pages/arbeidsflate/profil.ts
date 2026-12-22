@@ -6,6 +6,7 @@ import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { CookiebannerPom } from "../felles/cookiebanner";
 import { MenyPom } from "../felles/meny";
+import { lenkeTil } from "../felles/navigasjon";
 import { assertFlateUtlogget } from "../felles/utlogget";
 
 // Fra dialogporten-frontend (packages/frontend/src/i18n/resources), profile.settings.heading
@@ -47,8 +48,8 @@ export class ArbeidsflateProfilPom {
         this.adresseButtons = this.hovedinnhold.getByRole("button", { name: new RegExp(`^${escapeRegex(ADRESSE[sprak])}\\s`) });
 
         const sidemeny = page.getByRole("complementary");
-        this.lagredeSokLink = sidemeny.locator("a[href=\"/profile/saved-searches\"]");
-        this.aktorerLink = sidemeny.locator("a[href=\"/profile/parties\"]");
+        this.lagredeSokLink = sidemeny.locator(lenkeTil("/profile/saved-searches"));
+        this.aktorerLink = sidemeny.locator(lenkeTil("/profile/parties"));
     }
 
     async navigateTo() {
