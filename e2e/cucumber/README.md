@@ -1,8 +1,8 @@
 # Cucumber-tester for Altinn-flatene
 
 Scenariene er skrevet i Gherkin på norsk (`# language: no`). Stegene bruker page
-objectene, miljøene og testbrukerne i [`../felles`](../felles/README.md), som
-Playwright-testene også bruker, så de finnes ett sted.
+objectene og miljøene i [`../felles`](../felles/README.md), som Playwright-testene
+også bruker, så de finnes ett sted. Testbrukerne er scenarienes egne.
 
 ## Kom i gang
 
@@ -47,11 +47,37 @@ hvilke scenarier som kjøres, og URL-ene og Mockporten hentes fra det samme milj
 det er tagget med, i Chrome og på bokmål. `TEST_IDP_PASSWORD`, som Mockporten i prod
 trenger, leses fra `../felles/.env`.
 
+## Testbrukere
+
+Scenariene har egne testbrukere i `testdata/<gruppe>/<miljø>.csv`, som verken
+Playwright- eller K6-testene bruker, så testene kan kjøre samtidig uten å endre noe
+for hverandre. I prod brukes listene i `../felles/testdata`.
+
+- `dagligLeder`: 40 daglige ledere i et AS med underenhet
+- `privatPersonUtenVirksomhet`: 500 som ikke kan representere noen andre
+
+De er hentet med [testudo](../../helpers/testudo/README.md), her for tt02:
+
+```bash
+testudo find organizations --env tt02 --unit-type AS --min-subunits 1 --count 500 --format json
+testudo find persons --env tt02 --without-roles --count 1000 --format json
+```
+
+testudo velger tilfeldig, så dette må sjekkes før noen legges til:
+
+- Fødselsnummeret står ikke i `../felles/testdata` eller i en fil i `K6/`.
+- Virksomheten har `unitStatus` `N` i Register, og personen lever.
+- Profilen er på bokmål, uten forhåndsvalgt aktør og favoritter.
+- Aktørene fra `GET /accessmanagement/api/v1/enduser/authorizedparties` er de gruppa skal
+  ha: bare personen selv for `privatPersonUtenVirksomhet`, og ingen andre personer for
+  `dagligLeder`. Søket i Tenor er ikke nok; to av tre det fant, kunne representere en
+  virksomhet.
+
 ## Det som hentes fra felles
 
 - `pages/sider.ts`, som lager alle page objectene for én side
 - `config/`: miljøene, språkene og `.env`, og Chrome fra `config/nettlesere.ts`
-- `helpers/testbrukere.ts` og `helpers/expect.ts`
+- `helpers/testbrukere.ts`, som reserverer testbrukerne, og `helpers/expect.ts`
 
 Chrome startes med `felles/config/nettlesere.ts`, med de samme innstillingene som
 Chrome-projectene i Playwright-testene.
@@ -61,8 +87,11 @@ Chrome-projectene i Playwright-testene.
 ```
 features/innlogging/*.feature           scenariene for innlogging og utlogging
 features/tilgangsstyring/*.feature      scenariene for tilgangsstyring
+features/skjema/*.feature               scenariene for skjema i apper, fra infoportalen til deling
 features/step_definitions/*.steps.ts    stegene
 features/support/world.ts               ett scenario: nettleserkontekst, testbruker, page objects
 features/support/flater.ts              flatene stegene kan nevne, som {flate}
 features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
+features/support/skjema.ts              skjemaet og delingen et scenario lager, og oppryddingen av dem
+testdata/                               testbrukerne per gruppe og miljø
 ```

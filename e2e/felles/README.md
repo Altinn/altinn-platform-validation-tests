@@ -18,7 +18,8 @@ cp .env.example .env
 ```
 
 `.env` og `.env.local` er gitignorert. Testbrukerne leses fra
-`testdata/<gruppe>/<miljø>.csv`. `prod.csv` er gitignorert, siden prod-brukerne ikke
+`testdata/<gruppe>/<miljø>.csv`; Cucumber-testene har sine egne i at23 og tt02, se
+[`../cucumber`](../cucumber/README.md#testbrukere). `prod.csv` er gitignorert, siden prod-brukerne ikke
 kan sjekkes inn. `TEST_DATA_PATH` peker på en annen testdata-mappe med samme oppbygning,
 for eksempel en som er montert inn i poden.
 

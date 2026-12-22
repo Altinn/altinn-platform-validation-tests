@@ -20,6 +20,10 @@ setDefaultTimeout(60_000);
 // ved start, så de gjelder én kjøring.
 const RESERVASJONER = path.join(__dirname, "..", "..", "test-results", ".testbrukere");
 
+// Egne testbrukere i at23 og tt02, så scenariene aldri bruker de samme som Playwright-testene,
+// som kan kjøre samtidig. Prod har ingen egne, og bruker listene i felles.
+const TESTDATA = path.join(__dirname, "..", "..", "testdata");
+
 // Bare Chrome og bokmål inntil videre, som i Playwright-testene.
 const SPRAK = Sprak.Bokmaal;
 
@@ -55,6 +59,8 @@ export class AltinnWorld extends World<{ miljo?: string }> {
     context!: BrowserContext;
     page!: Page;
     user!: TestUser;
+    // For steg som trenger flere brukere eller en fra en annen gruppe enn `user`.
+    testbrukere!: Testbrukere;
     sider!: Sider;
     flater!: Record<Flate, FlateSteg>;
 
@@ -64,12 +70,27 @@ export class AltinnWorld extends World<{ miljo?: string }> {
     // Fanen en lenke åpnet, for steget som sjekker den. Den lukkes med konteksten.
     nyFane?: Page;
 
+    // Øktene fra nySesjon. De lukkes når scenariet er ferdig.
+    sesjoner: Page[] = [];
+
+    /** En egen nettleserøkt for en bruker til, som `nySesjon` i Playwright-testene. */
+    async nySesjon(): Promise<Sider & { page: Page }> {
+        const page = await (await nyKontekst(browser)).newPage();
+        this.sesjoner.push(page);
+        return { page, ...lagSider(page, miljo) };
+    }
+
     async start(miljo: Miljo, testId: string) {
         this.context = await nyKontekst(browser);
         this.page = await this.context.newPage();
 
-        [this.user] = new Testbrukere(miljo.navn, path.join(RESERVASJONER, miljo.navn), testId)
-            .reserver("privatPersonUtenVirksomhet", 1);
+        this.testbrukere = new Testbrukere(
+            miljo.navn,
+            path.join(RESERVASJONER, miljo.navn),
+            testId,
+            miljo.navn === "prod" ? undefined : TESTDATA,
+        );
+        [this.user] = this.testbrukere.reserver("privatPersonUtenVirksomhet", 1);
         this.log(`Testbruker: ${this.user.name}`);
 
         const { user } = this;
@@ -139,4 +160,10 @@ After(async function (this: AltinnWorld, { result }) {
         this.attach(await this.page.screenshot({ fullPage: true }), "image/png");
     }
     await this.context?.close();
+    for (const page of this.sesjoner) {
+        if (result?.status === Status.FAILED) {
+            this.attach(await page.screenshot({ fullPage: true }), "image/png");
+        }
+        await page.context().close();
+    }
 });

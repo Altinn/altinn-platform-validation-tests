@@ -4,6 +4,7 @@ import { TestAppConfig, TestUser } from "../../config/environment";
 import { Sprak } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
+import { REDIRECT_TIMEOUT } from "../felles/navigasjon";
 
 // Appen legger instansen i urlen: #/instance/{partyId}/{instanceGuid}/...
 const INSTANS = "/instance/";
@@ -48,6 +49,27 @@ const PERSONOPPSLAG: Record<Sprak, { fodselsnummer: string; etternavn: string; h
 
 // Appen står på kvitteringen når prosessen er ferdig: #/instance/{partyId}/{instanceGuid}/ProcessEnd
 const KVITTERING = "/ProcessEnd";
+
+// Ellers står appen på en side i en oppgave: #/instance/{partyId}/{instanceGuid}/{oppgave}/{side}
+const SIDE = /\/instance\/[^/]+\/[^/]+\/([^/?]+\/[^/?]+)/;
+
+// Aktørvalget i app-frontend-react (party_selection.header og unit_personal_number), som appen
+// viser når brukeren kan representere flere enn seg selv.
+const HVEM_SENDE_INN_FOR: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Hvem vil du sende inn for?",
+    [Sprak.Nynorsk]: "Kven vil du sende inn for?",
+    [Sprak.Engelsk]: "Who do you want to represent?",
+};
+const PERSONNUMMER: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "personnr.",
+    [Sprak.Nynorsk]: "personnr.",
+    [Sprak.Engelsk]: "pers. number",
+};
+const SOK_ETTER_AKTOR: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Søk etter aktør",
+    [Sprak.Nynorsk]: "Søk etter aktør",
+    [Sprak.Engelsk]: "Search for a party",
+};
 
 // Appen viser det forkortede navnet fra Folkeregisteret, maks 25 tegn: det kan være snudd,
 // forkortet eller kuttet («U. SILHUETT FLØYTE», «KØ KJÆRLIG», «TESTFORNAVN 17583 TESTETT»).
@@ -174,5 +196,88 @@ export class AppPom {
         await expect(this.header, `${bruker.name} fyller ut på vegne av ${aktor.name}`).toContainText(
             new RegExp(`${navnIAppen(bruker)}.* ${FOR[this.sprak]} .*${navnIAppen(aktor)}`, "i"),
         );
+    }
+
+    /** Appen spør hvem brukeren vil sende inn for, som den gjør når brukeren kan representere andre. */
+    async assertAktorvalg() {
+        await expect(
+            this.page.getByRole("heading", { level: 1, name: HVEM_SENDE_INN_FOR[this.sprak] }),
+            "Appen spør hvem brukeren vil sende inn for",
+        ).toBeVisible({ timeout: REDIRECT_TIMEOUT });
+    }
+
+    /**
+     * `bruker` selv i aktørvalget. Personene har personnummeret under navnet, virksomhetene
+     * org.nr., og navnet kan stå i en annen rekkefølge enn i testdataene.
+     */
+    aktorvalgForPerson(bruker: TestUser): Locator {
+        return this.page.getByRole("main").getByRole("button", {
+            name: new RegExp(`${navnIAppen(bruker)}.*${escapeRegex(PERSONNUMMER[this.sprak])}`, "i"),
+        });
+    }
+
+    /**
+     * Søker etter `bruker` i aktørvalget. Lista viser bare de første aktørene, så for en som
+     * representerer mange, kan brukeren selv stå bak "Last flere". Appen får bare de seks første
+     * sifrene i fødselsnummeret, fødselsdatoen, og søket på dem treffer også når navnet er forkortet.
+     */
+    async sokIAktorvalg(bruker: TestUser) {
+        await this.page.getByRole("main").getByLabel(SOK_ETTER_AKTOR[this.sprak], { exact: true }).fill(bruker.pid.slice(0, 6));
+    }
+
+    /**
+     * Oppgaven og siden appen står på, som "Task_1/Side1". Rett etter at instansen er opprettet,
+     * står bare instansen i adressen, så den venter til siden også står der.
+     */
+    async aktivSide(): Promise<string> {
+        await expect(this.page, "Appen står på en side i skjemaet").toHaveURL(SIDE);
+        return this.page.url().match(SIDE)![1];
+    }
+
+    /** Appen står på `side` i `instans`, der `side` er oppgaven og siden, som fra {@link aktivSide}. */
+    async assertPaSide({ partyId, guid }: Instans, side: string) {
+        await expect(this.page, `Appen står på ${side}`).toHaveURL(
+            (url) => url.href.includes(`${INSTANS}${partyId}/${guid}/${side}`),
+        );
+    }
+
+    /** Personoppslaget har funnet `bruker`, og fødselsnummeret står i feltet. */
+    async assertPersonoppslag(bruker: TestUser) {
+        const tekster = PERSONOPPSLAG[this.sprak];
+        await expect(
+            this.hovedinnhold.getByRole("textbox", { name: tekster.fodselsnummer, exact: true }),
+            "Fødselsnummeret står i personoppslaget",
+        ).toHaveValue(bruker.pid);
+        await expect(
+            this.hovedinnhold.getByRole("button", { name: tekster.fjern, exact: true }),
+            `Personoppslaget har funnet ${bruker.name}`,
+        ).toBeVisible();
+    }
+
+    /** Kvitteringen har det innsendte skjemaet som en PDF med navnet på appen. */
+    async assertKvitteringHarPdf() {
+        await expect(
+            this.hovedinnhold.getByRole("link", { name: new RegExp(`${escapeRegex(this.visningsnavn)}\\s*\\.pdf`) }),
+            "Kvitteringen har skjemaet som PDF",
+        ).toBeVisible();
+    }
+
+    /**
+     * Går tilbake til dialogen for instansen i innboksen. "Tilbake til innboks" går til dialogen
+     * først når appen vet hvilken dialog instansen har, fra dataValues "dialog.id", som
+     * altinn-dialogporten-adapter legger på instansen litt etter at den er opprettet. Før det går
+     * lenken til innboksen. Appen henter instansen når skjemaet lagres og når siden lastes, så
+     * siden lastes på nytt til lenken går til dialogen.
+     */
+    async gaTilbakeTilDialogen() {
+        await expect(async () => {
+            try {
+                await expect(this.tilbakeTilInnboksLink).toHaveAttribute("href", /%2Finbox%2F/, { timeout: 5_000 });
+            } catch (feil) {
+                await this.page.reload();
+                throw feil;
+            }
+        }, "Tilbake til innboks går til dialogen").toPass({ timeout: 45_000 });
+        await this.tilbakeTilInnboksLink.click();
     }
 }

@@ -7,17 +7,17 @@ import { expect } from "../../helpers/expect";
  * Teksten på Brukere-undersiden oversettes, i motsetning til sidemenyen (som er
  * på href). Verifisert mot AT23 i alle tre språk, se #622.
  */
-const NY_BRUKER: Record<Sprak, string> = {
+export const NY_BRUKER: Record<Sprak, string> = {
     [Sprak.Bokmaal]: "Ny bruker",
     [Sprak.Nynorsk]: "Ny brukar",
     [Sprak.Engelsk]: "New user",
 };
-const FODSELSNUMMER: Record<Sprak, string> = {
+export const FODSELSNUMMER: Record<Sprak, string> = {
     [Sprak.Bokmaal]: "Fødselsnummer/brukernavn",
     [Sprak.Nynorsk]: "Fødselsnummer/brukarnamn",
     [Sprak.Engelsk]: "SSN/username",
 };
-const ETTERNAVN: Record<Sprak, string> = {
+export const ETTERNAVN: Record<Sprak, string> = {
     [Sprak.Bokmaal]: "Etternavn",
     [Sprak.Nynorsk]: "Etternamn",
     [Sprak.Engelsk]: "Last name",
