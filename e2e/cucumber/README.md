@@ -61,8 +61,10 @@ Chrome-projectene i Playwright-testene.
 ```
 features/innlogging/*.feature           scenariene for innlogging og utlogging
 features/tilgangsstyring/*.feature      scenariene for tilgangsstyring
+features/skjema/*.feature               scenariene for skjema i apper, fra infoportalen til deling
 features/step_definitions/*.steps.ts    stegene
 features/support/world.ts               ett scenario: nettleserkontekst, testbruker, page objects
 features/support/flater.ts              flatene stegene kan nevne, som {flate}
 features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
+features/support/skjema.ts              skjemaet og delingen et scenario lager, og oppryddingen av dem
 ```
