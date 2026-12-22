@@ -60,8 +60,7 @@ De er hentet med [testudo](../../helpers/testudo/README.md), her for tt02:
 
 ```bash
 testudo find organizations --env tt02 --unit-type AS --min-subunits 1 --count 500 --format json
-testudo find persons --env tt02 --count 1000 --format json \
-  --kql "personstatus:bosatt AND foedselsdato:[* to 2008-09-30] AND not tenorRelasjoner.brreg-er-fr:{tenorRelasjonsnavn:*}"
+testudo find persons --env tt02 --without-roles --count 1000 --format json
 ```
 
 testudo velger tilfeldig, så dette må sjekkes før noen legges til:
