@@ -1,0 +1,17 @@
+Hey Claude,
+
+We want to test the tracing functionality added in K6 version 2.4.0: https://github.com/grafana/k6/releases/tag/v2.4.0.
+
+
+We will probably use Tempo as the tracing backend, which we will have to deploy in https://github.com/Altinn/altinn-platform/tree/main/infrastructure/adminservices-test/altinn-monitor-test-rg.
+
+
+We should also remove the current tracing mentions we have in our clients. By default we want tracing enabled for all tests.
+
+Storing traces can get expensive so we want to start with a relatively low retention period, e.g. 1 day. We can make further tweaks as we go.
+
+We already use Loki and Prometheus and we have "well-known" labels we should use with Tempo as well. We should have a nice experience when querying things in Grafana.
+
+As usually, don't implement things right away, tell us what you'd do, and we can iterate further.
+
+
