@@ -1,5 +1,5 @@
 # language: no
-@tt02
+@at23 @tt02
 Egenskap: Opprette et skjema i en app og dele det
   En privatperson finner skjemaene i infoportalen, fyller ut et skjema i en app, finner det
   igjen i innboksen og deler det med en annen person derfra. Delingen er en fullmakt til akkurat

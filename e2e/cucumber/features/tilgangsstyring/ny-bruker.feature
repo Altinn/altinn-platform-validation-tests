@@ -1,5 +1,5 @@
 # language: no
-@at23 @tt02 @prod
+@at23 @tt02
 Egenskap: Legge til ny bruker
   På Brukere ser en privatperson hvem som har fullmakt hos dem, og kan legge til en
   person eller en virksomhet for å gi dem fullmakt.

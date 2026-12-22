@@ -6,7 +6,6 @@
     "test": "cucumber-js",
     "test:at23": "cucumber-js -p default -p at23",
     "test:tt02": "cucumber-js -p default -p tt02",
-    "test:prod": "cucumber-js -p default -p prod",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "validate": "npm run lint && npm run typecheck"

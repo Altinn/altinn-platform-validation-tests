@@ -16,7 +16,7 @@ Cucumber 13 krever Node 22, 24 eller 26 og nyere; CI bruker 24.
 ## Kjør
 
 ```bash
-npm run test:at23                       # og test:tt02 / test:prod
+npm run test:at23                       # og test:tt02
 npm run test:at23 -- --name "TC-02"     # bare scenariene som matcher
 ```
 
@@ -42,16 +42,15 @@ med Entra. Hver rapport erstatter den forrige. Infrastrukturen står i
 ## Miljøer
 
 Profilene i `cucumber.json` velger miljø. Taggen, for eksempel `@at23`, bestemmer
-hvilke scenarier som kjøres, og URL-ene og Mockporten hentes fra det samme miljøet i
+hvilke scenarier som kjøres, og URL-ene hentes fra det samme miljøet i
 `felles/config/miljoer.ts`. Som i Playwright kjører et scenario bare i miljøene
-det er tagget med, i Chrome og på bokmål. `TEST_IDP_PASSWORD`, som Mockporten i prod
-trenger, leses fra `../felles/.env`.
+det er tagget med, i Chrome og på bokmål. Scenariene kjører i at23 og tt02, og ikke i prod.
 
 ## Testbrukere
 
 Scenariene har egne testbrukere i `testdata/<gruppe>/<miljø>.csv`, som verken
 Playwright- eller K6-testene bruker, så testene kan kjøre samtidig uten å endre noe
-for hverandre. I prod brukes listene i `../felles/testdata`.
+for hverandre.
 
 Et scenario får en `privatPersonUtenVirksomhet`, eller med taggen `@dagligLeder` en daglig
 leder.
@@ -99,6 +98,6 @@ features/support/lenker.ts              direktelenkene stegene kan nevne, som {l
 features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
 features/support/skjema.ts              skjemaet og delingen et scenario lager, og oppryddingen av dem
 features/support/aktorer.ts             aktørene stegene kan nevne, som {aktor}, og oppryddingen i profilen
-features/support/innloggingsniva.ts     appene i tt02 med kjent innloggingsnivå, som {app}
+features/support/innloggingsniva.ts     appene med kjent innloggingsnivå per miljø, som {app}
 testdata/                               testbrukerne per gruppe og miljø
 ```
