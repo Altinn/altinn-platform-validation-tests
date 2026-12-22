@@ -8,15 +8,14 @@ import { REDIRECT_TIMEOUT } from "./navigasjon";
  * Hva en flate bak innlogging viser en utlogget bruker. Arbeidsflaten, profilen og
  * tilgangsstyringen svarer likt her, så påstanden står ett sted.
  *
- * Hvor brukeren havner er ikke låst, og det er med vilje: etter en utlogging sender
- * flaten henne noen ganger til ID-porten og blir andre ganger stående på seg selv
- * utlogget, i alle miljøer. Begge er greie utfall.
+ * Uten sesjon sender alle tre brukeren til ID-porten, så det er ID-porten som sjekkes
+ * først. Det er noe som vises, og noe en innlogget bruker aldri får se. At navnet ikke
+ * vises, sier ikke nok alene: flatene rendrer headeren før navnet, så det stemmer en
+ * liten stund for en innlogget bruker også.
  *
- * At siden har rendret en hovednavigasjon sjekkes derfor først, slik at en side som
- * er nede ikke leses som utlogget bare fordi ingenting av det innloggede finnes å
- * vise. Deretter navnet: verken menyknappen eller sidemenyen sier noe her, appskallet
- * rendrer begge uten sesjon, mens navnet bare vises for en innlogget bruker. Det er
- * det samme signalet infoportalen bruker.
+ * "Logg inn" i headeren er heller ikke nok. Headeren viser det når den ikke har noen
+ * aktør å vise, og i tilgangsstyring skjer det også for en innlogget bruker, når
+ * aktørlista er hentet før profilen (sett i tt02 22. desember 2026).
  *
  * At sesjonen faktisk er borte er det `InnloggingPom.loggUt` venter på, på
  * cookiene, og det er den påstanden som ikke kan lures av et skjermbilde.
@@ -25,15 +24,15 @@ import { REDIRECT_TIMEOUT } from "./navigasjon";
  * @param user Brukeren som var innlogget, og hvis navn ikke skal vises lenger.
  */
 export async function assertFlateUtlogget(page: Page, user: TestUser) {
+    // Samme lenke som `InnloggingPom.testIdHoytNivaaLink`. Den kan ikke importeres hit, siden
+    // innloggingen selv importerer tilgangsstyringen, som bruker denne fila.
     await expect(
-        page.getByRole("banner"),
-        "Siden har rendret en hovednavigasjon"
+        page.getByRole("link", { name: /TestID på nivå høyt/i }),
+        "Brukeren er sendt til ID-porten for å logge inn"
     ).toBeVisible({ timeout: REDIRECT_TIMEOUT });
 
-    // Med romslig tid: appen rendrer av og til det innloggede skjermbildet fra
-    // cache noen sekunder etter utloggingen, før den tar den inn over seg.
     await expect(
         page.getByText(user.name).first(),
         "Brukerens navn vises ikke"
-    ).toBeHidden({ timeout: REDIRECT_TIMEOUT });
+    ).toBeHidden();
 }
