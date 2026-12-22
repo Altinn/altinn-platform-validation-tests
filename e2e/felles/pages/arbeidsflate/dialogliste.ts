@@ -1,6 +1,6 @@
 import { Locator, Page } from "@playwright/test";
 
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { Instans } from "../apps/app";
 import { DIALOG_STATUS, dialogIdSlutt, DialogStatus } from "./dialogside";
@@ -9,56 +9,16 @@ import { DIALOG_STATUS, dialogIdSlutt, DialogStatus } from "./dialogside";
 // filter_bar.label.updated, filter.date.today, inbox.heading.narrow_scope og expand_scope,
 // status.default, inbox.heading.scope.all_folders, dialog.toolbar.move_to_bin, status.bin og
 // word.unread. Bokmål er verifisert mot at23 og tt02 (21. desember 2026).
-const LEGG_TIL_FILTER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Legg til filter",
-    [Sprak.Nynorsk]: "Legg til filter",
-    [Sprak.Engelsk]: "Add filter",
-};
-const DATO: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Dato",
-    [Sprak.Nynorsk]: "Dato",
-    [Sprak.Engelsk]: "Date",
-};
-const I_DAG: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "I dag",
-    [Sprak.Nynorsk]: "I dag",
-    [Sprak.Engelsk]: "Today",
-};
-const BEGRENS_SOKET_TIL: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Begrens søket til",
-    [Sprak.Nynorsk]: "Avgrens søket til",
-    [Sprak.Engelsk]: "Narrow search to",
-};
-const UTVID_SOKET_TIL: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Utvid søket til",
-    [Sprak.Nynorsk]: "Utvid søket til",
-    [Sprak.Engelsk]: "Expand search to",
-};
-const INNBOKS: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Innboks",
-    [Sprak.Nynorsk]: "Innboks",
-    [Sprak.Engelsk]: "Inbox",
-};
-const ALLE_MAPPER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Alle mapper",
-    [Sprak.Nynorsk]: "Alle mapper",
-    [Sprak.Engelsk]: "All folders",
-};
-const FLYTT_TIL_PAPIRKURVEN: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Flytt til papirkurven",
-    [Sprak.Nynorsk]: "Flytt til papirkorg",
-    [Sprak.Engelsk]: "Move to bin",
-};
-const PAPIRKURV: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Papirkurv",
-    [Sprak.Nynorsk]: "Papirkorg",
-    [Sprak.Engelsk]: "Bin",
-};
-const ULEST: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Ulest",
-    [Sprak.Nynorsk]: "Ulest",
-    [Sprak.Engelsk]: "Unread",
-};
+const LEGG_TIL_FILTER: Tekst = { nb: "Legg til filter", nn: "Legg til filter", en: "Add filter" };
+const DATO: Tekst = { nb: "Dato", nn: "Dato", en: "Date" };
+const I_DAG: Tekst = { nb: "I dag", nn: "I dag", en: "Today" };
+const BEGRENS_SOKET_TIL: Tekst = { nb: "Begrens søket til", nn: "Avgrens søket til", en: "Narrow search to" };
+const UTVID_SOKET_TIL: Tekst = { nb: "Utvid søket til", nn: "Utvid søket til", en: "Expand search to" };
+const INNBOKS: Tekst = { nb: "Innboks", nn: "Innboks", en: "Inbox" };
+const ALLE_MAPPER: Tekst = { nb: "Alle mapper", nn: "Alle mapper", en: "All folders" };
+const FLYTT_TIL_PAPIRKURVEN: Tekst = { nb: "Flytt til papirkurven", nn: "Flytt til papirkorg", en: "Move to bin" };
+const PAPIRKURV: Tekst = { nb: "Papirkurv", nn: "Papirkorg", en: "Bin" };
+const ULEST: Tekst = { nb: "Ulest", nn: "Ulest", en: "Unread" };
 
 /**
  * Hvor lenge en ny dialog får på å komme i lista. En instans brukeren har opprettet selv, kommer

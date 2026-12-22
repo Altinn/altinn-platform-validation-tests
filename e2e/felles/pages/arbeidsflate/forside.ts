@@ -1,7 +1,7 @@
 import { Locator, Page } from "@playwright/test";
 
 import { TestUser } from "../../config/environment";
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { Instans } from "../apps/app";
@@ -18,46 +18,26 @@ import { assertFlateUtlogget } from "../felles/utlogget";
 export type Melding = { id: string; tittel: string; tekst: string };
 
 // Fra altinn-dialogporten-adapter (StorageDialogportenDataMerger), som lager dialogene for app-instansene.
-const GA_TIL_SKJEMAUTFYLLING: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Gå til skjemautfylling",
-    [Sprak.Nynorsk]: "Gå til skjemautfylling",
-    [Sprak.Engelsk]: "Go to form completion",
+const GA_TIL_SKJEMAUTFYLLING: Tekst = {
+    nb: "Gå til skjemautfylling",
+    nn: "Gå til skjemautfylling",
+    en: "Go to form completion",
 };
 // Fra altinn-correspondence (CreateDialogRequestMapper), som legger bekreftelsen på dialogen.
-const BEKREFT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Bekreft",
-    [Sprak.Nynorsk]: "Bekreft",
-    [Sprak.Engelsk]: "Confirm",
-};
+const BEKREFT: Tekst = { nb: "Bekreft", nn: "Bekreft", en: "Confirm" };
 // Fra dialogporten-frontend (packages/frontend/src/i18n/resources).
-const AKTIVITETSLOGG: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Aktivitetslogg",
-    [Sprak.Nynorsk]: "Aktivitetslogg",
-    [Sprak.Engelsk]: "Activity log",
-};
+const AKTIVITETSLOGG: Tekst = { nb: "Aktivitetslogg", nn: "Aktivitetslogg", en: "Activity log" };
 // activity.status.correspondence_opened og correspondence_confirmed, uten "{actor}" foran.
-const APNET_MELDINGEN: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "åpnet meldingen.",
-    [Sprak.Nynorsk]: "opna meldinga.",
-    [Sprak.Engelsk]: "opened the message.",
-};
-const BEKREFTET_MELDINGEN: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "bekreftet meldingen.",
-    [Sprak.Nynorsk]: "stadfesta meldinga.",
-    [Sprak.Engelsk]: "confirmed the message.",
+const APNET_MELDINGEN: Tekst = { nb: "åpnet meldingen.", nn: "opna meldinga.", en: "opened the message." };
+const BEKREFTET_MELDINGEN: Tekst = {
+    nb: "bekreftet meldingen.",
+    nn: "stadfesta meldinga.",
+    en: "confirmed the message.",
 };
 // parties.change_label, som knappen har foran aktøren: "Endre aktør: <aktøren>", og
 // parties.labels.all_organizations.
-const ENDRE_AKTOR: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Endre aktør",
-    [Sprak.Nynorsk]: "Endre aktør",
-    [Sprak.Engelsk]: "Change party",
-};
-const ALLE_VIRKSOMHETER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Alle virksomheter",
-    [Sprak.Nynorsk]: "Alle verksemder",
-    [Sprak.Engelsk]: "All organisations",
-};
+const ENDRE_AKTOR: Tekst = { nb: "Endre aktør", nn: "Endre aktør", en: "Change party" };
+const ALLE_VIRKSOMHETER: Tekst = { nb: "Alle virksomheter", nn: "Alle verksemder", en: "All organisations" };
 
 export class ArbeidsflateForsidePom {
     // Utkast-lenken i sidemenyen finnes bare på innboksen, og href-en er den

@@ -4,11 +4,11 @@ import { defineConfig } from "@playwright/test";
 import { TestAppConfig, Urler } from "felles/config/environment";
 import { miljoer } from "felles/config/miljoer";
 import { nettlesere, skjerm } from "felles/config/nettlesere";
-import { Sprak } from "felles/config/sprak";
+import { Sprak, SPRAKNAVN } from "felles/config/sprak";
 import { EXPECT_TIMEOUT } from "felles/helpers/expect";
 
 // Bare bokmål inntil appen slutter å mellomlagre språket, se #694.
-const sprakene = [Sprak.Bokmaal];
+const sprakene: Sprak[] = ["nb"];
 
 export default defineConfig<{
     miljo: string;
@@ -39,7 +39,7 @@ export default defineConfig<{
     projects: Object.entries(miljoer).flatMap(([miljo, { testAppConfig, ...options }]) =>
         Object.entries(nettlesere).flatMap(([nettleser, device]) =>
             sprakene.map((sprak) => ({
-                name: `${miljo}-${nettleser}-${sprak}`,
+                name: `${miljo}-${nettleser}-${SPRAKNAVN[sprak]}`,
                 grep: new RegExp(`@${miljo}`),
                 use: { ...device, viewport: skjerm, ...options, testAppConfig: testAppConfig(sprak), miljo, sprak },
             })),

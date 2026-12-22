@@ -1,50 +1,38 @@
 import { Locator, Page } from "@playwright/test";
 
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex, orgnrRegex } from "../../helpers/regex";
 import { MenyPom } from "../felles/meny";
 
 // Fra dialogporten-frontend (packages/frontend/src/i18n/resources): sidebar.profile.parties,
 // profile.add_favorite og profile.remove_favorite. {name} er navnet på aktøren.
-const OVERSKRIFT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Aktører og favoritter",
-    [Sprak.Nynorsk]: "Aktørar og favorittar",
-    [Sprak.Engelsk]: "Actors and favourites",
+const OVERSKRIFT: Tekst = { nb: "Aktører og favoritter", nn: "Aktørar og favorittar", en: "Actors and favourites" };
+const LEGG_TIL_FAVORITT: Tekst = {
+    nb: "Legg til {name} som favorittaktør",
+    nn: "Legg til {name} som favorittaktør",
+    en: "Add {name} as favourite actor",
 };
-const LEGG_TIL_FAVORITT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Legg til {name} som favorittaktør",
-    [Sprak.Nynorsk]: "Legg til {name} som favorittaktør",
-    [Sprak.Engelsk]: "Add {name} as favourite actor",
-};
-const FJERN_FAVORITT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Fjern {name} som favorittaktør",
-    [Sprak.Nynorsk]: "Fjern {name} som favorittaktør",
-    [Sprak.Engelsk]: "Remove {name} as favourite actor",
+const FJERN_FAVORITT: Tekst = {
+    nb: "Fjern {name} som favorittaktør",
+    nn: "Fjern {name} som favorittaktør",
+    en: "Remove {name} as favourite actor",
 };
 // profile.set_preselected_party, som også er tittelen på bekreftelsen, profile.unset_preselected_party
 // og profile.parties.confirm_set_preselected_actor_button.
-const SETT_FORHANDSVALGT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Sett som forhåndsvalgt aktør",
-    [Sprak.Nynorsk]: "Sett som førehandsvald aktør",
-    [Sprak.Engelsk]: "Set as preselected actor",
+const SETT_FORHANDSVALGT: Tekst = {
+    nb: "Sett som forhåndsvalgt aktør",
+    nn: "Sett som førehandsvald aktør",
+    en: "Set as preselected actor",
 };
-const FJERN_FORHANDSVALGT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Fjern som forhåndsvalgt aktør",
-    [Sprak.Nynorsk]: "Fjern som førehandsvald aktør",
-    [Sprak.Engelsk]: "Remove as preselected actor",
+const FJERN_FORHANDSVALGT: Tekst = {
+    nb: "Fjern som forhåndsvalgt aktør",
+    nn: "Fjern som førehandsvald aktør",
+    en: "Remove as preselected actor",
 };
-const JA: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Ja",
-    [Sprak.Nynorsk]: "Ja",
-    [Sprak.Engelsk]: "Yes",
-};
+const JA: Tekst = { nb: "Ja", nn: "Ja", en: "Yes" };
 // Fra ContextMenu i @altinn/altinn-components, som setter "<tittel>: <navnet på aktøren>" på knappen.
-const APNE_MENY: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Åpne meny",
-    [Sprak.Nynorsk]: "Opne meny",
-    [Sprak.Engelsk]: "Open menu",
-};
+const APNE_MENY: Tekst = { nb: "Åpne meny", nn: "Opne meny", en: "Open menu" };
 
 const ORGNR = orgnrRegex();
 

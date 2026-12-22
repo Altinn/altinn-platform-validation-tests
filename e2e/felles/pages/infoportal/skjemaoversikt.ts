@@ -1,26 +1,18 @@
 import { Locator, Page } from "@playwright/test";
 
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 
 // Infoportalen har språket i stien (/nn/, /en/). Bokmål er verifisert mot at23, tt02 og prod,
 // nynorsk og engelsk mot /nn/ og /en/ i at23 (21. desember 2026).
-const FINN_SKJEMA: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Finn skjema eller tjeneste",
-    [Sprak.Nynorsk]: "Finn skjema eller teneste",
-    [Sprak.Engelsk]: "Find form and service",
+const FINN_SKJEMA: Tekst = {
+    nb: "Finn skjema eller tjeneste",
+    nn: "Finn skjema eller teneste",
+    en: "Find form and service",
 };
-const ALLE_TJENESTER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Alle tjenester",
-    [Sprak.Nynorsk]: "Alle tenester",
-    [Sprak.Engelsk]: "All services",
-};
-const ALLE_ETATER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Alle etater",
-    [Sprak.Nynorsk]: "Alle etatar",
-    [Sprak.Engelsk]: "All providers",
-};
+const ALLE_TJENESTER: Tekst = { nb: "Alle tjenester", nn: "Alle tenester", en: "All services" };
+const ALLE_ETATER: Tekst = { nb: "Alle etater", nn: "Alle etatar", en: "All providers" };
 
 /**
  * Skjemaoversikten i infoportalen, med fanene for alle tjenester og alle etater og søket. Den er

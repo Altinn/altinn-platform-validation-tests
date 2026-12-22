@@ -1,7 +1,7 @@
 import { Locator, Page } from "@playwright/test";
 
 import { TestAppConfig, TestUser } from "../../config/environment";
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { Virksomhet } from "../arbeidsflate/aktorer";
@@ -13,39 +13,19 @@ const INSTANS = "/instance/";
 export type Instans = { partyId: string; guid: string };
 
 // Tekstene er fra app-frontend-react (src/language/texts), og tjenesteeieren fra altinn-orgs.json.
-const TILBAKE_TIL_INNBOKS: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Tilbake til innboks",
-    [Sprak.Nynorsk]: "Tilbake til innboks",
-    [Sprak.Engelsk]: "Back to inbox",
-};
-const FOR: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "for",
-    [Sprak.Nynorsk]: "for",
-    [Sprak.Engelsk]: "for",
-};
-const TTD: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Testdepartementet",
-    [Sprak.Nynorsk]: "Testdepartementet",
-    [Sprak.Engelsk]: "Test Ministry",
-};
-const NESTE: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Neste",
-    [Sprak.Nynorsk]: "Neste",
-    [Sprak.Engelsk]: "Next",
-};
+const TILBAKE_TIL_INNBOKS: Tekst = { nb: "Tilbake til innboks", nn: "Tilbake til innboks", en: "Back to inbox" };
+const FOR: Tekst = { nb: "for", nn: "for", en: "for" };
+const TTD: Tekst = { nb: "Testdepartementet", nn: "Testdepartementet", en: "Test Ministry" };
+const NESTE: Tekst = { nb: "Neste", nn: "Neste", en: "Next" };
 // Fra tekstene til brukermonster-test-app. Appen har foreløpig bare bokmålsteksten, så
 // nynorsk og engelsk må legges inn i appen før de språkene skrus på, se #694.
-const SEND_INN: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Send inn",
-    [Sprak.Nynorsk]: "Send inn",
-    [Sprak.Engelsk]: "Submit",
-};
+const SEND_INN: Tekst = { nb: "Send inn", nn: "Send inn", en: "Submit" };
 
 // Personoppslaget (PersonLookup) i app-frontend-react.
 const PERSONOPPSLAG: Record<Sprak, { fodselsnummer: string; etternavn: string; hent: string; fjern: string }> = {
-    [Sprak.Bokmaal]: { fodselsnummer: "Fødselsnummer", etternavn: "Etternavn", hent: "Hent opplysninger", fjern: "Fjern" },
-    [Sprak.Nynorsk]: { fodselsnummer: "Fødselsnummer", etternavn: "Etternamn", hent: "Hent opplysningar", fjern: "Fjern" },
-    [Sprak.Engelsk]: { fodselsnummer: "National ID number/D-number", etternavn: "Surname", hent: "Fetch details", fjern: "Clear" },
+    nb: { fodselsnummer: "Fødselsnummer", etternavn: "Etternavn", hent: "Hent opplysninger", fjern: "Fjern" },
+    nn: { fodselsnummer: "Fødselsnummer", etternavn: "Etternamn", hent: "Hent opplysningar", fjern: "Fjern" },
+    en: { fodselsnummer: "National ID number/D-number", etternavn: "Surname", hent: "Fetch details", fjern: "Clear" },
 };
 
 // Appen står på kvitteringen når prosessen er ferdig: #/instance/{partyId}/{instanceGuid}/ProcessEnd
@@ -56,21 +36,13 @@ const SIDE = /\/instance\/[^/]+\/[^/]+\/([^/?]+\/[^/?]+)/;
 
 // Aktørvalget i app-frontend-react (party_selection.header og unit_personal_number), som appen
 // viser når brukeren kan representere flere enn seg selv.
-const HVEM_SENDE_INN_FOR: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Hvem vil du sende inn for?",
-    [Sprak.Nynorsk]: "Kven vil du sende inn for?",
-    [Sprak.Engelsk]: "Who do you want to represent?",
+const HVEM_SENDE_INN_FOR: Tekst = {
+    nb: "Hvem vil du sende inn for?",
+    nn: "Kven vil du sende inn for?",
+    en: "Who do you want to represent?",
 };
-const PERSONNUMMER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "personnr.",
-    [Sprak.Nynorsk]: "personnr.",
-    [Sprak.Engelsk]: "pers. number",
-};
-const SOK_ETTER_AKTOR: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Søk etter aktør",
-    [Sprak.Nynorsk]: "Søk etter aktør",
-    [Sprak.Engelsk]: "Search for a party",
-};
+const PERSONNUMMER: Tekst = { nb: "personnr.", nn: "personnr.", en: "pers. number" };
+const SOK_ETTER_AKTOR: Tekst = { nb: "Søk etter aktør", nn: "Søk etter aktør", en: "Search for a party" };
 
 // Appen viser det forkortede navnet fra Folkeregisteret, maks 25 tegn: det kan være snudd,
 // forkortet eller kuttet («U. SILHUETT FLØYTE», «KØ KJÆRLIG», «TESTFORNAVN 17583 TESTETT»).

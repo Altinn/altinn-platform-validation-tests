@@ -12,14 +12,14 @@ export type Miljo = {
 const bruksmoensterTestApp = (sprak: Sprak): TestAppConfig => ({
     id: "brukermonster-test-app",
     visningsnavn: {
-        [Sprak.Bokmaal]: "Bruksmønster-testtjeneste",
-        [Sprak.Nynorsk]: "Bruksmønster-testteneste",
-        [Sprak.Engelsk]: "Userpattern test service",
+        nb: "Bruksmønster-testtjeneste",
+        nn: "Bruksmønster-testteneste",
+        en: "Userpattern test service",
     }[sprak],
     tilgangspakke: {
-        [Sprak.Bokmaal]: "Fritidsaktiviteter og friluftsliv",
-        [Sprak.Nynorsk]: "Fritidsaktivitetar og friluftsliv",
-        [Sprak.Engelsk]: "Leisure activities and outdoor life",
+        nb: "Fritidsaktiviteter og friluftsliv",
+        nn: "Fritidsaktivitetar og friluftsliv",
+        en: "Leisure activities and outdoor life",
     }[sprak],
 });
 

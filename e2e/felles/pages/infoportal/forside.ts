@@ -66,7 +66,7 @@ export class InfoportalForsidePom {
 }
 
 const sporsmaal: Record<Sprak, RegExp> = {
-    [Sprak.Bokmaal]: /^hva vil du gjøre\?$/i,
-    [Sprak.Nynorsk]: /^kva vil du gjere\?$/i,
-    [Sprak.Engelsk]: /^what do you want to do\?$/i,
+    nb: /^hva vil du gjøre\?$/i,
+    nn: /^kva vil du gjere\?$/i,
+    en: /^what do you want to do\?$/i,
 };

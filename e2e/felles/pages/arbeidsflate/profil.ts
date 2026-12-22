@@ -1,7 +1,7 @@
 import { Locator, Page } from "@playwright/test";
 
 import { TestUser } from "../../config/environment";
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { CookiebannerPom } from "../felles/cookiebanner";
@@ -11,16 +11,12 @@ import { assertFlateUtlogget } from "../felles/utlogget";
 
 // Fra dialogporten-frontend (packages/frontend/src/i18n/resources), profile.settings.heading
 // og profile.settings.address.
-const OVERSKRIFT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Dine innstillinger i Altinn",
-    [Sprak.Nynorsk]: "Dine innstillingar i Altinn",
-    [Sprak.Engelsk]: "Your settings in Altinn",
+const OVERSKRIFT: Tekst = {
+    nb: "Dine innstillinger i Altinn",
+    nn: "Dine innstillingar i Altinn",
+    en: "Your settings in Altinn",
 };
-const ADRESSE: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Adresse",
-    [Sprak.Nynorsk]: "Adresse",
-    [Sprak.Engelsk]: "Address",
-};
+const ADRESSE: Tekst = { nb: "Adresse", nn: "Adresse", en: "Address" };
 
 export class ArbeidsflateProfilPom {
     readonly url: string;

@@ -1,122 +1,70 @@
 import { Locator, Page } from "@playwright/test";
 
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 
 /**
  * Teksten på Brukere-undersiden oversettes, i motsetning til sidemenyen (som er
  * på href). Verifisert mot AT23 i alle tre språk, se #622.
  */
-export const NY_BRUKER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Ny bruker",
-    [Sprak.Nynorsk]: "Ny brukar",
-    [Sprak.Engelsk]: "New user",
+export const NY_BRUKER: Tekst = { nb: "Ny bruker", nn: "Ny brukar", en: "New user" };
+export const FODSELSNUMMER: Tekst = {
+    nb: "Fødselsnummer/brukernavn",
+    nn: "Fødselsnummer/brukarnamn",
+    en: "SSN/username",
 };
-export const FODSELSNUMMER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Fødselsnummer/brukernavn",
-    [Sprak.Nynorsk]: "Fødselsnummer/brukarnamn",
-    [Sprak.Engelsk]: "SSN/username",
-};
-export const ETTERNAVN: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Etternavn",
-    [Sprak.Nynorsk]: "Etternamn",
-    [Sprak.Engelsk]: "Last name",
-};
-const LEGG_TIL_PERSON: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Legg til person",
-    [Sprak.Nynorsk]: "Legg til person",
-    [Sprak.Engelsk]: "Add person",
-};
-const GI_FULLMAKT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Gi fullmakt",
-    [Sprak.Nynorsk]: "Gi fullmakt",
-    [Sprak.Engelsk]: "Give new power of attorney",
-};
-const LUKK: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Lukk",
-    [Sprak.Nynorsk]: "Lukk",
-    [Sprak.Engelsk]: "Close",
-};
+export const ETTERNAVN: Tekst = { nb: "Etternavn", nn: "Etternamn", en: "Last name" };
+const LEGG_TIL_PERSON: Tekst = { nb: "Legg til person", nn: "Legg til person", en: "Add person" };
+const GI_FULLMAKT: Tekst = { nb: "Gi fullmakt", nn: "Gi fullmakt", en: "Give new power of attorney" };
+const LUKK: Tekst = { nb: "Lukk", nn: "Lukk", en: "Close" };
 
 // Søket, lista og dialogen for ny bruker. Bokmål er verifisert mot AT23 og TT02
 // (21. desember 2026); nynorsk og engelsk er fra oversettelsene i
 // altinn-access-management-frontend.
-const SOK_ETTER_BRUKER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Søk etter person eller virksomhet",
-    [Sprak.Nynorsk]: "Søk etter brukarar eller verksemder",
-    [Sprak.Engelsk]: "Search for users",
+const SOK_ETTER_BRUKER: Tekst = {
+    nb: "Søk etter person eller virksomhet",
+    nn: "Søk etter brukarar eller verksemder",
+    en: "Search for users",
 };
-const ANDRE_MED_FULLMAKT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Andre med fullmakt",
-    [Sprak.Nynorsk]: "Andre med fullmakt",
-    [Sprak.Engelsk]: "Other users with power of attorney",
+const ANDRE_MED_FULLMAKT: Tekst = {
+    nb: "Andre med fullmakt",
+    nn: "Andre med fullmakt",
+    en: "Other users with power of attorney",
 };
-const NY_BRUKER_DIALOG: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Legg til ny person eller virksomhet",
-    [Sprak.Nynorsk]: "Legg til ny person eller verksemd",
-    [Sprak.Engelsk]: "Add new person or organization",
+const NY_BRUKER_DIALOG: Tekst = {
+    nb: "Legg til ny person eller virksomhet",
+    nn: "Legg til ny person eller verksemd",
+    en: "Add new person or organization",
 };
-const PERSON: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Person",
-    [Sprak.Nynorsk]: "Person",
-    [Sprak.Engelsk]: "Person",
-};
-const VIRKSOMHET: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Virksomhet",
-    [Sprak.Nynorsk]: "Verksemd",
-    [Sprak.Engelsk]: "Organization",
-};
-const ORGANISASJONSNUMMER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Organisasjonsnummer",
-    [Sprak.Nynorsk]: "Organisasjonsnummer",
-    [Sprak.Engelsk]: "Organization number",
-};
-const LEGG_TIL_VIRKSOMHET: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Legg til virksomhet",
-    [Sprak.Nynorsk]: "Legg til verksemd",
-    [Sprak.Engelsk]: "Add organization",
-};
+const PERSON: Tekst = { nb: "Person", nn: "Person", en: "Person" };
+const VIRKSOMHET: Tekst = { nb: "Virksomhet", nn: "Verksemd", en: "Organization" };
+const ORGANISASJONSNUMMER: Tekst = { nb: "Organisasjonsnummer", nn: "Organisasjonsnummer", en: "Organization number" };
+const LEGG_TIL_VIRKSOMHET: Tekst = { nb: "Legg til virksomhet", nn: "Legg til verksemd", en: "Add organization" };
 // Overskriften over virksomheten som er funnet på organisasjonsnummeret.
-const DU_LEGGER_TIL: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Du legger til:",
-    [Sprak.Nynorsk]: "Du legg til:",
-    [Sprak.Engelsk]: "You will add:",
-};
-const FODSELSNUMMER_11_SIFFER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Fødselsnummer må bestå av 11 siffer",
-    [Sprak.Nynorsk]: "Fødselsnummer må innahalde 11 siffer",
-    [Sprak.Engelsk]: "Social security number must consist of 11 digits",
+const DU_LEGGER_TIL: Tekst = { nb: "Du legger til:", nn: "Du legg til:", en: "You will add:" };
+const FODSELSNUMMER_11_SIFFER: Tekst = {
+    nb: "Fødselsnummer må bestå av 11 siffer",
+    nn: "Fødselsnummer må innahalde 11 siffer",
+    en: "Social security number must consist of 11 digits",
 };
 // Søkefeltet fikk nytt navn i altinn-access-management-frontend#2648, i AT23
 // først (18. november 2026): "Søk etter tilgangspakker" ble "Søk i
 // tilgangspakker", og "Search for access packages" ble "Search packages".
 // Matcher begge til endringen også er i TT02 og prod.
 const SOKEFELT_TILGANGSPAKKER: Record<Sprak, RegExp> = {
-    [Sprak.Bokmaal]: /^Søk (etter|i) tilgangspakker$/,
-    [Sprak.Nynorsk]: /^Søk (etter|i) tilgangspakkar$/,
-    [Sprak.Engelsk]: /^Search (for access )?packages$/,
+    nb: /^Søk (etter|i) tilgangspakker$/,
+    nn: /^Søk (etter|i) tilgangspakkar$/,
+    en: /^Search (for access )?packages$/,
 };
 
 // Knappen i pakkedetaljene, scopet til ett bestemt pakkenavn via dialogen, så
 // den trenger ikke matche pakkenavnet i selve knappeteksten (den varierer: noen
 // ganger "Slett fullmakt for <pakke>", noen ganger bare "Slett fullmakt").
-const SLETT_FULLMAKT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Slett fullmakt",
-    [Sprak.Nynorsk]: "Slett fullmakt",
-    [Sprak.Engelsk]: "Delete power of attorney",
-};
-const GI_FULLMAKT_FOR_PAKKE: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Gi fullmakt",
-    [Sprak.Nynorsk]: "Gi fullmakt",
-    [Sprak.Engelsk]: "Give power of attorney",
-};
+const SLETT_FULLMAKT: Tekst = { nb: "Slett fullmakt", nn: "Slett fullmakt", en: "Delete power of attorney" };
+const GI_FULLMAKT_FOR_PAKKE: Tekst = { nb: "Gi fullmakt", nn: "Gi fullmakt", en: "Give power of attorney" };
 
 function dialogTittel(sprak: Sprak, navn: string): string {
-    const prefiks: Record<Sprak, string> = {
-        [Sprak.Bokmaal]: `Hva skal ${navn}`,
-        [Sprak.Nynorsk]: `Kva skal ${navn}`,
-        [Sprak.Engelsk]: `What will ${navn}`,
-    };
+    const prefiks: Tekst = { nb: `Hva skal ${navn}`, nn: `Kva skal ${navn}`, en: `What will ${navn}` };
     return prefiks[sprak];
 }
 

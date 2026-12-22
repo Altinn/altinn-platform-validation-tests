@@ -1,7 +1,7 @@
 import { Locator, Page } from "@playwright/test";
 
 import { TestUser } from "../../config/environment";
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { Instans } from "../apps/app";
@@ -10,26 +10,14 @@ import { ETTERNAVN, FODSELSNUMMER, NY_BRUKER } from "./brukere";
 // Fra altinn-access-management-frontend (src/localizations): user_rights_page.instances_title,
 // instance_detail_page.see_in_inbox, instance_detail_page.add_user_modal.heading og
 // common.give_poa. Bokmål er verifisert mot at23 og tt02 (21. desember 2026).
-const DELT_FRA_INNBOKS: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Delt fra innboks",
-    [Sprak.Nynorsk]: "Delt frå innboks",
-    [Sprak.Engelsk]: "Shared from inbox",
+const DELT_FRA_INNBOKS: Tekst = { nb: "Delt fra innboks", nn: "Delt frå innboks", en: "Shared from inbox" };
+const SE_I_INNBOKS: Tekst = { nb: "Se i innboks", nn: "Sjå i innboks", en: "View in inbox" };
+const NY_BRUKER_DIALOG: Tekst = {
+    nb: "Gi fullmakt til ny bruker",
+    nn: "Gi fullmakt til ny brukar",
+    en: "Grant access to new user",
 };
-const SE_I_INNBOKS: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Se i innboks",
-    [Sprak.Nynorsk]: "Sjå i innboks",
-    [Sprak.Engelsk]: "View in inbox",
-};
-const NY_BRUKER_DIALOG: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Gi fullmakt til ny bruker",
-    [Sprak.Nynorsk]: "Gi fullmakt til ny brukar",
-    [Sprak.Engelsk]: "Grant access to new user",
-};
-const GI_FULLMAKT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Gi fullmakt",
-    [Sprak.Nynorsk]: "Gi fullmakt",
-    [Sprak.Engelsk]: "Give power of attorney",
-};
+const GI_FULLMAKT: Tekst = { nb: "Gi fullmakt", nn: "Gi fullmakt", en: "Give power of attorney" };
 
 /**
  * ID-en tilgangsstyring viser for `instans`: de ti siste tegnene i instansen (getInstanceShortId),

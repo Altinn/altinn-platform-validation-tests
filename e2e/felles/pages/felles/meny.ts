@@ -117,7 +117,7 @@ export class MenyPom {
 // Tilgangsstyring kaller språkene "Norsk (bokmål)" og "Norsk (nynorsk)", arbeidsflaten og
 // infoportalen bare "Bokmål" og "Nynorsk".
 const languageLabels: Record<Sprak, RegExp> = {
-    [Sprak.Bokmaal]: /^(norsk \(bokmål\)|bokmål)$/i,
-    [Sprak.Nynorsk]: /^(norsk \(nynorsk\)|nynorsk)$/i,
-    [Sprak.Engelsk]: /^english$/i,
+    nb: /^(norsk \(bokmål\)|bokmål)$/i,
+    nn: /^(norsk \(nynorsk\)|nynorsk)$/i,
+    en: /^english$/i,
 };

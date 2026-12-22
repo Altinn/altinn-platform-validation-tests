@@ -1,28 +1,24 @@
 import { Locator, Page } from "@playwright/test";
 
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex, orgnrRegex } from "../../helpers/regex";
 import { tilgjengeligNavn, Virksomhet } from "../arbeidsflate/aktorer";
 import { REDIRECT_TIMEOUT } from "./navigasjon";
 
 // Fra AccountSelector i @altinn/altinn-components.
-const AKTORLISTE_OVERSKRIFT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Hvem vil du bruke Altinn på vegne av?",
-    [Sprak.Nynorsk]: "Kven vil du bruke Altinn på vegner av?",
-    [Sprak.Engelsk]: "Who do you want to use Altinn on behalf of?",
+const AKTORLISTE_OVERSKRIFT: Tekst = {
+    nb: "Hvem vil du bruke Altinn på vegne av?",
+    nn: "Kven vil du bruke Altinn på vegner av?",
+    en: "Who do you want to use Altinn on behalf of?",
 };
 // Fra useAccountSelector i @altinn/altinn-components: account_favorites og remove_from_favorites.
 // Hjerteknappen heter "<teksten>: <navnet på aktøren>".
-const FAVORITTER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Favoritter",
-    [Sprak.Nynorsk]: "Favorittar",
-    [Sprak.Engelsk]: "Favorites",
-};
-const FJERN_FRA_FAVORITTER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Fjern fra favoritter",
-    [Sprak.Nynorsk]: "Fjern frå favorittar",
-    [Sprak.Engelsk]: "Remove from favorites",
+const FAVORITTER: Tekst = { nb: "Favoritter", nn: "Favorittar", en: "Favorites" };
+const FJERN_FRA_FAVORITTER: Tekst = {
+    nb: "Fjern fra favoritter",
+    nn: "Fjern frå favorittar",
+    en: "Remove from favorites",
 };
 
 // Underenhetene har "↳" foran org.nr. i lista, på alle språk.

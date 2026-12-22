@@ -1,7 +1,7 @@
 import { Locator, Page } from "@playwright/test";
 
 import { TestUser } from "../../config/environment";
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { CookiebannerPom } from "../felles/cookiebanner";
@@ -44,44 +44,24 @@ export type TilgangsstyringSide = keyof typeof TILGANGSSTYRING_SIDER;
 
 // Navnene på sidene, i sidemenyen og som tittel på snarveiene på forsiden. Bokmål er
 // verifisert mot AT23 og TT02; nynorsk og engelsk er fra oversettelsene i tilgangsstyring.
-const SIDENAVN: Record<TilgangsstyringSide, Record<Sprak, string>> = {
-    forside: {
-        [Sprak.Bokmaal]: "Tilgangsstyring",
-        [Sprak.Nynorsk]: "Tilgangsstyring",
-        [Sprak.Engelsk]: "Access management",
-    },
-    foresporsler: {
-        [Sprak.Bokmaal]: "Forespørsler",
-        [Sprak.Nynorsk]: "Førespurnader",
-        [Sprak.Engelsk]: "Requests",
-    },
-    brukere: {
-        [Sprak.Bokmaal]: "Brukere",
-        [Sprak.Nynorsk]: "Brukarar",
-        [Sprak.Engelsk]: "Users",
-    },
-    fullmakter: {
-        [Sprak.Bokmaal]: "Fullmakter",
-        [Sprak.Nynorsk]: "Fullmakter",
-        [Sprak.Engelsk]: "Powers of attorney",
-    },
+const SIDENAVN: Record<TilgangsstyringSide, Tekst> = {
+    forside: { nb: "Tilgangsstyring", nn: "Tilgangsstyring", en: "Access management" },
+    foresporsler: { nb: "Forespørsler", nn: "Førespurnader", en: "Requests" },
+    brukere: { nb: "Brukere", nn: "Brukarar", en: "Users" },
+    fullmakter: { nb: "Fullmakter", nn: "Fullmakter", en: "Powers of attorney" },
     fullmakterHosAndre: {
-        [Sprak.Bokmaal]: "Fullmakter hos andre",
-        [Sprak.Nynorsk]: "Fullmakter hos andre",
-        [Sprak.Engelsk]: "Powers of attorney from others",
+        nb: "Fullmakter hos andre",
+        nn: "Fullmakter hos andre",
+        en: "Powers of attorney from others",
     },
     samtykkeOgFullmaktsavtaler: {
-        [Sprak.Bokmaal]: "Samtykke- og fullmaktsavtaler",
-        [Sprak.Nynorsk]: "Samtykke- og fullmaktsavtaler",
-        [Sprak.Engelsk]: "Consent and power of attorney agreements",
+        nb: "Samtykke- og fullmaktsavtaler",
+        nn: "Samtykke- og fullmaktsavtaler",
+        en: "Consent and power of attorney agreements",
     },
 };
 
-const HJELPESIDER: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Hjelpesider",
-    [Sprak.Nynorsk]: "Hjelpesider",
-    [Sprak.Engelsk]: "Help pages",
-};
+const HJELPESIDER: Tekst = { nb: "Hjelpesider", nn: "Hjelpesider", en: "Help pages" };
 
 export class TilgangsstyringForsidePom {
     readonly url: string;

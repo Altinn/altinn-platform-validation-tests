@@ -26,7 +26,7 @@ const RESERVASJONER = path.join(__dirname, "..", "..", "test-results", ".testbru
 const TESTDATA = path.join(__dirname, "..", "..", "testdata");
 
 // Bare Chrome og bokmål inntil videre, som i Playwright-testene.
-const SPRAK = Sprak.Bokmaal;
+const SPRAK: Sprak = "nb";
 
 type Miljo = SideOppsett & { navn: MiljoNavn };
 

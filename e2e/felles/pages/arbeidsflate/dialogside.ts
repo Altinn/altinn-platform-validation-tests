@@ -1,6 +1,6 @@
 import { Locator, Page } from "@playwright/test";
 
-import { Sprak } from "../../config/sprak";
+import { Sprak, Tekst } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
 import { escapeRegex } from "../../helpers/regex";
 import { Instans } from "../apps/app";
@@ -16,31 +16,19 @@ export function dialogIdSlutt({ guid }: Instans): string {
 /** Statusene til en dialog for en app-instans, fra status.* i dialogporten-frontend. */
 export type DialogStatus = "utkast" | "tilBehandling";
 
-export const DIALOG_STATUS: Record<DialogStatus, Record<Sprak, string>> = {
-    utkast: {
-        [Sprak.Bokmaal]: "Utkast",
-        [Sprak.Nynorsk]: "Utkast",
-        [Sprak.Engelsk]: "Draft",
-    },
-    tilBehandling: {
-        [Sprak.Bokmaal]: "Til behandling",
-        [Sprak.Nynorsk]: "Til behandling",
-        [Sprak.Engelsk]: "Awaiting",
-    },
+export const DIALOG_STATUS: Record<DialogStatus, Tekst> = {
+    utkast: { nb: "Utkast", nn: "Utkast", en: "Draft" },
+    tilBehandling: { nb: "Til behandling", nn: "Til behandling", en: "Awaiting" },
 };
 
 // Fra dialogporten-frontend (altinn.delegate_access).
-const DEL_OG_GI_FULLMAKT: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Del og gi fullmakt",
-    [Sprak.Nynorsk]: "Del og gi fullmakt",
-    [Sprak.Engelsk]: "Share and give power of attorney",
+const DEL_OG_GI_FULLMAKT: Tekst = {
+    nb: "Del og gi fullmakt",
+    nn: "Del og gi fullmakt",
+    en: "Share and give power of attorney",
 };
 // Fra altinn-dialogporten-adapter (StorageDialogportenDataMerger), handlingen når instansen er sendt inn.
-const SE_INNSENDT_SKJEMA: Record<Sprak, string> = {
-    [Sprak.Bokmaal]: "Se innsendt skjema",
-    [Sprak.Nynorsk]: "Sjå innsendt skjema",
-    [Sprak.Engelsk]: "See submitted form",
-};
+const SE_INNSENDT_SKJEMA: Tekst = { nb: "Se innsendt skjema", nn: "Sjå innsendt skjema", en: "See submitted form" };
 
 /**
  * Dialogsiden i innboksen, /inbox/{dialogId}, for en app-instans. Handlingene som også brukes
