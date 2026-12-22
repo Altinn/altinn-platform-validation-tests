@@ -3,11 +3,10 @@ import path from "path";
 
 import { TestUser } from "../config/environment";
 
-function lesTestbrukere(gruppe: string, miljo: string): TestUser[] {
+function lesTestbrukere(testdata: string, gruppe: string, miljo: string): TestUser[] {
     // TEST_DATA_PATH peker på en annen testdata-mappe, for eksempel fra kubernetes. Den leses
     // her og ikke ved import, så en verdi fra .env er lastet når den trengs.
-    const testdata = process.env.TEST_DATA_PATH ?? path.join(__dirname, "..", "testdata");
-    const fil = path.join(testdata, gruppe, `${miljo}.csv`);
+    const fil = path.join(process.env.TEST_DATA_PATH ?? testdata, gruppe, `${miljo}.csv`);
     const [, ...rader] = readFileSync(fil, "utf8").trim().split(/\r?\n/);
 
     return rader.map((rad) => {
@@ -50,7 +49,8 @@ function reserverTestbruker(
 
 /**
  * Reserverer testbrukere for én test. Reservasjonene gjelder på tvers av grupper, siden
- * de er per fødselsnummer, og frigis ikke før neste kjøring.
+ * de er per fødselsnummer, og frigis ikke før neste kjøring. `testdata` er mappa med listene,
+ * for tester som har sine egne.
  */
 export class Testbrukere {
     private readonly reservert = new Set<string>();
@@ -59,11 +59,12 @@ export class Testbrukere {
         private readonly miljo: string,
         private readonly katalog: string,
         private readonly testId: string,
+        private readonly testdata = path.join(__dirname, "..", "testdata"),
     ) {}
 
     // Brukerne stokkes, så testene ikke bruker de samme brukerne kjøring etter kjøring.
     reserver(gruppe: string, antall: number): TestUser[] {
-        const brukere = lesTestbrukere(gruppe, this.miljo).sort(() => Math.random() - 0.5);
+        const brukere = lesTestbrukere(this.testdata, gruppe, this.miljo).sort(() => Math.random() - 0.5);
 
         return Array.from({ length: antall }, () => {
             const bruker = reserverTestbruker(brukere, this.katalog, this.testId, this.reservert);

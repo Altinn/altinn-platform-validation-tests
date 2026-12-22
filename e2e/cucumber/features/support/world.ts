@@ -20,6 +20,10 @@ setDefaultTimeout(60_000);
 // ved start, så de gjelder én kjøring.
 const RESERVASJONER = path.join(__dirname, "..", "..", "test-results", ".testbrukere");
 
+// Egne testbrukere i at23 og tt02, så scenariene aldri bruker de samme som Playwright-testene,
+// som kan kjøre samtidig. Prod har ingen egne, og bruker listene i felles.
+const TESTDATA = path.join(__dirname, "..", "..", "testdata");
+
 // Bare Chrome og bokmål inntil videre, som i Playwright-testene.
 const SPRAK = Sprak.Bokmaal;
 
@@ -80,7 +84,12 @@ export class AltinnWorld extends World<{ miljo?: string }> {
         this.context = await nyKontekst(browser);
         this.page = await this.context.newPage();
 
-        this.testbrukere = new Testbrukere(miljo.navn, path.join(RESERVASJONER, miljo.navn), testId);
+        this.testbrukere = new Testbrukere(
+            miljo.navn,
+            path.join(RESERVASJONER, miljo.navn),
+            testId,
+            miljo.navn === "prod" ? undefined : TESTDATA,
+        );
         [this.user] = this.testbrukere.reserver("privatPersonUtenVirksomhet", 1);
         this.log(`Testbruker: ${this.user.name}`);
 
