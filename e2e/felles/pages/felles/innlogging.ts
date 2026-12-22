@@ -16,6 +16,12 @@ import { REDIRECT_TIMEOUT } from "./navigasjon";
  */
 const SESJONSCOOKIES = ["AltinnStudioRuntime", "altinnsession"];
 
+/** Nivået TestID logger inn på i ID-porten: betydelig er nivå 3 og høyt nivå 4. */
+export type TestIdNiva = "betydelig" | "hoyt";
+
+// Engangskoden selvidentifiserte brukere får, er alltid denne i testmiljøene.
+const ENGANGSKODE = "12345";
+
 /**
  * Innloggingen går via en av de to hovedsidene, arbeidsflaten eller tilgangsstyring.
  * Om den går via ID-porten med TestID eller via Mockporten styres av `mockporten` i
@@ -36,8 +42,18 @@ export class InnloggingPom {
 
     // ID-porten med TestID
     readonly testIdHoytNivaaLink: Locator;
+    readonly testIdBetydeligNivaaLink: Locator;
     readonly idportenPidField: Locator;
     readonly submitButton: Locator;
+
+    // Selvidentifisert bruker: e-post og engangskode i MinID SI, fra International i ID-porten.
+    // ID-porten og MinID SI viser bokmål også når nettleseren ber om engelsk.
+    readonly internationalButton: Locator;
+    readonly epostLoginLink: Locator;
+    readonly epostField: Locator;
+    readonly nesteButton: Locator;
+    readonly engangskodeField: Locator;
+    readonly bekreftButton: Locator;
 
     // Forankret, så et framtidig "Logg ut av alle enheter" ikke treffes.
     readonly logoutButton: Locator;
@@ -60,8 +76,19 @@ export class InnloggingPom {
 
         // Med denne får du nivå 4-innlogging
         this.testIdHoytNivaaLink = page.getByRole("link", { name: /TestID på nivå høyt/i });
+        // og med denne nivå 3. Den heter "TestID Lag din egen testbruker", og den på nivå høyt har
+        // "på nivå høyt" etter "TestID".
+        this.testIdBetydeligNivaaLink = page.getByRole("link", { name: /^TestID Lag din egen/i });
         this.idportenPidField = page.locator("input[name=\"pid\"]");
         this.submitButton = page.locator("#submit");
+
+        // Navnet er " International", med et ikon foran.
+        this.internationalButton = page.getByRole("button", { name: "International" });
+        this.epostLoginLink = page.getByRole("link", { name: /^Email login/ });
+        this.epostField = page.getByRole("textbox", { name: "E-postadresse" });
+        this.nesteButton = page.getByRole("button", { name: "Neste" });
+        this.engangskodeField = page.getByRole("textbox", { name: "Engangskode" });
+        this.bekreftButton = page.getByRole("button", { name: "Bekreft" });
 
         this.logoutButton = page
             .getByRole("button", { name: /^(logg ut|log out)$/i })
@@ -106,29 +133,54 @@ export class InnloggingPom {
 
     /**
      * Logger inn fra en direkte lenke, slik en bruker som kommer fra et varsel eller et
-     * bokmerke gjør: siden sender brukeren til innlogging og tilbake etterpå.
+     * bokmerke gjør: siden sender brukeren til innlogging og tilbake etterpå. TestID logger
+     * inn på `niva`; Mockporten har ikke noe valg av nivå.
      */
-    async loggInnFraDyplenke(url: string, user: TestUser) {
+    async loggInnFraDyplenke(url: string, user: TestUser, niva: TestIdNiva = "hoyt") {
         if (this.mockporten) {
             await this.loggInnMedMockporten(url, user);
             return;
         }
 
         await this.page.goto(url);
-        await this.loggInnMedTestId(user);
+        await this.loggInnMedTestId(user, niva);
     }
 
     /**
-     * Fortsetter fra ID-portens valg av innloggingsmetode. Sjekker at valget er der
-     * først, så en redirect som ikke kommer fram feiler her og ikke på klikket.
+     * Fortsetter fra ID-portens valg av innloggingsmetode, med TestID på `niva`. Sjekker at
+     * valget er der først, så en redirect som ikke kommer fram feiler her og ikke på klikket.
      */
-    private async loggInnMedTestId(user: TestUser) {
-        await expect(this.testIdHoytNivaaLink, "Er på ID-porten").toBeVisible({
+    async loggInnMedTestId(user: TestUser, niva: TestIdNiva = "hoyt") {
+        const testId = niva === "hoyt" ? this.testIdHoytNivaaLink : this.testIdBetydeligNivaaLink;
+
+        await expect(testId, "Er på ID-porten").toBeVisible({
             timeout: REDIRECT_TIMEOUT,
         });
-        await this.testIdHoytNivaaLink.click();
+        await testId.click();
         await this.idportenPidField.fill(user.pid);
         await this.submitButton.click();
+    }
+
+    /**
+     * Logger inn som selvidentifisert bruker, med e-post og engangskode i stedet for
+     * fødselsnummer, fra en lenke som sender brukeren til innlogging. Første innlogging med
+     * en adresse oppretter brukeren. Innloggingen er på nivå 0.
+     */
+    async loggInnSomSelvidentifisert(url: string, epost: string) {
+        if (this.mockporten) {
+            throw new Error("Mockporten har ikke selvidentifiserte brukere; de logger inn via ID-porten.");
+        }
+
+        await this.page.goto(url);
+        await expect(this.internationalButton, "Er på ID-porten").toBeVisible({
+            timeout: REDIRECT_TIMEOUT,
+        });
+        await this.internationalButton.click();
+        await this.epostLoginLink.click();
+        await this.epostField.fill(epost);
+        await this.nesteButton.click();
+        await this.engangskodeField.fill(ENGANGSKODE);
+        await this.bekreftButton.click();
     }
 
     /**

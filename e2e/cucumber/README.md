@@ -99,5 +99,6 @@ features/support/lenker.ts              direktelenkene stegene kan nevne, som {l
 features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
 features/support/skjema.ts              skjemaet og delingen et scenario lager, og oppryddingen av dem
 features/support/aktorer.ts             aktørene stegene kan nevne, som {aktor}, og oppryddingen i profilen
+features/support/innloggingsniva.ts     appene i tt02 med kjent innloggingsnivå, som {app}
 testdata/                               testbrukerne per gruppe og miljø
 ```

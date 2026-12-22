@@ -98,7 +98,7 @@ export class AppPom {
     constructor(
         private page: Page,
         appsUrl: string,
-        testAppConfig: TestAppConfig,
+        testAppConfig: Pick<TestAppConfig, "id" | "visningsnavn">,
         private sprak: Sprak,
     ) {
         this.visningsnavn = testAppConfig.visningsnavn;
