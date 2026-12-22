@@ -225,6 +225,12 @@ const (
 	FregTenorRelasjoner = "tenorRelasjoner"
 	FregHendelser       = "hendelser"
 	FregSisteHendelse   = "sisteHendelse"
+
+	// FregEnhetsregisteretRelasjoner are the person's relations to enheter in
+	// Enhetsregisteret, one for each role, searched with Nested.
+	FregEnhetsregisteretRelasjoner = FregTenorRelasjoner + "." + string(SourceBrreg)
+	// FregTenorRelasjonsnavn is the name of a relation, inside Nested.
+	FregTenorRelasjonsnavn = "tenorRelasjonsnavn"
 )
 
 // Values for freg fields. Only the values the documentation mentions are

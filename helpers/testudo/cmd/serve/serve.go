@@ -351,13 +351,13 @@ func (s *server) registerClient(env string) (*register.Client, error) {
 }
 
 // findPersons is GET /find/persons. The query parameters are the flags of
-// testudo find persons: count, kql, personstatus, verge, name, json, env,
-// format and columns.
+// testudo find persons: count, kql, personstatus, without-roles, verge, name,
+// json, env, format and columns.
 func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.log, "%s %s\n", r.Method, r.URL)
 	query := r.URL.Query()
 
-	if err := onlyParameters(query, "count", "kql", "personstatus", "verge", "name", "json", "env", "format", "columns"); err != nil {
+	if err := onlyParameters(query, "count", "kql", "personstatus", "without-roles", "verge", "name", "json", "env", "format", "columns"); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -385,10 +385,17 @@ func (s *server) findPersons(w http.ResponseWriter, r *http.Request) {
 		format = output.FormatCSV
 	}
 
+	withoutRoles, err := boolParameter(query, "without-roles")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
 	opts := &finder.PersonsOptions{
 		Count:        count,
 		KQL:          query.Get("kql"),
 		Personstatus: query.Get("personstatus"),
+		WithoutRoles: withoutRoles,
 		Verge:        listParameter(query, "verge"),
 		Name:         name,
 		JSONOutput:   jsonOutput,

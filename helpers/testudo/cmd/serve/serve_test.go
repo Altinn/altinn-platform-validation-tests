@@ -101,6 +101,29 @@ func TestServeFindVerges(t *testing.T) {
 	}
 }
 
+func TestServeFindPersonsWithoutRoles(t *testing.T) {
+	var kql string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql = r.URL.Query().Get("kql")
+		w.Write(tenortest.FregResponse(t, 1, 1, 1, 2))
+	})
+	s := testServer(c, registertest.Echo(t))
+
+	for target, want := range map[string]bool{
+		"/find/persons?env=at23&without-roles=true":  true,
+		"/find/persons?env=at23&without-roles=false": false,
+		"/find/persons?env=at23":                     false,
+	} {
+		rec := get(s, target)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status = %d, body = %s", target, rec.Code, rec.Body)
+		}
+		if got := strings.Contains(kql, "tenorRelasjoner.brreg-er-fr"); got != want {
+			t.Errorf("%s: kql = %q", target, kql)
+		}
+	}
+}
+
 func TestServeFindPersonsErrors(t *testing.T) {
 	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write(tenortest.FregResponse(t, 2, 1, 1, 3))
@@ -119,6 +142,8 @@ func TestServeFindPersonsErrors(t *testing.T) {
 		{"/find/persons?env=at23&name=maybe", http.StatusBadRequest, "name must be true or false"},
 		{"/find/persons?env=at23&personstatus=utflyttet", http.StatusBadRequest, `unknown --personstatus "utflyttet", use bosatt or doed`},
 		{"/find/persons?env=at23&personstatus=doed&kql=x:y", http.StatusBadRequest, "--personstatus and --kql cannot be used together"},
+		{"/find/persons?env=at23&without-roles=maybe", http.StatusBadRequest, "without-roles must be true or false"},
+		{"/find/persons?env=at23&without-roles=true&kql=x:y", http.StatusBadRequest, "--without-roles cannot be used with --personstatus doed, --kql or --verge"},
 		{"/find/persons?env=at23&dead", http.StatusBadRequest, `unknown query parameter "dead"`},
 		{"/find/persons?env=at23&verge=nav-pensjon&kql=x:y", http.StatusBadRequest, "--verge cannot be used with --personstatus or --kql"},
 		{"/find/persons?env=at23&verge=nav", http.StatusBadRequest, `unknown --verge role "nav"`},

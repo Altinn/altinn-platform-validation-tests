@@ -241,8 +241,11 @@ function update() {
     listRoles(by);
     // --exact-roles needs --role.
     form.elements["exact-roles"].disabled = roleSelect.selectedOptions.length === 0;
-    // --verge cannot be used with --kql.
-    form.elements.kql.disabled = vergeSelect.selectedOptions.length > 0;
+    // --verge, --without-roles and --kql cannot be used together.
+    const verge = vergeSelect.selectedOptions.length > 0;
+    const withoutRoles = form.elements["without-roles"];
+    form.elements.kql.disabled = verge || withoutRoles.checked;
+    withoutRoles.disabled = verge || (!withoutRoles.checked && form.elements.kql.value !== "");
 
     for (const input of form.querySelectorAll("input[name=column]")) {
         input.disabled = jsonBox.checked;

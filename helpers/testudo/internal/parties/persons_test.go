@@ -95,6 +95,14 @@ func TestDefaultPersonKQL(t *testing.T) {
 	}
 }
 
+func TestPersonWithoutRolesKQL(t *testing.T) {
+	now := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	want := `((personstatus:"bosatt") AND (foedselsdato:[* to 2008-09-30])) AND (NOT (tenorRelasjoner.brreg-er-fr:{tenorRelasjonsnavn:*}))`
+	if got := PersonWithoutRolesKQL(now); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestFindPersonsReplacesThoseNotInRegister(t *testing.T) {
 	calls := 0
 	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {

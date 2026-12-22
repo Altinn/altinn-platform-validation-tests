@@ -7,8 +7,10 @@ command that does the same. The navbar chooses what to find, and the address
 says which, for example `#organizations`, so Back works and a mode can be
 bookmarked.
 
-Under Persons, a verge role finds verges instead, with the person each role is
-from, as [--verge](../testudo/README.md#verges) does. Under Organizations, no
+Under Persons, Without roles in Enhetsregisteret finds persons who represent no
+organization, as `--without-roles` does. A verge role finds verges instead,
+with the person each role is from, as
+[--verge](../testudo/README.md#verges) does. Under Organizations, no
 unit type is chosen at first: that gives AS, or with a role, organizations of
 every unit type that has it, as
 [--role without --unit-type](../testudo/README.md#roles-without-a-unit-type)

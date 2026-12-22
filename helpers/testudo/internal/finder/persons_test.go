@@ -189,6 +189,28 @@ func TestRunPersonsDead(t *testing.T) {
 	}
 }
 
+func TestRunPersonsWithoutRoles(t *testing.T) {
+	var kql string
+	c := tenortest.NewClient(t, func(w http.ResponseWriter, r *http.Request) {
+		kql = r.URL.Query().Get("kql")
+		w.Write(tenortest.FregResponse(t, 1, 1, 1, 2))
+	})
+
+	var out, log bytes.Buffer
+	if err := RunPersons(context.Background(), c, registertest.Echo(t), &out, &log, &PersonsOptions{Count: 1, WithoutRoles: true, Env: "tt02"}); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "00000000001\n" {
+		t.Errorf("text = %q", out.String())
+	}
+	if !strings.Contains(kql, `personstatus:"bosatt"`) || !strings.Contains(kql, "NOT (tenorRelasjoner.brreg-er-fr:{tenorRelasjonsnavn:*})") {
+		t.Errorf("kql = %q", kql)
+	}
+	if !strings.Contains(log.String(), "Fetching 1 person(s) without roles in Enhetsregisteret from Tenor with KQL: "+kql) {
+		t.Errorf("log = %q", log.String())
+	}
+}
+
 func TestValidatePersonsOptions(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
@@ -205,6 +227,11 @@ func TestValidatePersonsOptions(t *testing.T) {
 		{"verge", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon", "skatteetaten-skatt"}}, ""},
 		{"verge and personstatus", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, Personstatus: "doed"}, "--verge cannot be used with --personstatus or --kql"},
 		{"verge and kql", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon"}, KQL: "x:y"}, "--verge cannot be used with --personstatus or --kql"},
+		{"without roles", PersonsOptions{Count: 1, WithoutRoles: true}, ""},
+		{"without roles and bosatt", PersonsOptions{Count: 1, WithoutRoles: true, Personstatus: "bosatt"}, ""},
+		{"without roles and doed", PersonsOptions{Count: 1, WithoutRoles: true, Personstatus: "doed"}, "--without-roles cannot be used with --personstatus doed, --kql or --verge"},
+		{"without roles and kql", PersonsOptions{Count: 1, WithoutRoles: true, KQL: "x:y"}, "--without-roles cannot be used with"},
+		{"without roles and verge", PersonsOptions{Count: 1, WithoutRoles: true, Verge: []string{"nav-pensjon"}}, "--without-roles cannot be used with"},
 		{"unknown verge role", PersonsOptions{Count: 1, Verge: []string{"nav"}}, "unknown --verge role \"nav\""},
 		{"empty verge role", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon", ""}}, "--verge has an empty role"},
 		{"verge role twice", PersonsOptions{Count: 1, Verge: []string{"nav-pensjon", "nav-pensjon"}}, "--verge has \"nav-pensjon\" more than once"},

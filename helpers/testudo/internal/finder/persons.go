@@ -23,6 +23,8 @@ type PersonsOptions struct {
 	// for the default persons, or doed for persons who are dead in both
 	// Folkeregisteret and Register.
 	Personstatus string
+	// WithoutRoles keeps only persons without a role in Enhetsregisteret.
+	WithoutRoles bool
 	// Verge fetches verges who have these roles for a ward, e.g. nav-pensjon.
 	Verge      []string
 	Name       bool
@@ -76,6 +78,9 @@ func (o *PersonsOptions) Validate() error {
 	}
 	if o.Personstatus != "" && o.KQL != "" {
 		return fmt.Errorf("%w: --personstatus and --kql cannot be used together", errs.Invalid)
+	}
+	if o.WithoutRoles && (o.Personstatus == tenor.PersonstatusDoed || o.KQL != "" || len(o.Verge) > 0) {
+		return fmt.Errorf("%w: --without-roles cannot be used with --personstatus %s, --kql or --verge", errs.Invalid, tenor.PersonstatusDoed)
 	}
 	if len(o.Verge) > 0 && (o.Personstatus != "" || o.KQL != "") {
 		return fmt.Errorf("%w: --verge cannot be used with --personstatus or --kql", errs.Invalid)
@@ -148,14 +153,17 @@ func RunPersons(ctx context.Context, c *tenor.Client, reg *register.Client, out,
 	return nil
 }
 
-// findPersons fetches the persons for --kql or --personstatus, or the
-// default ones.
+// findPersons fetches the persons for --kql, --personstatus or
+// --without-roles, or the default ones.
 func findPersons(ctx context.Context, c *tenor.Client, reg *register.Client, log io.Writer, opts *PersonsOptions) ([]parties.Person, error) {
 	kql := opts.KQL
 	dead := opts.Personstatus == tenor.PersonstatusDoed
 	switch {
 	case dead:
 		fmt.Fprintf(log, "Fetching %d dead person(s) from Tenor with KQL: %s\n", opts.Count, parties.DeadPersonKQL())
+	case opts.WithoutRoles:
+		kql = parties.PersonWithoutRolesKQL(time.Now())
+		fmt.Fprintf(log, "Fetching %d person(s) without roles in Enhetsregisteret from Tenor with KQL: %s\n", opts.Count, kql)
 	case kql == "":
 		kql = parties.DefaultPersonKQL(time.Now())
 		fallthrough
