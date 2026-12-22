@@ -80,11 +80,22 @@ export class AktorvelgerPom {
                 .toBeVisible();
         }
 
-        if ((await this.aktor(navn).isVisible()) || (await this.starPa(navn))) {
+        if (await this.aktor(navn).isVisible()) {
             await this.velgAktorFraHeader(navn);
-        } else {
-            await this.ventPaOgVelgAktorFraHeader(navn);
+            return;
         }
+
+        // Står lista åpen uten `navn`, er fullmakten så ny at den ikke er med ennå. Ellers kan
+        // brukeren stå på `navn` allerede. Det viser knappen i headeren, som kan tegnes en stund
+        // etter menyen, særlig når Playwright tar opp en trace.
+        if (!(await this.aktorliste.isVisible())) {
+            await expect(this.aktorKnapp, "Knappen med aktøren i headeren er klar").toBeVisible();
+            if (await this.starPa(navn)) {
+                await this.velgAktorFraHeader(navn);
+                return;
+            }
+        }
+        await this.ventPaOgVelgAktorFraHeader(navn);
     }
 
     /**
