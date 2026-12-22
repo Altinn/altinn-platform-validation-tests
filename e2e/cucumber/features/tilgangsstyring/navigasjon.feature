@@ -1,5 +1,5 @@
 # language: no
-@at23 @tt02 @prod
+@at23 @tt02
 Egenskap: Navigasjon i tilgangsstyring
   En privatperson kommer til sidene i tilgangsstyring fra sidemenyen og fra snarveiene
   på forsiden, og til resten av Altinn fra hovedmenyen.

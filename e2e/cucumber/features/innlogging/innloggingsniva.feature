@@ -11,9 +11,11 @@ Egenskap: Innloggingsnivå
   det ikke finnes noen fast liste å sjekke mot.
 
   Appene issuet foreslår, appmednivaa0 og felttest-for-arbeidsflate, er ikke deployet i
-  tt02, så scenariene bruker andre apper fra ttd med de samme nivåene. Hvilke står i
-  features/support/innloggingsniva.ts.
+  at23 eller tt02, så scenariene bruker andre apper fra ttd med de samme nivåene. Hvilke
+  står i features/support/innloggingsniva.ts. Det siste scenariet kjører bare i tt02, siden
+  ingen app i at23 slipper inn selvidentifiserte og krever mer enn nivå 0.
 
+  @at23
   Scenario: TC-05: Den som logger inn med TestID på nivå høyt, kan åpne en app som krever nivå 4
     Gitt at jeg ikke er logget inn
     Når jeg logger inn med TestID på nivå høyt fra en app som krever nivå 4
@@ -21,6 +23,7 @@ Egenskap: Innloggingsnivå
     Og Altinn-tokenet har innloggingsnivå 4
     Og jeg er innlogget på alle flatene
 
+  @at23
   Scenario: TC-04: Den som logger inn med TestID, kan åpne en app som krever nivå 3
     Gitt at jeg ikke er logget inn
     Når jeg logger inn med TestID fra en app som krever nivå 3
@@ -28,6 +31,7 @@ Egenskap: Innloggingsnivå
     Og Altinn-tokenet har innloggingsnivå 3
     Og jeg er innlogget på alle flatene
 
+  @at23
   Scenario: TC-04: Den som er innlogget med TestID, må logge inn på nivå høyt for å åpne en app som krever nivå 4
     Gitt at jeg er innlogget med TestID i en app som krever nivå 3
     Når jeg åpner en app som krever nivå 4
@@ -36,6 +40,7 @@ Egenskap: Innloggingsnivå
     Så er jeg innlogget i appen
     Og Altinn-tokenet har innloggingsnivå 4
 
+  @at23
   Scenario: TC-01: En selvidentifisert bruker kan åpne en app som krever nivå 0
     Gitt at jeg ikke er logget inn
     Når jeg logger inn som selvidentifisert bruker fra en app som krever nivå 0
