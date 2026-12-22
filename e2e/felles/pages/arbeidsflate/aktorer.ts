@@ -2,7 +2,7 @@ import { Locator, Page } from "@playwright/test";
 
 import { Sprak } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
-import { escapeRegex } from "../../helpers/regex";
+import { escapeRegex, orgnrRegex } from "../../helpers/regex";
 import { MenyPom } from "../felles/meny";
 
 // Fra dialogporten-frontend (packages/frontend/src/i18n/resources): sidebar.profile.parties,
@@ -22,11 +22,30 @@ const FJERN_FAVORITT: Record<Sprak, string> = {
     [Sprak.Nynorsk]: "Fjern {name} som favorittaktør",
     [Sprak.Engelsk]: "Remove {name} as favourite actor",
 };
+// profile.set_preselected_party, som også er tittelen på bekreftelsen, profile.unset_preselected_party
+// og profile.parties.confirm_set_preselected_actor_button.
+const SETT_FORHANDSVALGT: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Sett som forhåndsvalgt aktør",
+    [Sprak.Nynorsk]: "Sett som førehandsvald aktør",
+    [Sprak.Engelsk]: "Set as preselected actor",
+};
+const FJERN_FORHANDSVALGT: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Fjern som forhåndsvalgt aktør",
+    [Sprak.Nynorsk]: "Fjern som førehandsvald aktør",
+    [Sprak.Engelsk]: "Remove as preselected actor",
+};
+const JA: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Ja",
+    [Sprak.Nynorsk]: "Ja",
+    [Sprak.Engelsk]: "Yes",
+};
+// Fra ContextMenu i @altinn/altinn-components, som setter "<tittel>: <navnet på aktøren>" på knappen.
+const APNE_MENY: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Åpne meny",
+    [Sprak.Nynorsk]: "Opne meny",
+    [Sprak.Engelsk]: "Open menu",
+};
 
-// Org.nr. slik lista viser det, i grupper på tre: "310 672 726". Uten `orgnr` matches alle
-// org.nr. `\b` hindrer treff inne i et lengre tall.
-const orgnrRegex = (orgnr?: string) =>
-    new RegExp(`\\b${(orgnr?.match(/\d{3}/g) ?? ["\\d{3}", "\\d{3}", "\\d{3}"]).join("\\s")}\\b`);
 const ORGNR = orgnrRegex();
 
 // Teksten med hvilket som helst navn, og navnet som første gruppe.
@@ -35,14 +54,16 @@ const malRegex = (mal: string) => new RegExp(`^${mal.split("{name}").map(escapeR
 /**
  * Det tilgjengelige navnet til `knapp`, slik Playwright regner det ut når knappen finnes på
  * rollen, enten det kommer fra aria-label, aria-labelledby eller synlig tekst. Første linje i
- * ariaSnapshot er YAML: `- button "navn"`, i enkle anførselstegn når navnet har kolon i seg.
+ * ariaSnapshot er YAML: `- button "navn"`, i enkle anførselstegn når navnet har kolon i seg, og
+ * med `: <tekst>` etter når den synlige teksten er en annen enn navnet.
  */
-async function tilgjengeligNavn(knapp: Locator): Promise<string | undefined> {
-    let linje = (await knapp.ariaSnapshot()).split("\n")[0].replace(/^- /, "").replace(/:$/, "");
-    if (linje.startsWith("'")) {
-        linje = linje.slice(1, -1).replace(/''/g, "'");
+export async function tilgjengeligNavn(knapp: Locator): Promise<string | undefined> {
+    let linje = (await knapp.ariaSnapshot()).split("\n")[0].replace(/^- /, "");
+    const iEnkle = linje.match(/^'((?:[^']|'')*)'/)?.[1];
+    if (iEnkle !== undefined) {
+        linje = iEnkle.replace(/''/g, "'");
     }
-    const sitert = linje.match(/^button (".*")$/)?.[1];
+    const sitert = linje.match(/^button ("(?:[^"\\]|\\.)*")/)?.[1];
     return sitert ? JSON.parse(sitert) : undefined;
 }
 
@@ -138,6 +159,29 @@ export class ArbeidsflateAktorerPom {
         const rad = this.rad(virksomhet);
         await expect(rad.filter({ has: this.fjernFavorittKnapp }), `${virksomhet.navn} er favoritt`).toBeVisible();
         await expect(rad.filter({ has: this.leggTilFavorittKnapp }), `${virksomhet.navn} kan ikke legges til igjen`).toBeHidden();
+    }
+
+    /**
+     * Gjør virksomheten til den forhåndsvalgte aktøren, som brukeren står på etter neste
+     * innlogging. Valget ligger i menyen på raden og må bekreftes.
+     */
+    async settSomForhandsvalgt(virksomhet: Virksomhet) {
+        await this.rad(virksomhet)
+            .getByRole("button", { name: new RegExp(`^${escapeRegex(APNE_MENY[this.sprak])}:`) })
+            .click();
+        await this.page.getByRole("menuitem", { name: SETT_FORHANDSVALGT[this.sprak], exact: true }).click();
+
+        const bekreftelse = this.page.getByRole("dialog", { name: SETT_FORHANDSVALGT[this.sprak] });
+        await bekreftelse.getByRole("button", { name: JA[this.sprak], exact: true }).click();
+        await expect(bekreftelse, "Bekreftelsen lukker seg").toBeHidden();
+    }
+
+    /** Den forhåndsvalgte aktøren har en knapp for å fjerne valget der de andre har hjerteknappen. */
+    async assertErForhandsvalgt(virksomhet: Virksomhet) {
+        await expect(
+            this.rad(virksomhet).getByRole("button", { name: FJERN_FORHANDSVALGT[this.sprak], exact: true }),
+            `${virksomhet.navn} er forhåndsvalgt`,
+        ).toBeVisible();
     }
 
     async assertErIkkeFavoritt(virksomhet: Virksomhet) {

@@ -7,6 +7,7 @@ import { Browser, BrowserContext, nyKontekst, Page, startChrome } from "felles/c
 import { Sprak } from "felles/config/sprak";
 import { Testbrukere } from "felles/helpers/testbrukere";
 import { lagSider, SideOppsett, Sider } from "felles/pages/sider";
+import { lukkDialogOmRolleutfasing } from "felles/pages/tilgangsstyring/forside";
 import { rmSync } from "fs";
 import path from "path";
 
@@ -80,9 +81,10 @@ export class AltinnWorld extends World<{ miljo?: string }> {
         return { page, ...lagSider(page, miljo) };
     }
 
-    async start(miljo: Miljo, testId: string) {
+    async start(miljo: Miljo, testId: string, gruppe: string) {
         this.context = await nyKontekst(browser);
         this.page = await this.context.newPage();
+        await lukkDialogOmRolleutfasing(this.page);
 
         this.testbrukere = new Testbrukere(
             miljo.navn,
@@ -90,7 +92,7 @@ export class AltinnWorld extends World<{ miljo?: string }> {
             testId,
             miljo.navn === "prod" ? undefined : TESTDATA,
         );
-        [this.user] = this.testbrukere.reserver("privatPersonUtenVirksomhet", 1);
+        [this.user] = this.testbrukere.reserver(gruppe, 1);
         this.log(`Testbruker: ${this.user.name}`);
 
         const { user } = this;
@@ -151,8 +153,11 @@ AfterAll(async function () {
     await browser?.close();
 });
 
-Before(async function (this: AltinnWorld, { testCaseStartedId }) {
-    await this.start(miljo, testCaseStartedId);
+// Testbrukeren er en privatperson uten virksomhet, eller med taggen @dagligLeder en daglig
+// leder, som kan representere virksomhetene sine.
+Before(async function (this: AltinnWorld, { testCaseStartedId, pickle }) {
+    const dagligLeder = pickle.tags.some(({ name }) => name === "@dagligLeder");
+    await this.start(miljo, testCaseStartedId, dagligLeder ? "dagligLeder" : "privatPersonUtenVirksomhet");
 });
 
 After(async function (this: AltinnWorld, { result }) {

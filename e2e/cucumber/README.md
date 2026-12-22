@@ -53,6 +53,9 @@ Scenariene har egne testbrukere i `testdata/<gruppe>/<miljø>.csv`, som verken
 Playwright- eller K6-testene bruker, så testene kan kjøre samtidig uten å endre noe
 for hverandre. I prod brukes listene i `../felles/testdata`.
 
+Et scenario får en `privatPersonUtenVirksomhet`, eller med taggen `@dagligLeder` en daglig
+leder.
+
 - `dagligLeder`: 40 daglige ledere i et AS med underenhet
 - `privatPersonUtenVirksomhet`: 500 som ikke kan representere noen andre
 
@@ -85,6 +88,7 @@ Chrome-projectene i Playwright-testene.
 ## Struktur
 
 ```
+features/aktorer/*.feature              scenariene for aktørvalg på tvers av flatene
 features/innlogging/*.feature           scenariene for innlogging og utlogging
 features/tilgangsstyring/*.feature      scenariene for tilgangsstyring
 features/skjema/*.feature               scenariene for skjema i apper, fra infoportalen til deling
@@ -93,5 +97,6 @@ features/support/world.ts               ett scenario: nettleserkontekst, testbru
 features/support/flater.ts              flatene stegene kan nevne, som {flate}
 features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
 features/support/skjema.ts              skjemaet og delingen et scenario lager, og oppryddingen av dem
+features/support/aktorer.ts             aktørene stegene kan nevne, som {aktor}, og oppryddingen i profilen
 testdata/                               testbrukerne per gruppe og miljø
 ```

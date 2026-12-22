@@ -3,10 +3,11 @@ import { Locator, Page } from "@playwright/test";
 import { TestUser } from "../../config/environment";
 import { Sprak } from "../../config/sprak";
 import { expect } from "../../helpers/expect";
+import { escapeRegex } from "../../helpers/regex";
 import { Instans } from "../apps/app";
 import { CookiebannerPom } from "../felles/cookiebanner";
 import { MenyPom } from "../felles/meny";
-import { DIALOGPORTEN_INTERVALLER, DIALOGPORTEN_TIMEOUT } from "../felles/navigasjon";
+import { DIALOGPORTEN_INTERVALLER, DIALOGPORTEN_TIMEOUT, lenkeTil } from "../felles/navigasjon";
 import { assertFlateUtlogget } from "../felles/utlogget";
 
 /**
@@ -45,6 +46,18 @@ const BEKREFTET_MELDINGEN: Record<Sprak, string> = {
     [Sprak.Nynorsk]: "stadfesta meldinga.",
     [Sprak.Engelsk]: "confirmed the message.",
 };
+// parties.change_label, som knappen har foran aktøren: "Endre aktør: <aktøren>", og
+// parties.labels.all_organizations.
+const ENDRE_AKTOR: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Endre aktør",
+    [Sprak.Nynorsk]: "Endre aktør",
+    [Sprak.Engelsk]: "Change party",
+};
+const ALLE_VIRKSOMHETER: Record<Sprak, string> = {
+    [Sprak.Bokmaal]: "Alle virksomheter",
+    [Sprak.Nynorsk]: "Alle verksemder",
+    [Sprak.Engelsk]: "All organisations",
+};
 
 export class ArbeidsflateForsidePom {
     // Utkast-lenken i sidemenyen finnes bare på innboksen, og href-en er den
@@ -79,8 +92,8 @@ export class ArbeidsflateForsidePom {
         readonly meny = new MenyPom(page),
         readonly cookiebanner = new CookiebannerPom(page),
     ) {
-        this.utkastLink = page.getByRole("complementary").locator("a[href=\"/drafts\"]");
-        this.sendtLink = page.getByRole("complementary").locator("a[href=\"/sent\"]");
+        this.utkastLink = page.getByRole("complementary").locator(lenkeTil("/drafts"));
+        this.sendtLink = page.getByRole("complementary").locator(lenkeTil("/sent"));
         this.gaTilSkjemautfyllingLink = page.getByRole("link", { name: GA_TIL_SKJEMAUTFYLLING[sprak] });
         this.dialog = page.getByRole("main").getByRole("article");
         this.bekreftButton = this.dialog.getByRole("button", { name: BEKREFT[sprak], exact: true });
@@ -176,6 +189,19 @@ export class ArbeidsflateForsidePom {
             await this.aktivitetsloggButton.click();
             await expect(this.aktivitetslogg).toContainText(tekst, { ignoreCase: true, timeout: 1_000 });
         }, `Aktivitetsloggen viser "${tekst}"`).toPass({ timeout: 15_000, intervals: [2_000] });
+    }
+
+    /**
+     * Velger "Alle virksomheter" i innboksens aktørfilter, knappen "Endre aktør: <aktøren>" over
+     * lista. Innboksen viser da meldingene til alle virksomhetene, med gruppen i adressen.
+     */
+    async velgAlleVirksomheterIAktorfilteret() {
+        const aktorfilter = this.page.getByRole("main").getByRole("button", { name: new RegExp(`^${escapeRegex(ENDRE_AKTOR[this.sprak])}:`) });
+        await aktorfilter.click();
+        await this.page.getByRole("option", { name: ALLE_VIRKSOMHETER[this.sprak], exact: true }).click();
+
+        await expect(aktorfilter, "Aktørfilteret står på alle virksomhetene").toHaveAccessibleName(`${ENDRE_AKTOR[this.sprak]}: ${ALLE_VIRKSOMHETER[this.sprak]}`);
+        await expect.poll(() => new URL(this.page.url()).searchParams.get("group"), { message: "Gruppen står i adressen" }).toBe("ALL_COMPANIES");
     }
 
     async navigateTo() {
