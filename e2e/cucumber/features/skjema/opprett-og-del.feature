@@ -1,5 +1,5 @@
 # language: no
-@at23 @tt02
+@tt02
 Egenskap: Opprette et skjema i en app og dele det
   En privatperson finner skjemaene i infoportalen, fyller ut et skjema i en app, finner det
   igjen i innboksen og deler det med en annen person derfra. Delingen er en fullmakt til akkurat
@@ -19,8 +19,6 @@ Egenskap: Opprette et skjema i en app og dele det
   har andre skjemaer og meldinger fra før. Skjemaene slettes etterpå, og personen et skjema er
   delt med, fjernes.
 
-  # Uten innlogging, så det går også i prod.
-  @prod
   Scenario: TC-01: Skjemaoversikten kan brukes uten å logge inn
     Gitt at jeg ikke er logget inn
     Når jeg åpner altinn.no

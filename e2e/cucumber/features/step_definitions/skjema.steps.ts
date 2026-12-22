@@ -11,7 +11,7 @@ const OPPSETT_TIMEOUT = 3 * 60_000;
 
 // Skjemaoversikten i infoportalen
 
-// altinn.no i prod; at23.altinn.cloud og tt02.altinn.no i testmiljøene.
+// tt02.altinn.no i tt02.
 When("jeg åpner altinn.no", async function (this: AltinnWorld) {
     await this.sider.infoportalSkjemaoversikt.gaTilAltinn();
 });
