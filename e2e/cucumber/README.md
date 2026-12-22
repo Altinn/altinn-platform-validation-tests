@@ -95,6 +95,7 @@ features/skjema/*.feature               scenariene for skjema i apper, fra infop
 features/step_definitions/*.steps.ts    stegene
 features/support/world.ts               ett scenario: nettleserkontekst, testbruker, page objects
 features/support/flater.ts              flatene stegene kan nevne, som {flate}
+features/support/lenker.ts              direktelenkene stegene kan nevne, som {lenke}
 features/support/tilgangsstyring.ts     sidene i tilgangsstyring stegene kan nevne, som {side}
 features/support/skjema.ts              skjemaet og delingen et scenario lager, og oppryddingen av dem
 features/support/aktorer.ts             aktørene stegene kan nevne, som {aktor}, og oppryddingen i profilen

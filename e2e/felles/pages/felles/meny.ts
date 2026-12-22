@@ -23,6 +23,8 @@ export class MenyPom {
     readonly innboksMenuItem: Locator;
     readonly profilMenuItem: Locator;
     readonly tilgangsstyringMenuItem: Locator;
+    // Går til skjemaoversikten i infoportalen.
+    readonly skjemaoversiktMenuItem: Locator;
     readonly languageMenuItem: Locator;
 
     // Den nye menyen avgrenses til headeren fordi sidemenyen og brødsmulestien har lenker
@@ -46,6 +48,7 @@ export class MenyPom {
         this.innboksMenuItem = menuItem("link", "innboks", "inbox");
         this.profilMenuItem = menuItem("link", "din profil", "your profile");
         this.tilgangsstyringMenuItem = menuItem("link", "tilgangsstyring", "access management");
+        this.skjemaoversiktMenuItem = menuItem("link", "alle skjema og tjenester", "alle skjema og tenester", "all forms and services");
         this.languageMenuItem = menuItem("button", "språk/language");
     }
 
@@ -87,6 +90,11 @@ export class MenyPom {
     async gaTilTilgangsstyring() {
         await this.clickMenuButton();
         await this.tilgangsstyringMenuItem.click();
+    }
+
+    async gaTilSkjemaoversikt() {
+        await this.clickMenuButton();
+        await this.skjemaoversiktMenuItem.click();
     }
 
     /**

@@ -2,6 +2,7 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "felles/helpers/expect";
 
 import { Flate, FLATER } from "../support/flater";
+import { assertPaSkjemaoversikten, Lenke, skjemaoversikt } from "../support/lenker";
 import { AltinnWorld } from "../support/world";
 
 Given("at jeg ikke er logget inn", async function (this: AltinnWorld) {
@@ -20,8 +21,11 @@ Given("at jeg er innlogget på {flate}", async function (this: AltinnWorld, flat
     this.navarendeFlate = flate;
 });
 
+// Flaten som sjekkes, er den brukeren står på. Innloggingen via infoportalen lander på
+// arbeidsflaten, så det er her "de andre flatene" får sitt utgangspunkt.
 Then("er jeg innlogget på {flate}", async function (this: AltinnWorld, flate: Flate) {
     await this.flater[flate].assertInnlogget();
+    this.navarendeFlate = flate;
 });
 
 Then("er jeg fortsatt innlogget på {flate}", async function (this: AltinnWorld, flate: Flate) {
@@ -43,6 +47,12 @@ Then(
     },
 );
 
+Then("jeg er fortsatt innlogget når jeg går til Alle skjema og tjenester via menyen", async function (this: AltinnWorld) {
+    await this.sider.meny.gaTilSkjemaoversikt();
+    await assertPaSkjemaoversikten(this);
+    await skjemaoversikt(this).assertLoggedIn(this.user);
+});
+
 When("jeg logger ut", async function (this: AltinnWorld) {
     // Venter selv til sesjonscookiene er borte, så en utlogging som ikke virket, feiler her.
     await this.sider.innlogging.loggUt();
@@ -54,6 +64,12 @@ Then("er jeg utlogget på alle flatene", async function (this: AltinnWorld) {
         await this.flater[flate].gaTilDirekte();
         await this.flater[flate].assertUtlogget();
     }
+});
+
+// En lenke fra et bokmerke eller et gammelt varsel.
+Then("er jeg ikke innlogget når jeg går rett til {lenke}", async function (this: AltinnWorld, lenke: Lenke) {
+    await this.page.goto(lenke.url(this), { waitUntil: "commit" });
+    await lenke.assertIkkeInnlogget(this);
 });
 
 /**

@@ -102,8 +102,8 @@ export class AltinnWorld extends World<{ miljo?: string }> {
         this.sider = sider;
         this.flater = {
             arbeidsflaten: {
-                // Starter på infoportalens "Logg inn" og lander på arbeidsflaten.
-                loggInn: () => innlogging.loggInnViaArbeidsflate(user),
+                // Innboksen sender en utlogget bruker til innlogging og tilbake, som profilen.
+                loggInn: () => innlogging.loggInnFraDyplenke(sider.arbeidsflate.url, user),
                 gaTilViaMenyen: () => meny.gaTilInnboks(),
                 gaTilDirekte: () => sider.arbeidsflate.navigateTo(),
                 assertInnlogget: () => sider.arbeidsflate.assertLoggedIn(),
@@ -125,9 +125,8 @@ export class AltinnWorld extends World<{ miljo?: string }> {
                 assertUtlogget: () => sider.tilgangsstyring.assertLoggedOut(user),
             },
             infoportalen: {
-                loggInn: () => {
-                    throw new Error("Innloggingen fra infoportalen lander på arbeidsflaten; bruk arbeidsflaten.");
-                },
+                // "Logg inn" i headeren lander i innboksen, ikke i infoportalen.
+                loggInn: () => innlogging.loggInnViaArbeidsflate(user),
                 // "Altinn"-logoen i headeren går til infoportalens forside på alle flatene.
                 gaTilViaMenyen: () => meny.gaTilForsiden(),
                 gaTilDirekte: () => sider.infoportal.navigateTo(),
