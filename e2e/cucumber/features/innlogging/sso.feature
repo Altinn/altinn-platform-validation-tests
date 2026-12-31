@@ -1,5 +1,5 @@
 # language: no
-@tt02
+@at23 @tt02
 Egenskap: SSO ved innlogging og utlogging
   Sesjonen gjelder på tvers av flatene: den som logger inn på én flate, er innlogget
   på alle, og den som logger ut fra én, er utlogget fra alle.

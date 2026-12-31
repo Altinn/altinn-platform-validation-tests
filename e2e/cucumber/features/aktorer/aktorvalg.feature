@@ -1,5 +1,5 @@
 # language: no
-@tt02 @dagligLeder
+@at23 @tt02 @dagligLeder
 Egenskap: Aktøren følger med mellom flatene, og profilens aktørvalg gjelder i infoportalen
   En daglig leder kan bruke Altinn på vegne av seg selv og virksomhetene sine. Aktøren
   som velges i én flate, er valgt i de andre også, og den forhåndsvalgte aktøren og

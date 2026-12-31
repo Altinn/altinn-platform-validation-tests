@@ -21,8 +21,8 @@ setDefaultTimeout(60_000);
 // ved start, så de gjelder én kjøring.
 const RESERVASJONER = path.join(__dirname, "..", "..", "test-results", ".testbrukere");
 
-// Egne testbrukere i at23 og tt02, så scenariene aldri bruker de samme som Playwright-testene,
-// som kan kjøre samtidig. Prod har ingen egne, og bruker listene i felles.
+// Egne testbrukere, så scenariene aldri bruker de samme som Playwright-testene, som kan kjøre
+// samtidig.
 const TESTDATA = path.join(__dirname, "..", "..", "testdata");
 
 // Bare Chrome og bokmål inntil videre, som i Playwright-testene.
@@ -86,12 +86,7 @@ export class AltinnWorld extends World<{ miljo?: string }> {
         this.page = await this.context.newPage();
         await lukkDialogOmRolleutfasing(this.page);
 
-        this.testbrukere = new Testbrukere(
-            miljo.navn,
-            path.join(RESERVASJONER, miljo.navn),
-            testId,
-            miljo.navn === "prod" ? undefined : TESTDATA,
-        );
+        this.testbrukere = new Testbrukere(miljo.navn, path.join(RESERVASJONER, miljo.navn), testId, TESTDATA);
         [this.user] = this.testbrukere.reserver(gruppe, 1);
         this.log(`Testbruker: ${this.user.name}`);
 

@@ -16,10 +16,6 @@
         "tags": "@tt02",
         "worldParameters": { "miljo": "tt02" }
     },
-    "prod": {
-        "tags": "@prod",
-        "worldParameters": { "miljo": "prod" }
-    },
     "ci": {
         "format": ["json:reports/cucumber.json", "junit:reports/cucumber.xml"]
     }
